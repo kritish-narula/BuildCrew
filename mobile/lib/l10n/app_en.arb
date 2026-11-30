@@ -38,7 +38,7 @@
   "tabEarnings": "Earnings",
   "tabProfile": "Profile",
   "jobsNear": "Work near you",
-  "jobsNearSub": "{count} jobs match your skills",
+  "jobsNearSub": "{count, plural, =1{1 job matches your skills} other{{count} jobs match your skills}}",
   "@jobsNearSub": {
     "placeholders": {
       "count": {
@@ -55,7 +55,7 @@
       }
     }
   },
-  "workCount": "{count, plural, =1{1 work} other{{count} works}}",
+  "workCount": "{count, plural, =1{1 task} other{{count} tasks}}",
   "@workCount": {
     "placeholders": {
       "count": {
@@ -204,7 +204,7 @@
   "askByVoice": "Ask by voice",
   "askByVoiceSub": "Ask anything — we answer out loud",
   "attendance": "Attendance",
-  "attendanceDays": "Attendance: {n} days",
+  "attendanceDays": "{n, plural, =1{Attendance: 1 day} other{Attendance: {n} days}}",
   "@attendanceDays": {
     "placeholders": {
       "n": {
@@ -226,7 +226,7 @@
       }
     }
   },
-  "badgeTrusted": "Trusted {trade} — {rating}★ across {count} jobs",
+  "badgeTrusted": "Trusted {trade} — {rating}★ across {count, plural, =1{1 job} other{{count} jobs}}",
   "@badgeTrusted": {
     "placeholders": {
       "trade": {
@@ -361,7 +361,7 @@
   "jobDetails": "Work details",
   "jobPosted": "Job posted!",
   "jobPostedSub": "Nearby workers are being told. You'll see prices here soon.",
-  "jobsDone": "{n} jobs",
+  "jobsDone": "{n, plural, =1{1 job} other{{n} jobs}}",
   "@jobsDone": {
     "placeholders": {
       "n": {
@@ -435,7 +435,7 @@
   "postJobNow": "Post job",
   "qHowWork": "How do I get work?",
   "qWhenPaid": "When will I get my money?",
-  "quotesSoFar": "{n} quotes so far",
+  "quotesSoFar": "{n, plural, =1{1 quote so far} other{{n} quotes so far}}",
   "@quotesSoFar": {
     "placeholders": {
       "n": {
@@ -470,7 +470,7 @@
     }
   },
   "rating": "Rating",
-  "ratingFromJobs": "from {n} jobs",
+  "ratingFromJobs": "{n, plural, =1{from 1 job} other{from {n} jobs}}",
   "@ratingFromJobs": {
     "placeholders": {
       "n": {
@@ -1041,7 +1041,7 @@
   "@sendBackPhotosHint": {},
   "sendBackSubmit": "Send back",
   "@sendBackSubmit": {},
-  "sendBackLeft": "You can send it back {n} more time(s). After that, BuildCrew support steps in.",
+  "sendBackLeft": "You can send it back {n, plural, =1{1 more time} other{{n} more times}}. After that, BuildCrew support steps in.",
   "@sendBackLeft": {
     "placeholders": {
       "n": {
@@ -1204,7 +1204,7 @@
   "@schedNoSlotsToday": {},
   "pjNeedTrade": "Pick at least one kind of work to continue.",
   "@pjNeedTrade": {},
-  "pjNeedPhotos": "Work {n}: add {missing} more photo(s). At least 2 photos are needed.",
+  "pjNeedPhotos": "Work {n}: add {missing, plural, =1{1 more photo} other{{missing} more photos}}. At least 2 photos are needed.",
   "@pjNeedPhotos": {
     "placeholders": {
       "n": {
@@ -1278,7 +1278,7 @@
   "@teamWorkers": {},
   "teamDays": "Days",
   "@teamDays": {},
-  "teamDaysShort": "{days} days",
+  "teamDaysShort": "{days, plural, =1{1 day} other{{days} days}}",
   "@teamDaysShort": {
     "placeholders": {
       "days": {
@@ -1309,7 +1309,7 @@
   },
   "teamWageShield": "Fair Wage Shield: a daily wage offer can never be below the legal minimum wage.",
   "@teamWageShield": {},
-  "teamLineTotal": "{n} workers × {days} days = {total}",
+  "teamLineTotal": "{n, plural, =1{1 worker} other{{n} workers}} × {days, plural, =1{1 day} other{{days} days}} = {total}",
   "@teamLineTotal": {
     "placeholders": {
       "n": {
@@ -1388,7 +1388,7 @@
       }
     }
   },
-  "teamToSettle": "{n} worker(s) to rate and pay",
+  "teamToSettle": "{n, plural, =1{1 worker to rate and pay} other{{n} workers to rate and pay}}",
   "@teamToSettle": {
     "placeholders": {
       "n": {
@@ -1396,7 +1396,7 @@
       }
     }
   },
-  "teamApplicants": "{n} applicant(s) waiting",
+  "teamApplicants": "{n, plural, =1{1 applicant waiting} other{{n} applicants waiting}}",
   "@teamApplicants": {
     "placeholders": {
       "n": {
@@ -1406,7 +1406,7 @@
   },
   "teamSiteTitle": "Team site",
   "@teamSiteTitle": {},
-  "teamOfN": "your team ({n} workers)",
+  "teamOfN": "{n, plural, =1{your team (1 worker)} other{your team ({n} workers)}}",
   "@teamOfN": {
     "placeholders": {
       "n": {
@@ -1414,7 +1414,7 @@
       }
     }
   },
-  "teamPayBanner": "{n} worker(s) hired. Pay once for the whole team so they can start.",
+  "teamPayBanner": "{n, plural, =1{1 worker hired. Pay once for the whole team so they can start.} other{{n} workers hired. Pay once for the whole team so they can start.}}",
   "@teamPayBanner": {
     "placeholders": {
       "n": {
@@ -1556,7 +1556,7 @@
       }
     }
   },
-  "teamJoinSub": "{days} days = {total}. The contractor picks the team.",
+  "teamJoinSub": "{days, plural, =1{1 day = {total}. The contractor picks the team.} other{{days} days = {total}. The contractor picks the team.}}",
   "@teamJoinSub": {
     "placeholders": {
       "days": {
@@ -1836,7 +1836,7 @@
   },
   "refixConfirmQ": "Is the problem fixed?",
   "@refixConfirmQ": {},
-  "warrantyRecord": "{refixes} re-fixes in {jobs} jobs",
+  "warrantyRecord": "{refixes, plural, =1{1 re-fix} other{{refixes} re-fixes}} in {jobs, plural, =1{1 job} other{{jobs} jobs}}",
   "@warrantyRecord": {
     "placeholders": {
       "refixes": {
@@ -1910,7 +1910,7 @@
       }
     }
   },
-  "levelNeedJobs": "{n} more completed jobs",
+  "levelNeedJobs": "{n, plural, =1{1 more completed job} other{{n} more completed jobs}}",
   "@levelNeedJobs": {
     "placeholders": {
       "n": {
@@ -2115,7 +2115,7 @@
       }
     }
   },
-  "wkTodoDirect": "{n} requests",
+  "wkTodoDirect": "{n, plural, =1{1 request} other{{n} requests}}",
   "@wkTodoDirect": {
     "placeholders": {
       "n": {
@@ -2123,7 +2123,7 @@
       }
     }
   },
-  "wkTodoMore": "{n} more jobs",
+  "wkTodoMore": "{n, plural, =1{1 more job} other{{n} more jobs}}",
   "@wkTodoMore": {
     "placeholders": {
       "n": {
@@ -2676,5 +2676,69 @@
     }
   },
   "postJobHeroSub": "Get prices in minutes",
-  "@postJobHeroSub": {}
+  "@postJobHeroSub": {},
+  "fwReadyTitle": "{count, plural, =1{1 quote ready — compare and hire} other{{count} quotes ready — compare and hire}}",
+  "@fwReadyTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fwReadySub": "Tap to see prices and pick a worker",
+  "@fwReadySub": {},
+  "fwStaleTitle": "No quotes yet — tips to get quotes",
+  "@fwStaleTitle": {},
+  "fwStaleSub": "Tap to add details or remind workers",
+  "@fwStaleSub": {},
+  "fwElapsedSec": "{n} s",
+  "@fwElapsedSec": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fwElapsedMin": "{n} min",
+  "@fwElapsedMin": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fwElapsedH": "{h} h",
+  "@fwElapsedH": {
+    "placeholders": {
+      "h": {
+        "type": "int"
+      }
+    }
+  },
+  "fwElapsedHm": "{h} h {m} min",
+  "@fwElapsedHm": {
+    "placeholders": {
+      "h": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "fwElapsedDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@fwElapsedDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wkFinishNeedsCheckin": "Check in first, then you can mark the work finished.",
+  "@wkFinishNeedsCheckin": {},
+  "@paymentHistory": {},
+  "@whatsappSupport": {},
+  "@supportTitle": {},
+  "@paymentSuccessful": {},
+  "@transactionId": {}
 }
