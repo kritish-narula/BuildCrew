@@ -7,7 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../../core/api.dart';
 import '../../core/location.dart';
 import '../../core/app_state.dart';
-import '../../core/demo_api.dart' show DemoPricing;
+import '../../core/demo_api.dart' show DemoApi, DemoPricing;
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
