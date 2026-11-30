@@ -46,11 +46,11 @@ class LevelCard extends StatelessWidget {
               Text(levelLabel(l, code), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.headlineSmall),
             ]),
           ),
-          if (weeks > 0) ...[
-            const SizedBox(width: 8),
-            Flexible(child: StatusPill(label: '🔥 ${l.streakWeeks(weeks)}', color: BC.brandDark, bg: BC.brandSoft)),
-          ],
         ]),
+        if (weeks > 0) ...[
+          const SizedBox(height: 10),
+          StatusPill(label: '🔥 ${l.streakWeeks(weeks)}', color: BC.brandDark, bg: BC.brandSoft),
+        ],
         const SizedBox(height: 14),
         if (next != null) ...[
           Text(l.levelNext(levelLabel(l, next['code'] as String)), maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),

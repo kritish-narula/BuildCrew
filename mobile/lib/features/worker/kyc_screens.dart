@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/media.dart';
+import '../../widgets/schedule.dart';
 import 'growth_ui.dart';
 import 'worker_shell.dart' show badgeLabel;
 
@@ -285,7 +286,7 @@ class LabourCardScreen extends StatelessWidget {
             for (final bd in (c['badges'] as List).cast<String>()) badgeLabel(l, bd, c['rating'] as num, c['rating_count'] as int),
             '${l.rateQuality} ${b['quality']} · ${l.rateTimeliness} ${b['timeliness']} · ${l.rateBehaviour} ${b['behaviour']} · ${l.rateValue} ${b['value_for_money']}',
             if (c['eshram_registered'] == true) l.eshramRegistered,
-            '${l.memberSince} ${c['member_since']} · ${c['city'] ?? ''}',
+            '${l.memberSince} ${monthYear(c['member_since'] as String?) ?? ''} · ${c['city'] ?? ''}',
           ].join('\n');
           return ListView(padding: const EdgeInsets.all(20), children: [
             Container(
@@ -340,7 +341,7 @@ class LabourCardScreen extends StatelessWidget {
                     ]),
                   ),
                 const SizedBox(height: 12),
-                Text('${l.memberSince} ${c['member_since']}', style: BC.caption.copyWith(color: Colors.white54)),
+                Text('${l.memberSince} ${monthYear(c['member_since'] as String?) ?? ''}', style: BC.caption.copyWith(color: Colors.white54)),
               ]),
             ),
             const SizedBox(height: 16),

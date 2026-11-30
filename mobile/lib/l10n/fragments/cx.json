@@ -17,7 +17,8 @@
   },
   "cxWhatNext": {
     "en": "What happens next",
-    "hi": "आगे क्या होगा"
+    "hi": "आगे क्या होगा",
+    "hinglish": "Aage kya hoga"
   },
   "cxStepQuotes": {
     "en": "Quotes",
@@ -41,11 +42,13 @@
   },
   "cxPrWaitingQuotes": {
     "en": "Waiting for quotes",
-    "hi": "कोट का इंतज़ार"
+    "hi": "कोट का इंतज़ार",
+    "hinglish": "Quotes ka intezaar"
   },
   "cxPrWaitingNext": {
     "en": "Nearby workers are being told. Prices usually come within an hour.",
-    "hi": "आस-पास के कारीगरों को बताया जा रहा है। दाम आमतौर पर एक घंटे में आ जाते हैं।"
+    "hi": "आस-पास के कारीगरों को बताया जा रहा है। दाम आमतौर पर एक घंटे में आ जाते हैं।",
+    "hinglish": "Aas-paas ke workers ko bataya ja raha hai. Rate aamtaur par ek ghante mein aa jate hain."
   },
   "cxPrQuotesReady": {
     "en": "{n, plural, =1{1 quote is ready} other{{n} quotes are ready}}",
@@ -56,7 +59,8 @@
   },
   "cxPrQuotesNext": {
     "en": "Compare them and pick one worker.",
-    "hi": "तुलना करें और एक कारीगर चुनें।"
+    "hi": "तुलना करें और एक कारीगर चुनें।",
+    "hinglish": "Compare karein aur ek worker chunein."
   },
   "cxPrPayNext": {
     "en": "Pay now. Your money stays safe with BuildCrew until the work is done.",
@@ -143,7 +147,8 @@
   },
   "cxCanComeToday": {
     "en": "Can come today",
-    "hi": "आज आ सकते हैं"
+    "hi": "आज आ सकते हैं",
+    "hinglish": "Aaj aa sakta hai"
   },
   "cxFairPrice": {
     "en": "Fair price",
@@ -162,11 +167,13 @@
   },
   "cxNoQuotesYet": {
     "en": "No quotes yet",
-    "hi": "अभी कोई कोट नहीं"
+    "hi": "अभी कोई कोट नहीं",
+    "hinglish": "Abhi koi quote nahi"
   },
   "cxQuoteTipsTitle": {
     "en": "Get quotes faster",
-    "hi": "जल्दी कोट पाएँ"
+    "hi": "जल्दी कोट पाएँ",
+    "hinglish": "Jaldi quotes paayein"
   },
   "cxQuoteTips": {
     "en": "Add a voice note and more photos, keep the date flexible, and remind nearby workers. You can also share the job with workers you know.",
@@ -249,7 +256,8 @@
   },
   "cxPayIsSafe": {
     "en": "Your payment is safe",
-    "hi": "आपका पेमेंट सुरक्षित है"
+    "hi": "आपका पेमेंट सुरक्षित है",
+    "hinglish": "Aapka payment surakshit hai"
   },
   "cxTeamEmptyHint": {
     "en": "Post a team job to hire masons, helpers and more for your site.",

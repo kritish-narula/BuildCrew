@@ -36,12 +36,13 @@
     "hi": "आगे बढ़ने के लिए कम से कम एक काम चुनें।"
   },
   "pjNeedPhotos": {
-    "en": "Work {n}: add {missing} more photo(s). At least 2 photos are needed.",
+    "en": "Work {n}: add {missing, plural, =1{1 more photo} other{{missing} more photos}}. At least 2 photos are needed.",
     "hi": "काम {n}: {missing} और फ़ोटो जोड़ें। कम से कम 2 फ़ोटो ज़रूरी हैं।",
     "placeholders": {
       "n": "int",
       "missing": "int"
-    }
+    },
+    "hinglish": "Work {n}: {missing} aur photo jodein. Kam se kam 2 photo zaroori hain."
   },
   "pjNeedDesc": {
     "en": "Work {n}: write at least {need} characters ({have}/{need}).",
@@ -106,15 +107,18 @@
   },
   "postTeamJobNow": {
     "en": "Post team job",
-    "hi": "टीम का काम डालें"
+    "hi": "टीम का काम डालें",
+    "hinglish": "Team job post karein"
   },
   "postTeamJobSub": {
     "en": "3 masons, 4 helpers… one job, one payment",
-    "hi": "3 राजमिस्त्री, 4 हेल्पर… एक काम, एक भुगतान"
+    "hi": "3 राजमिस्त्री, 4 हेल्पर… एक काम, एक भुगतान",
+    "hinglish": "3 mason, 4 helper… ek job, ek payment"
   },
   "postSingleJob": {
     "en": "Post a job for one worker",
-    "hi": "एक मज़दूर के लिए काम डालें"
+    "hi": "एक मज़दूर के लिए काम डालें",
+    "hinglish": "Ek worker ke liye job post karein"
   },
   "teamStepTrades": {
     "en": "Who do you need?",
@@ -137,11 +141,12 @@
     "hi": "दिन"
   },
   "teamDaysShort": {
-    "en": "{days} days",
+    "en": "{days, plural, =1{1 day} other{{days} days}}",
     "hi": "{days} दिन",
     "placeholders": {
       "days": "int"
-    }
+    },
+    "hinglish": "{days} din"
   },
   "teamDailyWage": {
     "en": "Daily wage per worker",
@@ -167,13 +172,14 @@
     "hi": "फ़ेयर वेज शील्ड: दैनिक मज़दूरी का ऑफ़र कभी कानूनी न्यूनतम मज़दूरी से कम नहीं हो सकता।"
   },
   "teamLineTotal": {
-    "en": "{n} workers × {days} days = {total}",
+    "en": "{n, plural, =1{1 worker} other{{n} workers}} × {days, plural, =1{1 day} other{{days} days}} = {total}",
     "hi": "{n} मज़दूर × {days} दिन = {total}",
     "placeholders": {
       "n": "int",
       "days": "int",
       "total": "String"
-    }
+    },
+    "hinglish": "{n} worker × {days} din = {total}"
   },
   "teamCostTitle": {
     "en": "Estimated cost",
@@ -201,11 +207,13 @@
   },
   "teamNoSites": {
     "en": "No team jobs yet. Tap Hire a team to start.",
-    "hi": "अभी कोई टीम का काम नहीं है। शुरू करने के लिए टीम रखें दबाएँ।"
+    "hi": "अभी कोई टीम का काम नहीं है। शुरू करने के लिए टीम रखें दबाएँ।",
+    "hinglish": "Abhi koi team job nahi. Shuru karne ke liye Hire a team dabayein."
   },
   "teamSectionRunning": {
     "en": "Running sites",
-    "hi": "चल रही साइटें"
+    "hi": "चल रही साइटें",
+    "hinglish": "Chal rahi sites"
   },
   "teamSectionHiring": {
     "en": "Hiring",
@@ -237,7 +245,8 @@
     "placeholders": {
       "f": "int",
       "t": "int"
-    }
+    },
+    "hinglish": "{f}/{t} bhare"
   },
   "teamPresentCount": {
     "en": "{n} of {total} present today",
@@ -245,46 +254,52 @@
     "placeholders": {
       "n": "int",
       "total": "int"
-    }
+    },
+    "hinglish": "Aaj {total} mein se {n} maujood"
   },
   "teamPayNow": {
     "en": "Pay for the team: {amount}",
     "hi": "टीम का भुगतान करें: {amount}",
     "placeholders": {
       "amount": "String"
-    }
+    },
+    "hinglish": "Team ka payment karein: {amount}"
   },
   "teamToSettle": {
-    "en": "{n} worker(s) to rate and pay",
+    "en": "{n, plural, =1{1 worker to rate and pay} other{{n} workers to rate and pay}}",
     "hi": "{n} मज़दूर की रेटिंग और भुगतान बाकी",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "{n} worker ko rating aur payment baaki"
   },
   "teamApplicants": {
-    "en": "{n} applicant(s) waiting",
+    "en": "{n, plural, =1{1 applicant waiting} other{{n} applicants waiting}}",
     "hi": "{n} आवेदक इंतज़ार में",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "{n} applicant intezaar mein"
   },
   "teamSiteTitle": {
     "en": "Team site",
     "hi": "टीम साइट"
   },
   "teamOfN": {
-    "en": "your team ({n} workers)",
+    "en": "{n, plural, =1{your team (1 worker)} other{your team ({n} workers)}}",
     "hi": "आपकी टीम ({n} मज़दूर)",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "aapki team ({n} worker)"
   },
   "teamPayBanner": {
-    "en": "{n} worker(s) hired. Pay once for the whole team so they can start.",
+    "en": "{n, plural, =1{1 worker hired. Pay once for the whole team so they can start.} other{{n} workers hired. Pay once for the whole team so they can start.}}",
     "hi": "{n} मज़दूर रखे गए। पूरी टीम का एक बार भुगतान करें ताकि वे काम शुरू करें।",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "{n} worker rakhe gaye. Poori team ka ek baar payment karein taaki woh kaam shuru karein."
   },
   "teamPayAll": {
     "en": "Pay for the team {amount}",
@@ -303,7 +318,8 @@
   },
   "teamNoApplicants": {
     "en": "No applicants yet. Workers nearby are being told.",
-    "hi": "अभी कोई आवेदक नहीं। आसपास के मज़दूरों को बताया जा रहा है।"
+    "hi": "अभी कोई आवेदक नहीं। आसपास के मज़दूरों को बताया जा रहा है।",
+    "hinglish": "Abhi koi applicant nahi. Aas-paas ke workers ko bataya ja raha hai."
   },
   "perDay": {
     "en": "{amount}/day",
@@ -314,7 +330,8 @@
   },
   "teamJoinedAtOffer": {
     "en": "Joined at your wage",
-    "hi": "आपकी मज़दूरी पर राज़ी"
+    "hi": "आपकी मज़दूरी पर राज़ी",
+    "hinglish": "Aapki mazdoori par"
   },
   "teamOwnRate": {
     "en": "Own rate",
@@ -330,11 +347,13 @@
   },
   "teamAwaitingPayment": {
     "en": "Payment pending",
-    "hi": "भुगतान बाकी"
+    "hi": "भुगतान बाकी",
+    "hinglish": "Payment baaki"
   },
   "teamPresentToday": {
     "en": "Present today",
-    "hi": "आज हाज़िर"
+    "hi": "आज हाज़िर",
+    "hinglish": "Aaj maujood"
   },
   "teamNotInYet": {
     "en": "Not in yet",
@@ -403,7 +422,8 @@
     "placeholders": {
       "filled": "int",
       "total": "int"
-    }
+    },
+    "hinglish": "TEAM JOB · {filled}/{total} rakhe gaye"
   },
   "teamLine": {
     "en": "{need} needed · {wage}/day · {days} days",
@@ -412,7 +432,8 @@
       "need": "String",
       "wage": "String",
       "days": "int"
-    }
+    },
+    "hinglish": "{need} chahiye · {wage}/din · {days} din"
   },
   "teamSeeAndJoin": {
     "en": "See and join team",
@@ -426,12 +447,13 @@
     }
   },
   "teamJoinSub": {
-    "en": "{days} days = {total}. The contractor picks the team.",
+    "en": "{days, plural, =1{1 day = {total}. The contractor picks the team.} other{{days} days = {total}. The contractor picks the team.}}",
     "hi": "{days} दिन = {total}। टीम ठेकेदार चुनेगा।",
     "placeholders": {
       "days": "int",
       "total": "String"
-    }
+    },
+    "hinglish": "{days} din = {total}. Team contractor chunega."
   },
   "teamYourDaily": {
     "en": "Your daily rate",

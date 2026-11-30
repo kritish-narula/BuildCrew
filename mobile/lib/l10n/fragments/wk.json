@@ -18,42 +18,50 @@
     }
   },
   "wkTodoDirect": {
-    "en": "{n} requests",
-    "hi": "{n} सीधे अनुरोध",
+    "en": "{n, plural, =1{1 request} other{{n} requests}}",
+    "hi": "{n, plural, =1{1 सीधा अनुरोध} other{{n} सीधे अनुरोध}}",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "{n, plural, =1{1 seedha request} other{{n} seedhe requests}}"
   },
   "wkTodoMore": {
-    "en": "{n} more jobs",
-    "hi": "{n} और काम",
+    "en": "{n, plural, =1{1 more job} other{{n} more jobs}}",
+    "hi": "{n, plural, =1{1 और काम} other{{n} और काम}}",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "{n, plural, =1{1 aur kaam} other{{n} aur kaam}}"
   },
   "wkTodoEmpty": {
     "en": "Nothing to do right now.",
-    "hi": "अभी कोई काम बाकी नहीं।"
+    "hi": "अभी कोई काम बाकी नहीं।",
+    "hinglish": "Abhi kuch karne ko nahi."
   },
   "wkHelpTitle": {
     "en": "Help & Support",
-    "hi": "मदद और सहायता"
+    "hi": "मदद और सहायता",
+    "hinglish": "Help aur Support"
   },
   "wkHelpTitleSub": {
     "en": "Call, WhatsApp, questions",
-    "hi": "कॉल, व्हाट्सऐप, सवाल"
+    "hi": "कॉल, व्हाट्सऐप, सवाल",
+    "hinglish": "Call, WhatsApp, sawal"
   },
   "wkHelpHours": {
     "en": "We answer every day, 9 am to 7 pm.",
-    "hi": "हम रोज़ सुबह 9 से शाम 7 बजे तक जवाब देते हैं।"
+    "hi": "हम रोज़ सुबह 9 से शाम 7 बजे तक जवाब देते हैं।",
+    "hinglish": "Hum roz subah 9 se shaam 7 baje tak jawab dete hain."
   },
   "wkHelpFaq": {
     "en": "Common questions",
-    "hi": "आम सवाल"
+    "hi": "आम सवाल",
+    "hinglish": "Aam sawal"
   },
   "wkHelpReport": {
     "en": "Report a problem",
-    "hi": "समस्या बताएं"
+    "hi": "समस्या बताएं",
+    "hinglish": "Problem report karein"
   },
   "wkReportSub": {
     "en": "Tell us what went wrong. Our team will call you back.",

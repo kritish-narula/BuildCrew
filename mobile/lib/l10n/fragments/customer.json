@@ -13,7 +13,8 @@
   },
   "messagesEmpty": {
     "en": "No chats yet. When you message a worker or customer, the chat shows up here.",
-    "hi": "अभी कोई चैट नहीं है। किसी से बात शुरू करते ही चैट यहाँ दिखेगी।"
+    "hi": "अभी कोई चैट नहीं है। किसी से बात शुरू करते ही चैट यहाँ दिखेगी।",
+    "hinglish": "Abhi koi chat nahi. Jab aap kisi worker ya customer ko message karenge, chat yahan dikhegi."
   },
   "navHome": {
     "en": "Home",
@@ -33,7 +34,8 @@
   },
   "bookingsTitle": {
     "en": "Your bookings",
-    "hi": "आपकी बुकिंग"
+    "hi": "आपकी बुकिंग",
+    "hinglish": "Aapki bookings"
   },
   "bookingsOpen": {
     "en": "Open",
@@ -49,23 +51,28 @@
   },
   "bookingsEmptyOpen": {
     "en": "No open bookings. Post a job to get quotes from workers.",
-    "hi": "कोई खुली बुकिंग नहीं। काम डालें और कारीगरों से दाम पाएँ।"
+    "hi": "कोई खुली बुकिंग नहीं। काम डालें और कारीगरों से दाम पाएँ।",
+    "hinglish": "Koi open booking nahi. Job post karein aur workers se rate paayein."
   },
   "bookingsEmptyOngoing": {
     "en": "Nothing in progress right now.",
-    "hi": "अभी कोई काम चालू नहीं है।"
+    "hi": "अभी कोई काम चालू नहीं है।",
+    "hinglish": "Abhi kuch chal nahi raha."
   },
   "bookingsEmptyPast": {
     "en": "Completed and cancelled jobs will show here.",
-    "hi": "पूरे और रद्द हुए काम यहाँ दिखेंगे।"
+    "hi": "पूरे और रद्द हुए काम यहाँ दिखेंगे।",
+    "hinglish": "Poore aur cancel hue kaam yahan dikhenge."
   },
   "attentionTitle": {
     "en": "Needs your attention",
-    "hi": "आपके ध्यान के लिए"
+    "hi": "आपके ध्यान के लिए",
+    "hinglish": "Aapka dhyan chahiye"
   },
   "allCaughtUp": {
     "en": "You are all caught up. Nothing needs your attention.",
-    "hi": "सब ठीक है। अभी आपको कुछ करना नहीं है।"
+    "hi": "सब ठीक है। अभी आपको कुछ करना नहीं है।",
+    "hinglish": "Sab theek hai. Abhi kisi cheez ki zaroorat nahi."
   },
   "viewQuotes": {
     "en": "View quotes",
@@ -73,6 +80,7 @@
   },
   "seeAllBookings": {
     "en": "See all bookings",
-    "hi": "सभी बुकिंग देखें"
+    "hi": "सभी बुकिंग देखें",
+    "hinglish": "Saari bookings dekhein"
   }
 }

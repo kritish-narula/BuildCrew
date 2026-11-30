@@ -264,8 +264,11 @@ class _VoiceHelpState extends State<_VoiceHelp> {
 
 /// Customer profile (workers have their own richer profile tab).
 class ProfileView extends StatelessWidget {
-  const ProfileView({super.key, required this.state});
+  const ProfileView({super.key, required this.state, this.onPayments});
   final AppState state;
+
+  /// Customers: opens their payment history (shown right under the profile card).
+  final VoidCallback? onPayments;
 
   @override
   Widget build(BuildContext context) {
@@ -300,6 +303,23 @@ class ProfileView extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 16),
+      if (onPayments != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: AppCard(
+            onTap: onPayments,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(children: [
+                const IconBadge(Icons.receipt_long_rounded, color: BC.money, size: 40),
+                const SizedBox(width: 14),
+                Expanded(child: Text(l.payments, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleMedium)),
+                const Icon(Icons.chevron_right_rounded, color: BC.inkFaint),
+              ]),
+            ),
+          ),
+        ),
       ...settingsTiles(context, state),
     ]);
   }

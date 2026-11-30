@@ -7,6 +7,9 @@ import '../../core/poller.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../customer/customer_home.dart' show bookingStatus;
+import '../customer/customer_job.dart' show CustomerJobScreen;
+import '../worker/job_detail.dart' show JobDetailScreen;
 
 /// Simple job chat between the customer and one worker who quoted. Phone numbers are never
 /// exchanged here; the conversation is kept as dispute evidence.
@@ -56,10 +59,46 @@ class _ChatScreenState extends State<ChatScreen> {
   late final Poller _poller;
   int _seq = 0; // each fetch gets a number; an older fetch finishing late is ignored
   int _applied = 0;
+  Json? _job; // context for the header: trade, locality, status (best effort; the chat works without it)
+
+  Future<void> _loadJob() async {
+    try {
+      final api = widget.state.api;
+      final j = widget.state.user?.role == 'worker' ? await api.workerJob(widget.jobId) : await api.customerJob(widget.jobId);
+      if (mounted) setState(() => _job = j);
+    } catch (_) {/* header falls back to the name only */}
+  }
+
+  void _openJob() {
+    if (widget.state.user?.role == 'worker') {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JobDetailScreen(state: widget.state, jobId: widget.jobId)));
+    } else {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerJobScreen(state: widget.state, jobId: widget.jobId)));
+    }
+  }
+
+  Widget _header(L l) {
+    final j = _job;
+    final trades = ((j?['trades'] as List?) ?? const []).cast<String>().toSet().map((t) => tradeLabel(l, t)).join(', ');
+    final where = [if (trades.isNotEmpty) trades, if ('${j?['locality'] ?? ''}'.isNotEmpty) '${j!['locality']}', if (j != null) bookingStatus(l, j).$1].join(' · ');
+    return InkWell(
+      key: const ValueKey('chatHeader'),
+      onTap: j == null ? null : _openJob,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (where.isNotEmpty)
+            Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.caption.copyWith(fontWeight: FontWeight.w500)),
+        ]),
+      ),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadJob();
     _load(silent: false);
     // The other side's messages arrive by polling (same for demo and the real backend): every 2 s while the
     // app is in the foreground, immediately on resume; paused in the background.
@@ -177,7 +216,10 @@ class _ChatScreenState extends State<ChatScreen> {
     // server list contains them).
     final total = _msgs.length + _pending.length;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(
+        toolbarHeight: 68,
+        title: _header(l),
+      ),
       body: Column(children: [
         Expanded(
           child: _loading

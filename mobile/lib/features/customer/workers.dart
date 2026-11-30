@@ -176,7 +176,7 @@ class WorkerProfileScreen extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       StarBadge(h['rating'] as num),
-                      Text('${h['locality']} · ${humanDate(l, h['date'] as String?) ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft)),
+                      Text('${h['locality']} · ${humanDate(l, h['date'] as String?) ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft)),
                       if (h['comment'] != null) Text('“${h['comment']}”', style: const TextStyle(fontStyle: FontStyle.italic)),
                     ]),
                   ),

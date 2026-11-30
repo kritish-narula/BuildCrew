@@ -166,7 +166,15 @@ class _FindingWorkerScreenState extends State<FindingWorkerScreen> with SingleTi
     final c = DateTime.tryParse('${_job?['created_at'] ?? ''}')?.toLocal();
     final now = DateTime.now();
     final d = c == null ? now.difference(_opened) : now.difference(c);
-    return d.isNegative || d.inHours > 48 ? now.difference(_opened) : d;
+    return d.isNegative ? now.difference(_opened) : d;
+  }
+
+  /// "42 s" / "12 min" / "3 h 5 min" / "1 day": counted from when the job was posted.
+  String _elapsed(L l, Duration d) {
+    if (d.inMinutes < 1) return l.fwElapsedSec(d.inSeconds.clamp(0, 59));
+    if (d.inHours < 1) return l.fwElapsedMin(d.inMinutes);
+    if (d.inHours < 24) return d.inMinutes % 60 == 0 ? l.fwElapsedH(d.inHours) : l.fwElapsedHm(d.inHours, d.inMinutes % 60);
+    return l.fwElapsedDays(d.inDays);
   }
 
   @override
@@ -214,7 +222,7 @@ class _FindingWorkerScreenState extends State<FindingWorkerScreen> with SingleTi
             Text(sub, key: const ValueKey('notifiedLine'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: BC.inkSoft, height: 1.35)),
           ],
           const SizedBox(height: 12),
-          Center(child: StatusPill(key: const ValueKey('elapsed'), label: l.fwWaiting(mmss(_sincePosted().inSeconds)), color: BC.brandDark, bg: BC.brandSoft, icon: Icons.timer_outlined)),
+          Center(child: StatusPill(key: const ValueKey('elapsed'), label: l.fwWaiting(_elapsed(l, _sincePosted())), color: BC.brandDark, bg: BC.brandSoft, icon: Icons.timer_outlined)),
           const SizedBox(height: 20),
           SectionHeader(l.fwQuotesTitle, padding: const EdgeInsets.fromLTRB(2, 0, 2, 8), trailing: bids.isEmpty ? null : StatusPill(label: '${bids.length}', color: BC.money, bg: BC.moneySoft)),
           if (bids.isEmpty)

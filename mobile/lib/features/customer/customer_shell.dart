@@ -210,21 +210,7 @@ class _CustomerShellState extends State<CustomerShell> {
           Scaffold(
             key: ValueKey('profile$_gen'),
             appBar: AppBar(title: Text(l.navProfile)),
-            body: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: ListTile(
-                    leading: const Icon(Icons.receipt_long_rounded),
-                    title: Text(l.payments),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _push(PaymentsScreen(state: _s)),
-                  ),
-                ),
-              ),
-              Expanded(child: ProfileView(state: _s)),
-            ]),
+            body: ProfileView(state: _s, onPayments: () => _push(PaymentsScreen(state: _s))),
           ),
         ]),
         bottomNavigationBar: NavigationBar(

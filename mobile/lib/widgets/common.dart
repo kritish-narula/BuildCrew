@@ -123,6 +123,7 @@ class SecondaryButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: color,
+        disabledForegroundColor: BC.inkFaint,
         minimumSize: Size(expand ? double.infinity : 0, h),
         padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20),
       ),
@@ -308,7 +309,7 @@ class StatusPill extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 15, color: color), const SizedBox(width: 5)],
           Flexible(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.labelMedium!.copyWith(color: color, fontWeight: FontWeight.w600)),
+            child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.labelMedium!.copyWith(color: color, fontWeight: FontWeight.w600)),
           ),
         ]),
       );

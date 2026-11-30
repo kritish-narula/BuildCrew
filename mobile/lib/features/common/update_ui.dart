@@ -167,7 +167,7 @@ class _UpdateSheetBody extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(l.updateAvailableTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.headlineSmall),
-                Text('v${u.currentVersion} → v${info.versionName}',
+                Text(u.currentVersion.isEmpty ? _vv(info.versionName) : '${_vv(u.currentVersion)} → ${_vv(info.versionName)}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.caption.copyWith(fontFeatures: BC.tabular)),
               ]),
             ),
@@ -246,4 +246,10 @@ class _UpdateSheetBody extends StatelessWidget {
           Expanded(child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 14.5, height: 1.4))),
         ]),
       );
+}
+
+/// "0.5.0" and "v0.5.0" both become "v0.5.0".
+String _vv(String v) {
+  final t = v.trim();
+  return t.toLowerCase().startsWith('v') ? 'v${t.substring(1)}' : 'v$t';
 }

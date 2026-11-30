@@ -1,0 +1,154 @@
+{
+  "jobsNearSub": {
+    "placeholders": {
+      "count": "int"
+    },
+    "en": "{count, plural, =1{1 job matches your skills} other{{count} jobs match your skills}}",
+    "hi": "{count, plural, =1{1 काम आपके हुनर से मेल खाता है} other{{count} काम आपके हुनर से मेल खाते हैं}}",
+    "hinglish": "{count, plural, =1{1 kaam aapke skills se match karta hai} other{{count} kaam aapke skills se match karte hain}}"
+  },
+  "jobsDone": {
+    "placeholders": {
+      "n": "int"
+    },
+    "en": "{n, plural, =1{1 job} other{{n} jobs}}",
+    "hi": "{n} काम",
+    "hinglish": "{n} kaam"
+  },
+  "ratingFromJobs": {
+    "placeholders": {
+      "n": "int"
+    },
+    "en": "{n, plural, =1{from 1 job} other{from {n} jobs}}",
+    "hi": "{n} कामों से",
+    "hinglish": "{n} kaam se"
+  },
+  "quotesSoFar": {
+    "placeholders": {
+      "n": "int"
+    },
+    "en": "{n, plural, =1{1 quote so far} other{{n} quotes so far}}",
+    "hi": "अब तक {n} दाम",
+    "hinglish": "Ab tak {n} rate aaye"
+  },
+  "attendanceDays": {
+    "placeholders": {
+      "n": "int"
+    },
+    "en": "{n, plural, =1{Attendance: 1 day} other{Attendance: {n} days}}",
+    "hi": "हाज़िरी: {n} दिन",
+    "hinglish": "Attendance: {n} din"
+  },
+  "badgeTrusted": {
+    "placeholders": {
+      "trade": "String",
+      "rating": "String",
+      "count": "int"
+    },
+    "en": "Trusted {trade} — {rating}★ across {count, plural, =1{1 job} other{{count} jobs}}",
+    "hi": "भरोसेमंद {trade} — {count} कामों में {rating}★",
+    "hinglish": "Bharosemand {trade} — {count} kaam mein {rating}★"
+  },
+  "fwReadyTitle": {
+    "en": "{count, plural, =1{1 quote ready — compare and hire} other{{count} quotes ready — compare and hire}}",
+    "hi": "{count, plural, =1{1 दाम आ गया — देखें और चुनें} other{{count} दाम आ गए — देखें और चुनें}}",
+    "hinglish": "{count, plural, =1{1 rate aa gaya — compare karke hire karein} other{{count} rate aa gaye — compare karke hire karein}}",
+    "placeholders": {
+      "count": "int"
+    }
+  },
+  "fwReadySub": {
+    "en": "Tap to see prices and pick a worker",
+    "hi": "दाम देखने और कारीगर चुनने के लिए दबाएँ",
+    "hinglish": "Rate dekhne aur worker chunne ke liye tap karein"
+  },
+  "fwStaleTitle": {
+    "en": "No quotes yet — tips to get quotes",
+    "hi": "अभी कोई दाम नहीं — दाम पाने के सुझाव",
+    "hinglish": "Abhi koi rate nahi — rate pane ke tips"
+  },
+  "fwStaleSub": {
+    "en": "Tap to add details or remind workers",
+    "hi": "जानकारी जोड़ने या कारीगरों को याद दिलाने के लिए दबाएँ",
+    "hinglish": "Details jodne ya workers ko remind karne ke liye tap karein"
+  },
+  "fwElapsedSec": {
+    "en": "{n} s",
+    "hi": "{n} सेकंड",
+    "hinglish": "{n} sec",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "fwElapsedMin": {
+    "en": "{n} min",
+    "hi": "{n} मिनट",
+    "hinglish": "{n} min",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "fwElapsedH": {
+    "en": "{h} h",
+    "hi": "{h} घंटे",
+    "hinglish": "{h} ghante",
+    "placeholders": {
+      "h": "int"
+    }
+  },
+  "fwElapsedHm": {
+    "en": "{h} h {m} min",
+    "hi": "{h} घंटे {m} मिनट",
+    "hinglish": "{h} ghante {m} min",
+    "placeholders": {
+      "h": "int",
+      "m": "int"
+    }
+  },
+  "fwElapsedDays": {
+    "en": "{count, plural, =1{1 day} other{{count} days}}",
+    "hi": "{count} दिन",
+    "hinglish": "{count, plural, =1{1 din} other{{count} din}}",
+    "placeholders": {
+      "count": "int"
+    }
+  },
+  "wkFinishNeedsCheckin": {
+    "en": "Check in first, then you can mark the work finished.",
+    "hi": "पहले चेक-इन करें, फिर काम पूरा हुआ दबाएँ।",
+    "hinglish": "Pehle check in karein, phir kaam finished mark karein."
+  },
+  "workCount": {
+    "placeholders": {
+      "count": "int"
+    },
+    "en": "{count, plural, =1{1 task} other{{count} tasks}}",
+    "hi": "{count, plural, =1{1 काम} other{{count} काम}}",
+    "hinglish": "{count, plural, =1{1 kaam} other{{count} kaam}}"
+  },
+  "paymentHistory": {
+    "en": "Payment history",
+    "hi": "भुगतान का इतिहास",
+    "hinglish": "Payment ka record"
+  },
+  "whatsappSupport": {
+    "en": "WhatsApp support",
+    "hi": "व्हाट्सऐप सहायता",
+    "hinglish": "WhatsApp support"
+  },
+  "supportTitle": {
+    "en": "BuildCrew support",
+    "hi": "BuildCrew सहायता",
+    "hinglish": "BuildCrew support"
+  },
+  "paymentSuccessful": {
+    "en": "Payment successful",
+    "hi": "भुगतान सफल",
+    "hinglish": "Payment ho gaya"
+  },
+  "transactionId": {
+    "en": "Transaction ID",
+    "hi": "ट्रांज़ैक्शन ID",
+    "hinglish": "Transaction ID"
+  }
+}

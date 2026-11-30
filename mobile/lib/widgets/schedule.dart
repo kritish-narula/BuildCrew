@@ -50,6 +50,13 @@ String? humanDate(L l, String? iso) {
   return at == null ? null : dayText(l, at);
 }
 
+/// "Jun 2026" for member-since style lines. Null if unreadable.
+String? monthYear(String? iso) {
+  if (iso == null || iso.isEmpty) return null;
+  final at = DateTime.tryParse(iso)?.toLocal();
+  return at == null ? null : DateFormat('MMM yyyy').format(at);
+}
+
 /// A timestamp as "Today, 9 AM" (job times, "paid on", "will be released on").
 String? humanDateTime(L l, String? iso) {
   if (iso == null || iso.isEmpty) return null;
@@ -76,7 +83,7 @@ class ScheduleLine extends StatelessWidget {
     return Row(children: [
       Icon(Icons.event_available_rounded, size: 16, color: color),
       const SizedBox(width: 4),
-      Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color))),
+      Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color))),
     ]);
   }
 }

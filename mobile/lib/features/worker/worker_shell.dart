@@ -608,7 +608,7 @@ class BidsTab extends StatelessWidget {
           child: Text(l.tabBids, style: context.tt.headlineMedium),
         ),
         const PendingChip(),
-        if (bids.isEmpty) EmptyState(icon: Icons.receipt_long_rounded, text: l.noBidsYet),
+        if (bids.isEmpty) EmptyState(icon: Icons.receipt_long_rounded, text: l.noBidsYet, actions: [SecondaryButton(expand: false, icon: Icons.refresh_rounded, label: l.retry, onPressed: () => reload())]),
         for (final b in bids) ...[
           _BidRow(state: state, bid: b, onChanged: reload),
           const SizedBox(height: 12),
@@ -787,10 +787,10 @@ class EarningsTab extends StatelessWidget {
   }
 
   static String _subtitle(L l, Json h) {
-    final date = (h['date'] as String).substring(0, 10);
+    final date = humanDate(l, h['date'] as String?) ?? '';
     if (h['kind'] == 'payout') return '${l.sentToUpi(h['upi'] as String? ?? '')} · $date';
     final where = '${(h['trades'] as List).map((t) => tradeLabel(l, t as String)).join(', ')} · ${h['locality']}';
-    return '${h['state'] == 'held' ? l.waitingForRating : l.received} · $where';
+    return '${h['state'] == 'held' ? l.waitingForRating : l.received} · $where${date.isEmpty ? '' : ' · $date'}';
   }
 
   static String _speech(L l, Json h) => h['kind'] == 'payout'
@@ -1053,7 +1053,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
                             StarBadge(h['rating'] as num),
                             Text('${h['locality']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
                             if (h['comment'] != null)
-                              Text('“${h['comment']}”', maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.caption),
+                              Text('“${h['comment']}”', maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.caption),
                           ]),
                         ),
                       ]),

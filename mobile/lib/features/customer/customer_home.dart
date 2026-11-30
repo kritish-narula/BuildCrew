@@ -142,13 +142,13 @@ class BookingCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(trades.map((t) => tradeLabel(l, t)).join(', '),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Row(children: [
                     const Icon(Icons.place_outlined, size: 16, color: BC.inkSoft),
                     const SizedBox(width: 3),
                     Expanded(
-                      child: Text('${job['locality'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontSize: 14)),
+                      child: Text('${job['locality'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontSize: 14)),
                     ),
                   ]),
                   ScheduleLine(iso: job['scheduled_for'] as String?, slot: job['time_slot'] as String?),
@@ -169,7 +169,7 @@ class BookingCard extends StatelessWidget {
                   child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     Flexible(
                       child: Text(summary,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isOpen && bids == 0 ? BC.inkSoft : BC.ink)),
@@ -187,7 +187,7 @@ class BookingCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(color: next.$2.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(12)),
                 child: Row(children: [
-                  Expanded(child: Text(next.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: next.$2))),
+                  Expanded(child: Text(next.$1, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: next.$2))),
                   Icon(Icons.arrow_forward_rounded, size: 18, color: next.$2),
                 ]),
               ),
@@ -312,7 +312,7 @@ class CustomerHomeTab extends StatelessWidget {
         for (final j in all.where((j) => j['kind'] != 'team' && (j['status'] == 'open' || j['status'] == 'bidding')).take(3))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: FindingCard(job: j, onTap: () => (onFinding ?? onOpenJob)(j['id'] as String)),
+            child: FindingCard(job: j, onTap: () => _findingIsYoung(j) ? (onFinding ?? onOpenJob)(j['id'] as String) : onOpenJob(j['id'] as String)),
           ),
       ];
 
@@ -382,7 +382,7 @@ class CustomerHomeTab extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BC.r), border: Border.all(color: BC.line)),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BC.rMd), border: Border.all(color: BC.line)),
                   child: Text(l.teamNoSites, style: const TextStyle(fontSize: 15, color: BC.inkSoft)),
                 )
               else
@@ -420,7 +420,7 @@ class _ActionCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
+                Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
                 if (action != null)
                   Text(action!, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.labelLarge!.copyWith(color: color, fontWeight: FontWeight.w800)),
               ]),
@@ -466,7 +466,7 @@ class _PostHero extends StatelessWidget {
                     child: Text(team ? l.postTeamJob : l.postJob, maxLines: 1, softWrap: false, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700)),
                   ),
                   const SizedBox(height: 2),
-                  Text(team ? l.postTeamJobSub : l.postJobHeroSub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 14)),
+                  Text(team ? l.postTeamJobSub : l.postJobHeroSub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 14)),
                 ]),
               ),
               const SizedBox(width: 10),
@@ -484,6 +484,14 @@ class _PostHero extends StatelessWidget {
   }
 }
 
+/// True while a job is still "being found" (no quotes yet and under a day old, or quotes but under half an hour old).
+bool _findingIsYoung(Json j) {
+  final n = (j['bid_count'] as num?)?.toInt() ?? 0;
+  final c = DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal();
+  final age = c == null ? Duration.zero : DateTime.now().difference(c);
+  return n == 0 ? age <= const Duration(hours: 24) : age <= const Duration(minutes: 30);
+}
+
 /// Home: a job that is still collecting quotes. Live pulse dot, "3 quotes so far · posted 12 min ago", opens "Finding your worker".
 class FindingCard extends StatefulWidget {
   const FindingCard({super.key, required this.job, required this.onTap});
@@ -498,29 +506,41 @@ class _FindingCardState extends State<FindingCard> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final l = L.of(context);
     final n = (widget.job['bid_count'] as num?)?.toInt() ?? 0;
+    final createdAt = DateTime.tryParse('${widget.job['created_at'] ?? ''}')?.toLocal();
+    final age = createdAt == null ? Duration.zero : DateTime.now().difference(createdAt);
     final ago = agoText(l, widget.job['created_at'] as String?);
-    final sub = ago == null ? l.workersQuoted(n) : l.fwCardSub(n, ago);
+    // Only "Finding…" while the job is young or has no quotes. Old jobs with quotes are a call to action,
+    // old jobs without any get tips instead of a spinner that never ends.
+    final ready = n > 0 && age > const Duration(minutes: 30);
+    final stale = n == 0 && age > const Duration(hours: 24);
+    final Color color = ready ? BC.money : (stale ? const Color(0xFFB45309) : BC.brand);
+    final String title = ready ? l.fwReadyTitle(n) : (stale ? l.fwStaleTitle : l.fwHeadline);
+    final String sub = ready
+        ? (ago == null ? l.fwReadySub : '${l.fwReadySub} · $ago')
+        : (stale ? (ago == null ? l.fwStaleSub : '${l.fwStaleSub} · $ago') : (ago == null ? l.workersQuoted(n) : l.fwCardSub(n, ago)));
     return AppCard(
       key: ValueKey('finding${widget.job['id']}'),
       onTap: widget.onTap,
       shadow: true,
-      borderColor: BC.brand.withValues(alpha: 0.5),
+      borderColor: color.withValues(alpha: 0.5),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(children: [
         SizedBox(
           width: 44,
           height: 44,
-          child: AnimatedBuilder(animation: pulse, builder: (context, _) => CustomPaint(painter: PulsePainter(pulse.value, BC.brand, core: 6))),
+          child: (ready || stale)
+              ? IconBadge(ready ? Icons.how_to_reg_rounded : Icons.lightbulb_outline_rounded, color: color, size: 44, solid: true)
+              : AnimatedBuilder(animation: pulse, builder: (context, _) => CustomPaint(painter: PulsePainter(pulse.value, BC.brand, core: 6))),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l.fwHeadline, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
             const SizedBox(height: 2),
-            Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: BC.inkSoft, height: 1.3)),
+            Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: ready ? BC.money : BC.inkSoft, height: 1.3)),
           ]),
         ),
-        const Icon(Icons.chevron_right_rounded, color: BC.brand),
+        Icon(Icons.chevron_right_rounded, color: color),
       ]),
     );
   }

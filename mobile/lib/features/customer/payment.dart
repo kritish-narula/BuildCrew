@@ -12,6 +12,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import 'customer_home.dart' show customerRoute;
 import '../../widgets/media.dart';
+import '../../widgets/schedule.dart';
 
 /// C6 payment page. The customer pays quote + ₹30 into ESCROW: BuildCrew holds it and
 /// releases it to the worker only after the work is done and rated.
@@ -319,11 +320,7 @@ class ReceiptScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final state = payment['escrow_state'] as String;
-    String date(String? iso) {
-      if (iso == null) return '—';
-      final d = DateTime.parse(iso).toLocal();
-      return '${d.day}/${d.month}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-    }
+    String date(String? iso) => humanDateTime(l, iso) ?? '—';
 
     final method = switch (payment['method']) { 'card' => l.payCard, 'netbanking' => l.payNetbanking, 'upi' => l.payUpi, _ => '—' };
     final rows = [
@@ -351,7 +348,7 @@ class ReceiptScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Container(
           padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: BC.line)),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BC.rMd), border: Border.all(color: BC.line)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
@@ -360,15 +357,14 @@ class ReceiptScreen extends StatelessWidget {
                 child: const Icon(Icons.construction_rounded, color: Colors.white),
               ),
               const SizedBox(width: 10),
-              const Flexible(child: Text('BuildCrew', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
-              const SizedBox(width: 8),
-              const Spacer(),
-              StatusPill(
-                label: statusText,
-                color: state == 'released' ? BC.money : (state == 'held' ? const Color(0xFF92400E) : BC.closed),
-                bg: state == 'released' ? BC.moneySoft : (state == 'held' ? BC.pendingSoft : BC.closedSoft),
-              ),
+              const Expanded(child: Text('BuildCrew', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
             ]),
+            const SizedBox(height: 10),
+            StatusPill(
+              label: statusText,
+              color: state == 'released' ? BC.money : (state == 'held' ? const Color(0xFF92400E) : BC.closed),
+              bg: state == 'released' ? BC.moneySoft : (state == 'held' ? BC.pendingSoft : BC.closedSoft),
+            ),
             const SizedBox(height: 18),
             FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
                 child: Text(inr(payment['amount_inr'] as num), style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700, fontFeatures: BC.tabular))),
@@ -415,7 +411,7 @@ class RefundPolicyBox extends StatelessWidget {
         );
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BC.r), border: Border.all(color: BC.line)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BC.rMd), border: Border.all(color: BC.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.policy_outlined, size: 20, color: BC.ink),

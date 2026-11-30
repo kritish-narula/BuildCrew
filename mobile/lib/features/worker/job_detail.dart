@@ -245,7 +245,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 const Icon(Icons.event_rounded, color: BC.inkFaint, size: 18),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?) ?? l.startsOn(job['start_date'] as String),
+                  child: Text(scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?) ?? l.startsOn(humanDate(l, job['start_date'] as String?) ?? ''),
                       maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.subtle),
                 ),
               ]),

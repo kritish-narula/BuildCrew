@@ -73,7 +73,7 @@ class JobMap extends StatelessWidget {
                 style: FilledButton.styleFrom(
                     minimumSize: const Size(0, BC.btnXs),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    textStyle: const TextStyle(fontFamily: BC.fontFamily, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
                 icon: const Icon(Icons.directions_rounded, size: 20),
                 label: BtnLabel(l.directions),
               ),

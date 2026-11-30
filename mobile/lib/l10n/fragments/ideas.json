@@ -333,12 +333,13 @@
     "hi": "क्या समस्या ठीक हो गई?"
   },
   "warrantyRecord": {
-    "en": "{refixes} re-fixes in {jobs} jobs",
+    "en": "{refixes, plural, =1{1 re-fix} other{{refixes} re-fixes}} in {jobs, plural, =1{1 job} other{{jobs} jobs}}",
     "hi": "{jobs} काम में {refixes} री-फ़िक्स",
     "placeholders": {
       "refixes": "int",
       "jobs": "int"
-    }
+    },
+    "hinglish": "{jobs} kaam mein {refixes} re-fix"
   },
   "warrantyRecordTitle": {
     "en": "Work record",
@@ -417,11 +418,12 @@
     }
   },
   "levelNeedJobs": {
-    "en": "{n} more completed jobs",
+    "en": "{n, plural, =1{1 more completed job} other{{n} more completed jobs}}",
     "hi": "{n} और पूरे किए गए काम",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "{n} aur poore kiye hue kaam"
   },
   "levelNeedRating": {
     "en": "Average rating {rating} or more",
@@ -518,7 +520,8 @@
   },
   "directBadge": {
     "en": "Direct request",
-    "hi": "सीधा अनुरोध"
+    "hi": "सीधा अनुरोध",
+    "hinglish": "Seedha request"
   },
   "directWantsYou": {
     "en": "{worker}, {customer} wants you again",

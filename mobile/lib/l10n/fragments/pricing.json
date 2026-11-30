@@ -1,25 +1,35 @@
 {
   "fairRangeTitle": {
     "en": "Fair price for this job",
-    "hi": "इस काम का सही दाम"
+    "hi": "इस काम का सही दाम",
+    "hinglish": "Is kaam ka sahi rate"
   },
   "fairRangeText": {
     "en": "{range} for about {days} days of work",
     "hi": "लगभग {days} दिन के काम के लिए {range}",
-    "placeholders": {"range": "String", "days": "String"}
+    "placeholders": {
+      "range": "String",
+      "days": "String"
+    },
+    "hinglish": "Lagbhag {days} din ke kaam ke liye {range}"
   },
   "fairBelowMinWage": {
     "en": "Your price is below the minimum wage for ~{days} days of work ({amount}). Don't undersell yourself.",
     "hi": "आपका दाम ~{days} दिन के काम की न्यूनतम मज़दूरी ({amount}) से कम है। अपनी मेहनत को कम न आँकें।",
-    "placeholders": {"days": "String", "amount": "String"}
+    "placeholders": {
+      "days": "String",
+      "amount": "String"
+    }
   },
   "fairYourPriceOk": {
     "en": "Your price is in the fair range.",
-    "hi": "आपका दाम सही दायरे में है।"
+    "hi": "आपका दाम सही दायरे में है।",
+    "hinglish": "Aapka rate sahi range mein hai."
   },
   "fairYourPriceHigh": {
     "en": "Your price is higher than usual. The customer may pick a cheaper quote.",
-    "hi": "आपका दाम सामान्य से ज़्यादा है। ग्राहक सस्ता कोट चुन सकता है।"
+    "hi": "आपका दाम सामान्य से ज़्यादा है। ग्राहक सस्ता कोट चुन सकता है।",
+    "hinglish": "Aapka rate aam se zyada hai. Customer sasta quote chun sakta hai."
   },
   "fairBadgeFair": {
     "en": "Fair price ✓",
@@ -27,11 +37,13 @@
   },
   "fairBadgeBelow": {
     "en": "Below minimum wage ⚠",
-    "hi": "न्यूनतम मज़दूरी से कम ⚠"
+    "hi": "न्यूनतम मज़दूरी से कम ⚠",
+    "hinglish": "Minimum wage se kam ⚠"
   },
   "fairBadgeHigh": {
     "en": "Higher than usual",
-    "hi": "सामान्य से ज़्यादा"
+    "hi": "सामान्य से ज़्यादा",
+    "hinglish": "Aam se zyada"
   },
   "fairBelowNote": {
     "en": "This quote is below the legal minimum wage — consider paying fairly.",

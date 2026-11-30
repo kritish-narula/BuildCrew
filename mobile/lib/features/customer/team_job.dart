@@ -237,11 +237,17 @@ class _ApplicantTile extends StatelessWidget {
           ]),
         ]),
         const SizedBox(height: 8),
-        Row(children: [
-          if (wage == offered) Flexible(child: StatusPill(label: l.teamJoinedAtOffer, color: BC.money, bg: BC.moneySoft, icon: Icons.handshake_rounded))
-          else Flexible(child: StatusPill(label: l.teamOwnRate, color: BC.pendingInk, bg: BC.pendingSoft, icon: Icons.request_quote_rounded)),
-          if (below) ...[const SizedBox(width: 6), Flexible(child: StatusPill(label: l.fairBadgeBelow, color: BC.danger, bg: const Color(0xFFFEE2E2)))],
-          const Spacer(),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              if (wage == offered)
+                StatusPill(label: l.teamJoinedAtOffer, color: BC.money, bg: BC.moneySoft, icon: Icons.handshake_rounded)
+              else
+                StatusPill(label: l.teamOwnRate, color: BC.pendingInk, bg: BC.pendingSoft, icon: Icons.request_quote_rounded),
+              if (below) StatusPill(label: l.fairBadgeBelow, color: BC.danger, bg: const Color(0xFFFEE2E2)),
+            ]),
+          ),
+          const SizedBox(width: 8),
           SizedBox(
             height: BC.btnXs,
             child: FilledButton(

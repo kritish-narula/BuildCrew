@@ -5,11 +5,13 @@
   },
   "afterPhotos": {
     "en": "After (proof)",
-    "hi": "बाद में (सबूत)"
+    "hi": "बाद में (सबूत)",
+    "hinglish": "Baad ki photo (saboot)"
   },
   "noBeforePhotos": {
     "en": "No photos were added with the job.",
-    "hi": "काम के साथ कोई फ़ोटो नहीं जोड़ी गई थी।"
+    "hi": "काम के साथ कोई फ़ोटो नहीं जोड़ी गई थी।",
+    "hinglish": "Job ke saath koi photo nahi daali gayi."
   },
   "noAfterPhotos": {
     "en": "No photo",
@@ -21,23 +23,28 @@
   },
   "tlTitle": {
     "en": "What happened so far",
-    "hi": "अब तक क्या हुआ"
+    "hi": "अब तक क्या हुआ",
+    "hinglish": "Ab tak kya hua"
   },
   "tlWorkerDone": {
     "en": "Worker said the work is finished",
-    "hi": "कारीगर ने काम पूरा बताया"
+    "hi": "कारीगर ने काम पूरा बताया",
+    "hinglish": "Worker ne kaam khatam bataya"
   },
   "tlReworkRequested": {
     "en": "Customer sent the work back",
-    "hi": "ग्राहक ने काम वापस भेजा"
+    "hi": "ग्राहक ने काम वापस भेजा",
+    "hinglish": "Customer ne kaam wapas bheja"
   },
   "tlConfirmed": {
     "en": "Customer confirmed the work is done",
-    "hi": "ग्राहक ने काम पूरा माना"
+    "hi": "ग्राहक ने काम पूरा माना",
+    "hinglish": "Customer ne kaam poora mana"
   },
   "tlAutoConfirmed": {
     "en": "No reply in 48 hours: confirmed automatically",
-    "hi": "48 घंटे में जवाब नहीं आया: अपने आप पूरा माना गया"
+    "hi": "48 घंटे में जवाब नहीं आया: अपने आप पूरा माना गया",
+    "hinglish": "48 ghante mein jawab nahi: apne aap confirm hua"
   },
   "tlAutoRated": {
     "en": "Payment released automatically (no rating in 48 hours)",
@@ -45,7 +52,8 @@
   },
   "tlDisputed": {
     "en": "Problem reported. BuildCrew support is looking into it",
-    "hi": "समस्या बताई गई। BuildCrew सहायता देख रही है"
+    "hi": "समस्या बताई गई। BuildCrew सहायता देख रही है",
+    "hinglish": "Problem report hui. BuildCrew support dekh raha hai"
   },
   "tlDisputeResolved": {
     "en": "Support decided. Payment settled",
@@ -57,7 +65,8 @@
   },
   "tlRelCancelled": {
     "en": "Customer cancelled the job",
-    "hi": "ग्राहक ने काम रद्द किया"
+    "hi": "ग्राहक ने काम रद्द किया",
+    "hinglish": "Customer ne job cancel ki"
   },
   "tlRelWorkerWithdrew": {
     "en": "Worker stepped back from the job",
@@ -65,7 +74,8 @@
   },
   "tlRelNoShow": {
     "en": "Worker did not arrive",
-    "hi": "कारीगर नहीं पहुँचा"
+    "hi": "कारीगर नहीं पहुँचा",
+    "hinglish": "Worker nahi aaya"
   },
   "reasonIncomplete": {
     "en": "Work is incomplete",
@@ -89,7 +99,8 @@
   },
   "finishTitle": {
     "en": "Show the finished work",
-    "hi": "पूरा किया हुआ काम दिखाएँ"
+    "hi": "पूरा किया हुआ काम दिखाएँ",
+    "hinglish": "Poora kiya hua kaam dikhayein"
   },
   "finishHint": {
     "en": "Add at least 1 photo of the finished work. The customer compares it with the “before” photos.",
@@ -101,23 +112,28 @@
   },
   "finishSend": {
     "en": "Send: work finished",
-    "hi": "भेजें: काम पूरा हुआ"
+    "hi": "भेजें: काम पूरा हुआ",
+    "hinglish": "Bhejein: kaam finished"
   },
   "finishNeedPhoto": {
     "en": "Add a photo first",
-    "hi": "पहले फ़ोटो जोड़ें"
+    "hi": "पहले फ़ोटो जोड़ें",
+    "hinglish": "Pehle photo daalein"
   },
   "finishSentWaiting": {
     "en": "Sent. Waiting for the customer to confirm.",
-    "hi": "भेज दिया। ग्राहक की पुष्टि का इंतज़ार है।"
+    "hi": "भेज दिया। ग्राहक की पुष्टि का इंतज़ार है।",
+    "hinglish": "Bhej diya. Customer ke confirm karne ka intezaar hai."
   },
   "doneAgain": {
     "en": "I fixed it: mark done again",
-    "hi": "मैंने ठीक कर दिया: फिर से पूरा बताएँ"
+    "hi": "मैंने ठीक कर दिया: फिर से पूरा बताएँ",
+    "hinglish": "Maine theek kar diya: phir se done mark karein"
   },
   "reworkCardTitle": {
     "en": "Customer sent the work back",
-    "hi": "ग्राहक ने काम वापस भेजा"
+    "hi": "ग्राहक ने काम वापस भेजा",
+    "hinglish": "Customer ne kaam wapas bheja"
   },
   "reworkCardRound": {
     "en": "Send-back {n} of {total}",
@@ -148,11 +164,13 @@
   },
   "workerDisputeBtn": {
     "en": "Customer not confirming or unfair? Report it",
-    "hi": "ग्राहक पुष्टि नहीं कर रहा या गलत है? बताएँ"
+    "hi": "ग्राहक पुष्टि नहीं कर रहा या गलत है? बताएँ",
+    "hinglish": "Customer confirm nahi kar raha ya galat hai? Report karein"
   },
   "withdrawHireBtn": {
     "en": "I cannot do this job",
-    "hi": "मैं यह काम नहीं कर सकता"
+    "hi": "मैं यह काम नहीं कर सकता",
+    "hinglish": "Main yeh kaam nahi kar sakta"
   },
   "withdrawHireTitle": {
     "en": "Step back from this job?",
@@ -168,7 +186,8 @@
   },
   "hireEndedWorker": {
     "en": "This job is no longer yours. The customer cancelled it or chose someone else.",
-    "hi": "यह काम अब आपका नहीं है। ग्राहक ने रद्द किया या किसी और को चुना।"
+    "hi": "यह काम अब आपका नहीं है। ग्राहक ने रद्द किया या किसी और को चुना।",
+    "hinglish": "Yeh job ab aapki nahi hai. Customer ne cancel kiya ya kisi aur ko chun liya."
   },
   "savedDoneOffline": {
     "en": "Saved on phone. “Work finished” will be sent when the network returns.",
@@ -191,19 +210,23 @@
   },
   "yesWorkDone": {
     "en": "Yes, work is done",
-    "hi": "हाँ, काम पूरा हुआ"
+    "hi": "हाँ, काम पूरा हुआ",
+    "hinglish": "Haan, kaam ho gaya"
   },
   "notDoneSendBack": {
     "en": "Not done yet — send back",
-    "hi": "अभी पूरा नहीं — वापस भेजें"
+    "hi": "अभी पूरा नहीं — वापस भेजें",
+    "hinglish": "Abhi nahi hua — wapas bhejein"
   },
   "sendBackTitle": {
     "en": "Send back to the worker",
-    "hi": "कारीगर को वापस भेजें"
+    "hi": "कारीगर को वापस भेजें",
+    "hinglish": "Worker ko wapas bhejein"
   },
   "sendBackPick": {
     "en": "What is wrong? Pick one or more",
-    "hi": "क्या गलत है? एक या ज़्यादा चुनें"
+    "hi": "क्या गलत है? एक या ज़्यादा चुनें",
+    "hinglish": "Kya galat hai? Ek ya zyada chunein"
   },
   "sendBackNote": {
     "en": "Tell the worker what to fix (optional)",
@@ -218,11 +241,12 @@
     "hi": "वापस भेजें"
   },
   "sendBackLeft": {
-    "en": "You can send it back {n} more time(s). After that, BuildCrew support steps in.",
+    "en": "You can send it back {n, plural, =1{1 more time} other{{n} more times}}. After that, BuildCrew support steps in.",
     "hi": "आप {n} बार और वापस भेज सकते हैं। उसके बाद BuildCrew सहायता देखेगी।",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "Aap ise {n, plural, =1{1 baar aur} other{{n} baar aur}} wapas bhej sakte hain. Uske baad BuildCrew support dekhega."
   },
   "sendBackLast": {
     "en": "This is the last send-back. If you are still not happy, BuildCrew support will call you both and decide. Your money stays safe.",
@@ -264,7 +288,8 @@
   },
   "noShowTitle": {
     "en": "Worker has not arrived",
-    "hi": "कारीगर अभी तक नहीं पहुँचा"
+    "hi": "कारीगर अभी तक नहीं पहुँचा",
+    "hinglish": "Worker abhi tak nahi aaya"
   },
   "noShowSub": {
     "en": "The expected arrival time passed more than an hour ago.",
@@ -272,7 +297,8 @@
   },
   "noShowBtn": {
     "en": "Report: worker did not come",
-    "hi": "बताएँ: कारीगर नहीं आया"
+    "hi": "बताएँ: कारीगर नहीं आया",
+    "hinglish": "Report: worker nahi aaya"
   },
   "noShowConfirmBody": {
     "en": "You get a full refund and the job goes back to other workers.",
@@ -291,7 +317,8 @@
   },
   "changeWorker": {
     "en": "Choose another worker",
-    "hi": "दूसरा कारीगर चुनें"
+    "hi": "दूसरा कारीगर चुनें",
+    "hinglish": "Doosra worker chunein"
   },
   "changeWorkerBody": {
     "en": "If you already paid, you get a full refund. The job goes back to other workers' quotes.",
@@ -314,7 +341,8 @@
   },
   "cancelledFree": {
     "en": "Job cancelled.",
-    "hi": "काम रद्द हुआ।"
+    "hi": "काम रद्द हुआ।",
+    "hinglish": "Job cancel ho gayi."
   },
   "workerSuspendedBanner": {
     "en": "This worker's account is on hold. Please choose another worker.",
@@ -322,19 +350,23 @@
   },
   "noQuotesTitle": {
     "en": "No quotes in 24 hours",
-    "hi": "24 घंटे में कोई दाम नहीं आया"
+    "hi": "24 घंटे में कोई दाम नहीं आया",
+    "hinglish": "24 ghante mein koi quote nahi"
   },
   "noQuotesBody": {
     "en": "Add more photos or detail, keep the date flexible, and remind nearby workers.",
-    "hi": "और फ़ोटो या जानकारी जोड़ें, तारीख़ लचीली रखें, और आस-पास के कारीगरों को याद दिलाएँ।"
+    "hi": "और फ़ोटो या जानकारी जोड़ें, तारीख़ लचीली रखें, और आस-पास के कारीगरों को याद दिलाएँ।",
+    "hinglish": "Aur photo ya detail jodein, date flexible rakhein, aur aas-paas ke workers ko yaad dilayein."
   },
   "remindWorkers": {
     "en": "Remind workers",
-    "hi": "कारीगरों को याद दिलाएँ"
+    "hi": "कारीगरों को याद दिलाएँ",
+    "hinglish": "Workers ko yaad dilayein"
   },
   "nudgeSent": {
     "en": "Nearby workers were reminded.",
-    "hi": "आस-पास के कारीगरों को याद दिला दिया गया।"
+    "hi": "आस-पास के कारीगरों को याद दिला दिया गया।",
+    "hinglish": "Aas-paas ke workers ko yaad dila diya."
   },
   "demoSkip48": {
     "en": "Demo: skip 48 hours",
@@ -354,7 +386,8 @@
   },
   "chatClosedBar": {
     "en": "This chat is closed. The job went to another worker.",
-    "hi": "यह चैट बंद है। यह काम दूसरे कारीगर को मिल गया है।"
+    "hi": "यह चैट बंद है। यह काम दूसरे कारीगर को मिल गया है।",
+    "hinglish": "Yeh chat band hai. Job kisi aur worker ko mil gayi."
   },
   "errJobClosed": {
     "en": "This job is not open for this any more.",

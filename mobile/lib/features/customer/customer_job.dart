@@ -228,14 +228,14 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
       Row(children: [
         const Icon(Icons.place_outlined, size: 18, color: BC.inkSoft),
         const SizedBox(width: 4),
-        Expanded(child: Text('${job['locality'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontWeight: FontWeight.w600, fontSize: 15))),
+        Expanded(child: Text('${job['locality'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontWeight: FontWeight.w600, fontSize: 15))),
       ]),
       if (when != null) ...[
         const SizedBox(height: 2),
         Row(children: [
           const Icon(Icons.event_available_rounded, size: 18, color: BC.inkSoft),
           const SizedBox(width: 4),
-          Expanded(child: Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontWeight: FontWeight.w600, fontSize: 15))),
+          Expanded(child: Text(when, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontWeight: FontWeight.w600, fontSize: 15))),
         ]),
       ],
       const SizedBox(height: 14),
@@ -538,7 +538,7 @@ class _NextStep extends StatelessWidget {
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BC.r), border: Border.all(color: BC.line)),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BC.rMd), border: Border.all(color: BC.line)),
           child: Row(children: [
             Expanded(child: EscrowLine(state: escrow, amount: escrow == 'held' ? pay['amount_inr'] as num : pay['worker_payout_inr'] as num)),
             TextButton(onPressed: () => _openReceipt(context, pay, name, warranty), child: Text(l.receipt)),

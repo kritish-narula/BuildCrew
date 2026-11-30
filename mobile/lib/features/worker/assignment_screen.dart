@@ -426,8 +426,16 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
             ]),
           if (rework)
             PrimaryButton(big: true, color: BC.danger, busy: _busy, onPressed: _finish, icon: Icons.task_alt_rounded, label: l.doneAgain)
-          else if (!done && !queued && !(codeState != null && codeState != 'verified'))
-            SecondaryButton(onPressed: _busy ? null : _finish, icon: Icons.task_alt_rounded, label: l.workFinished),
+          else if (!done && !queued && !(codeState != null && codeState != 'verified')) ...[
+            // "Work finished" only makes sense after a check-in: until then it is visibly disabled and says why.
+            SecondaryButton(onPressed: _busy || att.isEmpty ? null : _finish, icon: Icons.task_alt_rounded, label: l.workFinished),
+            if (att.isEmpty)
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Icon(Icons.info_outline_rounded, size: 16, color: BC.inkSoft),
+                const SizedBox(width: 6),
+                Flexible(child: Text(l.wkFinishNeedsCheckin, textAlign: TextAlign.center, style: BC.subtle)),
+              ]),
+          ],
           if (queued) InfoBanner(icon: Icons.cloud_upload_outlined, color: BC.pendingInk, text: l.savedDoneOffline),
         ],
       );
