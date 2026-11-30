@@ -12,7 +12,11 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/media.dart' show ReadAloud, tapFeedback;
 import '../onboarding/onboarding.dart';
+import '../../core/feat2_logic.dart';
+import '../customer/business_details.dart';
+import '../worker/availability_screen.dart';
 import 'help.dart';
+import 'invite_screen.dart';
 import 'update_ui.dart';
 
 /// Language, voice help, support (call + WhatsApp), updates, logout — one tap from every
@@ -45,7 +49,14 @@ List<Widget> settingsTiles(BuildContext context, AppState state) {
         ),
       );
   Widget section(String t) => Padding(padding: const EdgeInsets.fromLTRB(2, 14, 2, 8), child: Text(t, style: context.tt.titleLarge));
+  final role = state.user?.role ?? 'worker';
+  final rr = referralRules(role);
+  void open(Widget w) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
   return [
+    if (role == 'worker') tile(Icons.event_available_rounded, BC.money, l.f2AvailTitle, sub: l.f2AvailTileSub, onTap: () => open(AvailabilityScreen(state: state))),
+    if (role == 'customer') tile(Icons.receipt_long_rounded, BC.info, l.f2BusinessDetails, sub: l.f2BusinessDetailsSub, onTap: () => open(BusinessDetailsScreen(state: state))),
+    tile(Icons.card_giftcard_rounded, BC.brand, l.f2InviteTitle,
+        sub: role == 'worker' ? l.f2InviteTileWorker('${rr.referrerInr}') : l.f2InviteTileCustomer('${rr.referrerInr}'), onTap: () => open(InviteScreen(state: state))),
     section(l.wkSecHelp),
     tile(Icons.support_agent_rounded, BC.money, l.wkHelpTitle, sub: l.wkHelpTitleSub, onTap: () => openHelp(context, state)),
     tile(Icons.record_voice_over_rounded, BC.brand, l.askByVoice, sub: l.askByVoiceSub, onTap: () => showVoiceHelp(context, state)),

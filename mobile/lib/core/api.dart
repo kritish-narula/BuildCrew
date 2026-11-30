@@ -45,10 +45,13 @@ class SessionUser {
 }
 
 class AuthResult {
-  AuthResult(this.token, this.user, this.homeRoute);
+  AuthResult(this.token, this.user, this.homeRoute, {this.referralApplied, this.referralError});
   final String token;
   final SessionUser user;
   final String homeRoute;
+  /// Only set when a referral code was sent at sign-up: true = applied, false = [referralError] (an `err.referral_*` code). Sign-up itself never fails because of a bad code.
+  final bool? referralApplied;
+  final String? referralError;
 }
 
 /// One interface for the whole app. [HttpApi] talks to the FastAPI backend; [DemoApi] is a
@@ -60,7 +63,7 @@ abstract class Api {
 
   // auth
   Future<void> requestOtp(String phone, String lang);
-  Future<AuthResult> verifyOtp(String phone, String code, {String? role, required String lang});
+  Future<AuthResult> verifyOtp(String phone, String code, {String? role, required String lang, String? referralCode, String? deviceId});
   Future<SessionUser> setLanguage(String lang);
 
   // worker
@@ -134,7 +137,8 @@ abstract class Api {
   /// The real backend throws `err.unsupported`.
   Future<void> demoSkipTime(String jobId, Duration by);
   Future<List<Json>> payments();
-  Future<List<Json>> browseWorkers(String? trade);
+  /// [freeOn] (yyyy-MM-dd): only workers who are not busy that day (availability calendar). Cards carry `availability: {day: state}`.
+  Future<List<Json>> browseWorkers(String? trade, {String? freeOn});
   Future<Json> workerPublic(String workerId);
   /// "Your workers": `[{...worker summary, last_job_id, jobs_together, last_trade}]` (rated >= 4 by this customer).
   Future<List<Json>> favourites();
@@ -155,6 +159,25 @@ abstract class Api {
   Future<Json> settleTeamWorker(String jobId, String assignmentId, Json stars);
   /// Contractors: business name shown to workers.
   Future<void> setBusinessName(String name);
+
+  // availability calendar (worker), referrals (both), bills + billing details (customers)
+  /// `{horizon_days, online, days: [{day, state: available|half_am|half_pm|busy, source: default|manual|job, default}]}`.
+  Future<Json> myAvailability();
+  /// Set days (`[{day, state}]`). A day booked by a hire throws `err.day_booked`. Returns the same shape as [myAvailability].
+  Future<Json> setAvailability(List<Json> days);
+  /// `{code, link, role, rules: {referrer_inr, referee_inr, kind}, max_rewards, invited, joined, first_job_done, rewarded, earned_inr,
+  /// pending_credit_inr, referred_by, can_apply, items: [{name, status: joined|first_job_done|reward_paid, reward_inr, at}]}`.
+  Future<Json> myReferral();
+  /// Enter a friend's code after sign-up (before the first job). Errors: `err.referral_invalid|self|role|already|too_late|device`.
+  Future<Json> applyReferral(String code);
+  /// Bill data in PAISE: `{bill_no, date, seller, customer, site_address, lines, labour_paise, platform_fee_paise, urgent_fee_paise,
+  /// discount_paise, gst: {type, rate_pct, taxable_paise, cgst_paise, sgst_paise, igst_paise, base_paise}, total_paise, payment, verify_url, note}`.
+  /// Team sites: one consolidated bill, or one worker's settlement with [assignmentId]. `err.bill_not_ready` until paid.
+  Future<Json> jobBill(String jobId, {String? assignmentId});
+  /// Customer billing details: `{business_name, gstin, billing_address}`.
+  Future<Json> billingDetails();
+  /// Save billing details; a bad GSTIN throws `err.gstin_invalid`. Empty string clears a field.
+  Future<Json> setBillingDetails({String? businessName, String? gstin, String? billingAddress});
 
   // sync + notifications
   /// Change feed: `{cursor, full, unread, changed: {jobs, assignments, chats, earnings, notifications}}`.
@@ -223,14 +246,17 @@ class HttpApi implements Api {
   }
 
   @override
-  Future<AuthResult> verifyOtp(String phone, String code, {String? role, required String lang}) async {
+  Future<AuthResult> verifyOtp(String phone, String code, {String? role, required String lang, String? referralCode, String? deviceId}) async {
     _lang = wireLang(lang);
     final contractor = role == 'contractor'; // a customer account of type contractor
     final j = _map(await _post('/auth/otp/verify', {
       'phone': phone, 'code': code, 'role': contractor ? 'customer' : role, 'language_code': wireLang(lang),
       if (contractor) 'customer_type': 'contractor',
+      if (referralCode != null && referralCode.isNotEmpty) 'referral_code': referralCode,
+      if (deviceId != null) 'device_id': deviceId,
     }));
-    return AuthResult(j['token'] as String, SessionUser.fromJson(_map(j['user'])), j['home_route'] as String);
+    return AuthResult(j['token'] as String, SessionUser.fromJson(_map(j['user'])), j['home_route'] as String,
+        referralApplied: j['referral_applied'] as bool?, referralError: j['referral_error'] as String?);
   }
 
   @override
@@ -342,7 +368,8 @@ class HttpApi implements Api {
   @override
   Future<List<Json>> payments() async => _list(await _get('/customer/payments'));
   @override
-  Future<List<Json>> browseWorkers(String? trade) async => _list(await _get('/customer/workers', {if (trade != null) 'trade': trade}));
+  Future<List<Json>> browseWorkers(String? trade, {String? freeOn}) async =>
+      _list(await _get('/customer/workers', {if (trade != null) 'trade': trade, if (freeOn != null) 'free_on': freeOn}));
   @override
   Future<Json> workerPublic(String workerId) async => _map(await _get('/customer/workers/$workerId'));
   @override
@@ -366,6 +393,32 @@ class HttpApi implements Api {
       _map(await _post('/customer/jobs/$jobId/team/$assignmentId/settle', stars));
   @override
   Future<void> setBusinessName(String name) => _patch('/me', {'business_name': name});
+
+  @override
+  Future<Json> myAvailability() async => _map(await _get('/worker/availability'));
+  @override
+  Future<Json> setAvailability(List<Json> days) async => _map(await _wrap(() => _dio.put('/worker/availability', data: {'days': days}, options: _o)));
+  @override
+  Future<Json> myReferral() async => _map(await _get('/me/referral'));
+  @override
+  Future<Json> applyReferral(String code) async => _map(await _post('/me/referral/apply', {'code': code}));
+  @override
+  Future<Json> jobBill(String jobId, {String? assignmentId}) async =>
+      _map(await _get('/customer/jobs/$jobId/bill', {if (assignmentId != null) 'assignment_id': assignmentId}));
+  @override
+  Future<Json> billingDetails() async {
+    final j = _map(await _get('/me'));
+    return {'business_name': j['org_name'], 'gstin': j['gstin'], 'billing_address': j['billing_address']};
+  }
+  @override
+  Future<Json> setBillingDetails({String? businessName, String? gstin, String? billingAddress}) async {
+    final j = _map(await _patch('/me', {
+      if (businessName != null) 'business_name': businessName,
+      if (gstin != null) 'gstin': gstin,
+      if (billingAddress != null) 'billing_address': billingAddress,
+    }));
+    return {'business_name': j['org_name'], 'gstin': j['gstin'], 'billing_address': j['billing_address']};
+  }
 
   @override
   Future<Json> sync(int? since) async => _map(await _get('/sync', {if (since != null) 'since': since}));

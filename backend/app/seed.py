@@ -461,6 +461,19 @@ def run(do_reset: bool = False):
                     db.add(PriceHistory(trade=tr, city=city, locality=loc, work_summary=sample[:200],
                                         price_paise=int(round(med * random.uniform(0.8, 1.2) / 50.0)) * 50 * INR,
                                         completed_on=date.today() - timedelta(days=random.randint(5, 180))))
+    # ---- feat2 demo data: availability, referral codes + invites, contractor GSTIN ----
+    from .domain import availability as _av, referrals as _rf
+    from .models import Referral, WorkerAvailability
+    today_ = _av.today()
+    for idx, off, state in ((1, 4, "busy"), (1, 5, "half_am"), (3, 3, "busy"), (4, 6, "busy"), (6, 4, "half_pm")):
+        db.add(WorkerAvailability(worker_id=workers[idx].id, day=today_ + timedelta(days=off), state=state, source="manual"))
+    for u in (*customers, workers[0]):
+        _rf.code_for(db, u)
+    anil.customer_profile.gstin = "27AABCD1234E1Z5"  # sample only
+    anil.customer_profile.billing_address = "Office 3, Kothrud Industrial Estate, Pune 411038"
+    for referee, status, paid in ((workers[8], "joined", 0), (workers[9], "first_job_done", 0)):
+        db.add(Referral(referrer_id=workers[0].id, referee_id=referee.id, code=workers[0].referral_code, role="worker",
+                        status=status, referrer_reward_paise=paid, created_at=NOW - timedelta(days=6)))
     db.commit()
     print(f"Seeded: 1 admin, {len(customers)} customers, {len(workers)} workers, {len(jobs)} jobs (+ team sites and trust demo data).")
 

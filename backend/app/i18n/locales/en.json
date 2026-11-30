@@ -115,5 +115,17 @@
  "notif.refund_done.title": "Refund started",
  "notif.refund_done.body": "₹{amount} is being refunded to you.",
  "err.payment_signature": "Payment could not be verified. If money was deducted it will be refunded automatically.",
- "policy.refund": "Refund policy"
+ "policy.refund": "Refund policy",
+ "err.avail_range": "You can set availability only for the next {days} days.",
+ "err.day_booked": "This day is booked by a job, so it can't be changed.",
+ "err.referral_invalid": "This referral code was not found.",
+ "err.referral_self": "You can't use your own referral code.",
+ "err.referral_role": "This is a {role} code. Use a code from the same kind of user.",
+ "err.referral_already": "You have already used a referral code.",
+ "err.referral_too_late": "Referral codes work only before your first job.",
+ "err.referral_device": "A referral was already used on this phone.",
+ "err.gstin_invalid": "GSTIN must be 15 characters, like 27ABCDE1234F1Z5.",
+ "err.bill_not_ready": "The bill is ready after payment.",
+ "notif.referral_reward.title": "Referral reward",
+ "notif.referral_reward.body": "₹{amount} was added for your referral."
 }

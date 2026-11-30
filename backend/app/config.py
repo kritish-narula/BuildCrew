@@ -64,6 +64,21 @@ class Settings(BaseSettings):
         {"code": "master", "min_jobs": 60, "min_rating": 4.6, "max_refix_rate": 0.05, "fair_multiplier": 1.25},
     ]
 
+    # --- Referrals, availability, bills (feat2) ----------------------------------------------
+    referral_link_base: str = "https://buildcrew.app/r"
+    referral_worker_reward_inr: int = 50       # worker refers worker: BOTH get this, after the new worker's first completed job
+    referral_customer_discount_inr: int = 100  # new customer: off the first job (BuildCrew absorbs it)
+    referral_customer_credit_inr: int = 100    # referring customer: off their next job, after the new customer's first completed job
+    referral_max_rewards: int = 20             # paid referrals per referrer
+    availability_horizon_days: int = 14
+    platform_legal_name: str = "BuildCrew"
+    platform_gstin: str = ""                   # printed on bills when set
+    platform_address: str = ""
+    platform_gst_state_code: str = "27"        # IGST instead of CGST+SGST when the customer's GSTIN is from another state
+    platform_fee_sac: str = "998599"           # service accounting code printed beside the platform fee (confirm with your CA)
+    gst_rate_pct: int = 18
+    bill_verify_base_url: str = "https://buildcrew.app/b"
+
     # --- Audio ------------------------------------------------------------------------
     audio_max_seconds: int = 120
     audio_soft_prompt_seconds: int = 60

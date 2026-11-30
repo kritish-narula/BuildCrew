@@ -14,7 +14,7 @@ from ..models import Notification, PushToken, User
 log = logging.getLogger("app.notify")
 KINDS = ("new_job", "new_quote", "quote_accepted", "payment_held", "worker_on_way", "worker_arrived", "work_finished",
          "work_confirmed", "sent_back", "dispute_opened", "dispute_resolved", "payment_released", "payout_paid",
-         "chat_message", "direct_request", "refix_requested", "payment_failed", "refund_done")
+         "chat_message", "direct_request", "refix_requested", "payment_failed", "refund_done", "referral_reward")
 
 
 def notify(db: Session, user_id, kind: str, *, job_id=None, assignment_id=None, other_user_id=None, **params) -> Notification | None:

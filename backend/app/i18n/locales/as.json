@@ -115,5 +115,17 @@
  "notif.refund_done.title": null,
  "notif.refund_done.body": null,
  "err.payment_signature": null,
- "policy.refund": null
+ "policy.refund": null,
+ "err.avail_range": null,
+ "err.day_booked": null,
+ "err.referral_invalid": null,
+ "err.referral_self": null,
+ "err.referral_role": null,
+ "err.referral_already": null,
+ "err.referral_too_late": null,
+ "err.referral_device": null,
+ "err.gstin_invalid": null,
+ "err.bill_not_ready": null,
+ "notif.referral_reward.title": null,
+ "notif.referral_reward.body": null
 }

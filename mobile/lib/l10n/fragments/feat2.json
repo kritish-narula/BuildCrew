@@ -1,0 +1,427 @@
+{
+  "f2AvailTitle": {
+    "en": "My availability",
+    "hi": "मेरी उपलब्धता",
+    "hinglish": "Meri availability"
+  },
+  "f2AvailTileSub": {
+    "en": "Tell customers which days you can work",
+    "hi": "ग्राहकों को बताएँ आप किन दिनों काम कर सकते हैं",
+    "hinglish": "Customers ko batao kin dinon kaam kar sakte ho"
+  },
+  "f2AvailIntro": {
+    "en": "Customers see when you are free. Tap a day to change it.",
+    "hi": "ग्राहक देखते हैं आप कब खाली हैं। बदलने के लिए दिन पर दबाएँ।",
+    "hinglish": "Customer dekhte hain aap kab free ho. Badalne ke liye din par dabao."
+  },
+  "f2AvailHint": {
+    "en": "Tap again to cycle: free, morning only, evening only, busy.",
+    "hi": "फिर दबाने पर बदलता है: खाली, सिर्फ़ सुबह, सिर्फ़ शाम, व्यस्त।",
+    "hinglish": "Dobara dabane par badalta hai: free, sirf subah, sirf shaam, busy."
+  },
+  "f2AvailAvailable": {
+    "en": "Available",
+    "hi": "उपलब्ध",
+    "hinglish": "Available"
+  },
+  "f2AvailHalfAm": {
+    "en": "Half day: morning",
+    "hi": "आधा दिन: सुबह",
+    "hinglish": "Aadha din: subah"
+  },
+  "f2AvailHalfPm": {
+    "en": "Half day: evening",
+    "hi": "आधा दिन: शाम",
+    "hinglish": "Aadha din: shaam"
+  },
+  "f2AvailBusy": {
+    "en": "Busy",
+    "hi": "व्यस्त",
+    "hinglish": "Busy"
+  },
+  "f2AvailBooked": {
+    "en": "Booked by a job",
+    "hi": "काम से बुक",
+    "hinglish": "Kaam se book"
+  },
+  "f2AvailFreeShort": {
+    "en": "Free",
+    "hi": "खाली",
+    "hinglish": "Free"
+  },
+  "f2AvailAmShort": {
+    "en": "AM",
+    "hi": "सुबह",
+    "hinglish": "Subah"
+  },
+  "f2AvailPmShort": {
+    "en": "PM",
+    "hi": "शाम",
+    "hinglish": "Shaam"
+  },
+  "f2AvailBusyShort": {
+    "en": "Busy",
+    "hi": "व्यस्त",
+    "hinglish": "Busy"
+  },
+  "f2AvailJobShort": {
+    "en": "Job",
+    "hi": "काम",
+    "hinglish": "Kaam"
+  },
+  "f2AvailFreeWeek": {
+    "en": "Free all week",
+    "hi": "पूरा हफ़्ता खाली",
+    "hinglish": "Poora hafta free"
+  },
+  "f2AvailBusyTomorrow": {
+    "en": "Busy tomorrow",
+    "hi": "कल व्यस्त",
+    "hinglish": "Kal busy"
+  },
+  "f2AvailOnlineNote": {
+    "en": "You are online, so you show as available today.",
+    "hi": "आप ऑनलाइन हैं, इसलिए आज उपलब्ध दिखते हैं।",
+    "hinglish": "Aap online ho, isliye aaj available dikhte ho."
+  },
+  "f2AvailBookedNote": {
+    "en": "Days booked by a job can't be changed.",
+    "hi": "जिस दिन काम बुक है उसे बदला नहीं जा सकता।",
+    "hinglish": "Jis din kaam book hai use badal nahi sakte."
+  },
+  "f2AvailSundayNote": {
+    "en": "Sunday is a rest day unless you mark it free.",
+    "hi": "रविवार छुट्टी का दिन है, जब तक आप उसे खाली न करें।",
+    "hinglish": "Sunday chhutti ka din hai, jab tak aap use free na karo."
+  },
+  "f2FreeTomorrow": {
+    "en": "Free tomorrow",
+    "hi": "कल खाली",
+    "hinglish": "Kal free"
+  },
+  "f2FreeOn": {
+    "en": "Free {day}",
+    "hi": "{day} को खाली",
+    "hinglish": "{day} ko free",
+    "placeholders": {
+      "day": "String"
+    }
+  },
+  "f2HalfTomorrow": {
+    "en": "Half day tomorrow",
+    "hi": "कल आधा दिन",
+    "hinglish": "Kal aadha din"
+  },
+  "f2HalfOn": {
+    "en": "Half day {day}",
+    "hi": "{day} को आधा दिन",
+    "hinglish": "{day} ko aadha din",
+    "placeholders": {
+      "day": "String"
+    }
+  },
+  "f2FreeOnFilter": {
+    "en": "Free on a date",
+    "hi": "किसी तारीख़ को खाली",
+    "hinglish": "Kisi date par free"
+  },
+  "f2FreeOnDate": {
+    "en": "Free on {date}",
+    "hi": "{date} को खाली",
+    "hinglish": "{date} ko free",
+    "placeholders": {
+      "date": "String"
+    }
+  },
+  "f2BusyOnDay": {
+    "en": "Marked busy that day",
+    "hi": "उस दिन व्यस्त बताया है",
+    "hinglish": "Us din busy bataya hai"
+  },
+  "f2HalfOnDay": {
+    "en": "Half day only that day",
+    "hi": "उस दिन सिर्फ़ आधा दिन",
+    "hinglish": "Us din sirf aadha din"
+  },
+  "f2InviteTitle": {
+    "en": "Invite & earn",
+    "hi": "बुलाएँ और कमाएँ",
+    "hinglish": "Invite karo, kamao"
+  },
+  "f2InviteTileWorker": {
+    "en": "Invite a worker friend: you both earn ₹{amount}",
+    "hi": "किसी कारीगर दोस्त को बुलाएँ: दोनों को ₹{amount}",
+    "hinglish": "Kisi kaarigar dost ko bulao: dono ko ₹{amount}",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "f2InviteTileCustomer": {
+    "en": "Give ₹{amount}, get ₹{amount}",
+    "hi": "₹{amount} दें, ₹{amount} पाएँ",
+    "hinglish": "₹{amount} do, ₹{amount} pao",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "f2InviteHeroWorker": {
+    "en": "Invite a worker friend. After their first completed job, you both get ₹{amount} added to your earnings.",
+    "hi": "किसी कारीगर दोस्त को बुलाएँ। उनका पहला काम पूरा होने पर दोनों की कमाई में ₹{amount} जुड़ेंगे।",
+    "hinglish": "Kisi kaarigar dost ko bulao. Unka pehla kaam poora hone par dono ki kamai mein ₹{amount} judenge.",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "f2InviteHeroCustomer": {
+    "en": "Invite a friend. They get ₹{referee} off their first job. After it is completed, you get ₹{referrer} off your next job.",
+    "hi": "किसी दोस्त को बुलाएँ। उन्हें पहले काम पर ₹{referee} की छूट मिलेगी। वह काम पूरा होने पर आपको अगले काम पर ₹{referrer} की छूट।",
+    "hinglish": "Kisi dost ko bulao. Unhe pehle kaam par ₹{referee} ki chhoot milegi. Woh kaam poora hone par aapko agle kaam par ₹{referrer} ki chhoot.",
+    "placeholders": {
+      "referee": "String",
+      "referrer": "String"
+    }
+  },
+  "f2YourCode": {
+    "en": "Your code",
+    "hi": "आपका कोड",
+    "hinglish": "Aapka code"
+  },
+  "f2CopyCode": {
+    "en": "Copy code",
+    "hi": "कोड कॉपी करें",
+    "hinglish": "Code copy karo"
+  },
+  "f2CodeCopied": {
+    "en": "Code copied",
+    "hi": "कोड कॉपी हुआ",
+    "hinglish": "Code copy ho gaya"
+  },
+  "f2ShareWhatsapp": {
+    "en": "Share on WhatsApp",
+    "hi": "WhatsApp पर भेजें",
+    "hinglish": "WhatsApp par bhejo"
+  },
+  "f2ShareOther": {
+    "en": "Share another way",
+    "hi": "और तरीके से भेजें",
+    "hinglish": "Aur tareeke se bhejo"
+  },
+  "f2InvitedFriends": {
+    "en": "Friends you invited",
+    "hi": "जिन दोस्तों को बुलाया",
+    "hinglish": "Jin doston ko bulaya"
+  },
+  "f2InviteNone": {
+    "en": "No invites yet. Share your code!",
+    "hi": "अभी कोई नहीं। अपना कोड भेजें!",
+    "hinglish": "Abhi koi nahi. Apna code bhejo!"
+  },
+  "f2StatusJoined": {
+    "en": "Joined",
+    "hi": "जुड़ गए",
+    "hinglish": "Join ho gaye"
+  },
+  "f2StatusFirstJob": {
+    "en": "First job done",
+    "hi": "पहला काम पूरा",
+    "hinglish": "Pehla kaam poora"
+  },
+  "f2StatusRewardPaid": {
+    "en": "Reward paid",
+    "hi": "इनाम मिला",
+    "hinglish": "Inaam mila"
+  },
+  "f2InviteStats": {
+    "en": "{n} invited · {paid} rewarded",
+    "hi": "{n} को बुलाया · {paid} को इनाम",
+    "hinglish": "{n} ko bulaya · {paid} ko inaam",
+    "placeholders": {
+      "n": "int",
+      "paid": "int"
+    }
+  },
+  "f2EarnedFromInvites": {
+    "en": "Earned from invites",
+    "hi": "बुलाने से कमाई",
+    "hinglish": "Invite se kamai"
+  },
+  "f2PendingCredit": {
+    "en": "{amount} off your next job",
+    "hi": "अगले काम पर {amount} की छूट",
+    "hinglish": "Agle kaam par {amount} ki chhoot",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "f2InviteRules": {
+    "en": "The reward is paid after your friend's first completed job. One code per person and per phone.",
+    "hi": "इनाम दोस्त का पहला काम पूरा होने के बाद मिलता है। एक व्यक्ति और एक फ़ोन पर एक कोड।",
+    "hinglish": "Inaam dost ka pehla kaam poora hone ke baad milta hai. Ek vyakti aur ek phone par ek code."
+  },
+  "f2InviteCap": {
+    "en": "Rewards are paid for up to {max} friends.",
+    "hi": "अधिकतम {max} दोस्तों तक इनाम मिलता है।",
+    "hinglish": "Maximum {max} doston tak inaam milta hai.",
+    "placeholders": {
+      "max": "int"
+    }
+  },
+  "f2HaveCode": {
+    "en": "Have a referral code?",
+    "hi": "रेफ़रल कोड है?",
+    "hinglish": "Referral code hai?"
+  },
+  "f2EnterCode": {
+    "en": "Referral code",
+    "hi": "रेफ़रल कोड",
+    "hinglish": "Referral code"
+  },
+  "f2EnterCodeHint": {
+    "en": "e.g. RAMESH42",
+    "hi": "जैसे RAMESH42",
+    "hinglish": "jaise RAMESH42"
+  },
+  "f2ApplyCode": {
+    "en": "Apply code",
+    "hi": "कोड लगाएँ",
+    "hinglish": "Code lagao"
+  },
+  "f2CodeApplied": {
+    "en": "Code applied. Your reward comes after your first job.",
+    "hi": "कोड लग गया। इनाम पहला काम पूरा होने पर मिलेगा।",
+    "hinglish": "Code lag gaya. Inaam pehla kaam poora hone par milega."
+  },
+  "f2ReferredBy": {
+    "en": "Invited by {name}",
+    "hi": "{name} ने बुलाया",
+    "hinglish": "{name} ne bulaya",
+    "placeholders": {
+      "name": "String"
+    }
+  },
+  "f2ReferralNotApplied": {
+    "en": "Referral code not applied",
+    "hi": "रेफ़रल कोड नहीं लगा",
+    "hinglish": "Referral code nahi laga"
+  },
+  "f2ReferralDiscount": {
+    "en": "Referral discount",
+    "hi": "रेफ़रल छूट",
+    "hinglish": "Referral chhoot"
+  },
+  "f2ReferralDiscountNote": {
+    "en": "BuildCrew pays this for you.",
+    "hi": "यह रकम BuildCrew देता है।",
+    "hinglish": "Yeh rakam BuildCrew deta hai."
+  },
+  "f2RewardRow": {
+    "en": "Referral reward",
+    "hi": "रेफ़रल इनाम",
+    "hinglish": "Referral inaam"
+  },
+  "f2ErrReferralInvalid": {
+    "en": "This referral code was not found.",
+    "hi": "यह रेफ़रल कोड नहीं मिला।",
+    "hinglish": "Yeh referral code nahi mila."
+  },
+  "f2ErrReferralSelf": {
+    "en": "You can't use your own code.",
+    "hi": "आप अपना ही कोड इस्तेमाल नहीं कर सकते।",
+    "hinglish": "Aap apna hi code use nahi kar sakte."
+  },
+  "f2ErrReferralRole": {
+    "en": "This code belongs to a different kind of user.",
+    "hi": "यह कोड दूसरी तरह के यूज़र का है।",
+    "hinglish": "Yeh code doosri tarah ke user ka hai."
+  },
+  "f2ErrReferralAlready": {
+    "en": "You have already used a referral code.",
+    "hi": "आप पहले ही रेफ़रल कोड इस्तेमाल कर चुके हैं।",
+    "hinglish": "Aap pehle hi referral code use kar chuke ho."
+  },
+  "f2ErrReferralLate": {
+    "en": "Referral codes work only before your first job.",
+    "hi": "रेफ़रल कोड पहले काम से पहले ही चलता है।",
+    "hinglish": "Referral code sirf pehle kaam se pehle chalta hai."
+  },
+  "f2ErrReferralDevice": {
+    "en": "A referral was already used on this phone.",
+    "hi": "इस फ़ोन पर रेफ़रल पहले इस्तेमाल हो चुका है।",
+    "hinglish": "Is phone par referral pehle use ho chuka hai."
+  },
+  "f2ErrGstin": {
+    "en": "Enter a valid 15-character GSTIN, like 27ABCDE1234F1Z5.",
+    "hi": "15 अक्षर का सही GSTIN डालें, जैसे 27ABCDE1234F1Z5।",
+    "hinglish": "15 akshar ka sahi GSTIN daalo, jaise 27ABCDE1234F1Z5."
+  },
+  "f2ErrBillNotReady": {
+    "en": "The bill is ready after payment.",
+    "hi": "बिल पेमेंट के बाद तैयार होता है।",
+    "hinglish": "Bill payment ke baad ready hota hai."
+  },
+  "f2ErrDayBooked": {
+    "en": "This day is booked by a job and can't be changed.",
+    "hi": "यह दिन काम से बुक है, बदला नहीं जा सकता।",
+    "hinglish": "Yeh din kaam se book hai, badal nahi sakte."
+  },
+  "f2DownloadBill": {
+    "en": "Download bill (PDF)",
+    "hi": "बिल डाउनलोड करें (PDF)",
+    "hinglish": "Bill download karo (PDF)"
+  },
+  "f2SettlementBill": {
+    "en": "Settlement bill (PDF)",
+    "hi": "सेटलमेंट बिल (PDF)",
+    "hinglish": "Settlement bill (PDF)"
+  },
+  "f2BillPreparing": {
+    "en": "Preparing your bill…",
+    "hi": "आपका बिल बन रहा है…",
+    "hinglish": "Aapka bill ban raha hai…"
+  },
+  "f2BusinessDetails": {
+    "en": "Business details",
+    "hi": "बिज़नेस की जानकारी",
+    "hinglish": "Business ki jaankari"
+  },
+  "f2BusinessDetailsSub": {
+    "en": "GSTIN and billing address for your bills",
+    "hi": "आपके बिल के लिए GSTIN और पता",
+    "hinglish": "Aapke bill ke liye GSTIN aur pata"
+  },
+  "f2BusinessName": {
+    "en": "Business name",
+    "hi": "बिज़नेस का नाम",
+    "hinglish": "Business ka naam"
+  },
+  "f2Gstin": {
+    "en": "GSTIN (optional)",
+    "hi": "GSTIN (ज़रूरी नहीं)",
+    "hinglish": "GSTIN (zaroori nahi)"
+  },
+  "f2GstinHint": {
+    "en": "27ABCDE1234F1Z5",
+    "hi": "27ABCDE1234F1Z5",
+    "hinglish": "27ABCDE1234F1Z5"
+  },
+  "f2BillingAddress": {
+    "en": "Billing address (optional)",
+    "hi": "बिल का पता (ज़रूरी नहीं)",
+    "hinglish": "Bill ka pata (zaroori nahi)"
+  },
+  "f2SaveDetails": {
+    "en": "Save details",
+    "hi": "जानकारी सेव करें",
+    "hinglish": "Jaankari save karo"
+  },
+  "f2DetailsSaved": {
+    "en": "Details saved",
+    "hi": "जानकारी सेव हो गई",
+    "hinglish": "Jaankari save ho gayi"
+  },
+  "f2GstinNote": {
+    "en": "Your GSTIN and address are printed on your bills. They are optional.",
+    "hi": "आपका GSTIN और पता बिल पर छपेगा। ये ज़रूरी नहीं हैं।",
+    "hinglish": "Aapka GSTIN aur pata bill par chhapega. Yeh zaroori nahi hain."
+  }
+}

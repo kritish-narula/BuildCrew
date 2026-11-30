@@ -16,7 +16,7 @@ from ..domain.policies import can_access_job_media
 from ..enums import JobStatus, Role, Trade
 from ..errors import AppError
 from ..i18n import t
-from ..models import Assignment, Bid, Job, Payment, Payout, User, WorkItem
+from ..models import Assignment, Bid, Job, Payment, Payout, User, WalletCredit, WorkItem
 from ..security import require
 from .views import assignment_view, job_card, rating_breakdown, signed, work_item_view, worker_history, worker_summary
 
@@ -288,6 +288,9 @@ def earnings(user: User = Depends(W), db: Session = Depends(get_db)):
     rows = [{"kind": "job", "amount_inr": p.worker_payout_paise / 100, "state": p.escrow_state.value,
              "date": (p.released_at or a.completed_at or a.job.created_at).isoformat(), "locality": a.job.locality,
              "trades": sorted({wi.trade.value for wi in a.job.work_items})} for p, a in released]
+    rows += [{"kind": "referral", "amount_inr": c.amount_paise / 100, "state": "released", "date": c.created_at.isoformat(),
+              "locality": None, "trades": []}
+             for c in db.scalars(select(WalletCredit).where(WalletCredit.user_id == user.id, WalletCredit.kind == "worker_referral"))]
     pays = list(db.scalars(select(Payout).where(Payout.worker_id == user.id).order_by(Payout.created_at.desc())))
     rows += [{"kind": "payout", **trust.payout_view(po), "state": trust.payout_view(po)["state"], "date": po.created_at.isoformat()} for po in pays]
     rows.sort(key=lambda r: r["date"], reverse=True)

@@ -92,3 +92,11 @@ def mark_best(rows: Iterable[dict]) -> None:
         return
     best = max(pending, key=lambda r: (r["match_score"], -r["price_inr"]))
     best["best_match"] = True
+
+
+def apply_schedule(score_value: int, explicit_state: str | None) -> tuple[int, str | None]:
+    """Availability calendar: a quote from a worker who marked the job's day busy (or half) is de-prioritised, never hidden.
+    `explicit_state` = what the worker/hire set for that day (None = default). Returns (new score, flag)."""
+    from .availability import schedule_adjustment
+    delta, flag = schedule_adjustment(explicit_state)
+    return max(0, min(100, score_value + delta)), flag

@@ -789,11 +789,14 @@ class EarningsTab extends StatelessWidget {
   static String _subtitle(L l, Json h) {
     final date = (h['date'] as String).substring(0, 10);
     if (h['kind'] == 'payout') return '${l.sentToUpi(h['upi'] as String? ?? '')} · $date';
+    if (h['kind'] == 'referral') return '${l.f2RewardRow} · $date';
     final where = '${(h['trades'] as List).map((t) => tradeLabel(l, t as String)).join(', ')} · ${h['locality']}';
     return '${h['state'] == 'held' ? l.waitingForRating : l.received} · $where';
   }
 
-  static String _speech(L l, Json h) => h['kind'] == 'payout'
+  static String _speech(L l, Json h) => h['kind'] == 'referral'
+      ? l.f2RewardRow
+      : h['kind'] == 'payout'
       ? l.speechPayout(inr(h['amount_inr'] as num))
       : (h['state'] == 'held' ? l.speechHeld(inr(h['amount_inr'] as num)) : l.speechReceived(inr(h['amount_inr'] as num)));
 }

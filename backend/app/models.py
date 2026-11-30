@@ -41,6 +41,8 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(120))
     language_code: Mapped[str] = mapped_column(String(5), default="hi")
     kyc_level: Mapped[int] = mapped_column(SmallInteger, default=0)  # 0 phone | 1 name+selfie+UPI | 2 Aadhaar/PAN
+    referral_code: Mapped[str | None] = mapped_column(String(16), unique=True, index=True)  # created lazily (domain/referrals.py)
+    device_id: Mapped[str | None] = mapped_column(String(64), index=True)  # app install id: referral abuse guard only
     created_at: Mapped[datetime] = _created()
 
     worker_profile: Mapped["WorkerProfile | None"] = relationship(back_populates="user", uselist=False)
@@ -99,6 +101,8 @@ class CustomerProfile(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     type: Mapped[CustomerType] = mapped_column(_enum(CustomerType), default=CustomerType.homeowner)
     org_name: Mapped[str | None] = mapped_column(String(160))
+    gstin: Mapped[str | None] = mapped_column(String(15))  # optional, printed on bills (format-validated)
+    billing_address: Mapped[str | None] = mapped_column(String(300))
     overall_rating: Mapped[float] = mapped_column(Float, default=0.0)  # addition: two-way ratings
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -299,6 +303,8 @@ class Payment(Base):
     refund_paise: Mapped[int] = mapped_column(BigInteger, default=0)  # used by refund/split
     razorpay_payment_id: Mapped[str | None] = mapped_column(String(80))  # pay_xxx, set when Checkout is verified / webhook lands
     refund_ref: Mapped[str | None] = mapped_column(String(80))           # provider refund id (rfnd_xxx)
+    # Referral discount: BuildCrew absorbs it. `amount_paise` is what the customer pays AFTER it; the worker payout is untouched.
+    referral_discount_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
 
 
 class Payout(Base):  # addition: worker withdrawals of released earnings to UPI
@@ -431,3 +437,64 @@ class WebhookEvent(Base):
     id: Mapped[str] = mapped_column(String(80), primary_key=True)
     event: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = _created()
+
+
+class WorkerAvailability(Base):
+    """One row per worker-day that differs from the default (Mon-Sat available, Sunday rest).
+    state: available | half_am | half_pm | busy.  source: manual (worker tapped it) | job (a hire booked it)."""
+    __tablename__ = "worker_availability"
+    __table_args__ = (UniqueConstraint("worker_id", "day", name="uq_worker_avail_day"),)
+    id: Mapped[uuid.UUID] = _pk()
+    worker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    state: Mapped[str] = mapped_column(String(10))
+    source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")
+    assignment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assignments.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = _created()
+
+
+class Referral(Base):
+    """referrer invited referee with `code`. status: joined -> first_job_done -> reward_paid."""
+    __tablename__ = "referrals"
+    id: Mapped[uuid.UUID] = _pk()
+    referrer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    referee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)  # referred once
+    code: Mapped[str] = mapped_column(String(16))
+    role: Mapped[str] = mapped_column(String(10))  # worker | customer (both sides share it)
+    status: Mapped[str] = mapped_column(String(14), default="joined", server_default="joined")
+    referee_device: Mapped[str | None] = mapped_column(String(64), index=True)
+    referrer_reward_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    referee_reward_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    created_at: Mapped[datetime] = _created()
+    first_job_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rewarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WalletCredit(Base):
+    """Money BuildCrew owes a user because of a referral.
+    worker_referral: counts as released earnings (withdrawable).  customer_referral / new_customer_discount:
+    taken off ONE later payment (reserved on `payment_id` when the hire is made, freed again if the hire ends)."""
+    __tablename__ = "wallet_credits"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    amount_paise: Mapped[int] = mapped_column(BigInteger)
+    referral_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("referrals.id", ondelete="SET NULL"))
+    payment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("payments.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+
+
+class Bill(Base):
+    """Issued bill number for a job (customer bill) or one worker's settlement. The CONTENT is rebuilt from the
+    payment rows each time; only the number is stored, so a bill can be downloaded again and stays the same."""
+    __tablename__ = "bills"
+    __table_args__ = (UniqueConstraint("fy", "seq", name="uq_bill_fy_seq"),
+                      UniqueConstraint("job_id", "assignment_id", name="uq_bill_scope"),
+                      Index("uq_bill_job_scope", "job_id", unique=True, postgresql_where=text("assignment_id IS NULL")))
+    id: Mapped[uuid.UUID] = _pk()
+    bill_no: Mapped[str] = mapped_column(String(24), unique=True, index=True)  # BC-2627-000012
+    fy: Mapped[str] = mapped_column(String(4))
+    seq: Mapped[int] = mapped_column(Integer)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    assignment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"))
+    issued_at: Mapped[datetime] = _created()

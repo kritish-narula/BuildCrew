@@ -19,6 +19,8 @@ class UserOut(BaseModel):
     rating_count: int | None = None
     customer_type: str | None = None  # customers only: homeowner | contractor
     org_name: str | None = None
+    gstin: str | None = None  # customers: shown on bills
+    billing_address: str | None = None
 
 
 def user_out(user: User, self_view: bool = False) -> UserOut:
@@ -34,4 +36,6 @@ def user_out(user: User, self_view: bool = False) -> UserOut:
         rating_count=rating.rating_count if rating else None,
         customer_type=user.customer_profile.type.value if user.customer_profile else None,
         org_name=user.customer_profile.org_name if user.customer_profile else None,
+        gstin=user.customer_profile.gstin if user.customer_profile and self_view else None,
+        billing_address=user.customer_profile.billing_address if user.customer_profile and self_view else None,
     )

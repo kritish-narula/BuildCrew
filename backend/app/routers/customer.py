@@ -11,7 +11,7 @@ from .. import services
 from ..audit import audit
 from ..config import get_settings
 from ..db import get_db
-from ..domain import flows, levels, matching, pricing, team, trust
+from ..domain import availability, flows, levels, matching, pricing, team, trust
 from ..domain.notify import notify_nearby_workers
 from ..domain.state import transition
 from ..enums import AudioUploadState, BidStatus, EscrowState, JobStatus, Role, Trade
@@ -262,7 +262,9 @@ def _add_matching(db: Session, job: Job, bids: list[Bid], rows: list[dict]) -> N
         facts = dict(verdict=row["fair"]["verdict"], rating=wp.overall_rating, rating_count=wp.rating_count,
                      completed_jobs=wp.completed_jobs, distance_km=km, police_verified=row["worker"]["police_verified"],
                      level=row["worker"]["level"], response_min=resp)
-        row.update({"match_score": matching.score(**facts), "match_reasons": matching.reasons(**facts),
+        sc, flag = matching.apply_schedule(matching.score(**facts), availability.explicit_state_on(db, b.worker_id, at)
+                                           if b.status == BidStatus.pending else None)
+        row.update({"match_score": sc, "match_reasons": matching.reasons(**facts), "schedule_flag": flag,
                     "distance_km": km, "can_come_today": matching.can_come_today(job_is_today=job_is_today, distance_km=km, busy_today=busy)})
     matching.mark_best(rows)
 
@@ -518,18 +520,21 @@ def payments(user: User = Depends(C), db: Session = Depends(get_db)):
         wv = trust.warranty_view(db, a)
         out.append({**payment_view(p), "job_id": str(a.job_id), "locality": a.job.locality, "worker_name": a.worker.name,
                     "trades": sorted({wi.trade.value for wi in a.job.work_items}),
-                    "warranty_days": wv["days"] if wv else 0, "warranty_until": wv["until"] if wv else None})
+                    "warranty_days": wv["days"] if wv else 0, "warranty_until": wv["until"] if wv else None,
+                    "assignment_id": str(a.id), "job_kind": a.job.kind})
     return out
 
 
 @router.get("/workers")
-def browse_workers(trade: Trade | None = None, user: User = Depends(C), db: Session = Depends(get_db)):
+def browse_workers(trade: Trade | None = None, free_on: date | None = None, user: User = Depends(C), db: Session = Depends(get_db)):
     """'Browse workers nearby' — verified, not suspended, best rated first."""
     q = select(User).join(WorkerProfile, WorkerProfile.user_id == User.id).where(
         User.role == Role.worker, WorkerProfile.is_suspended.is_(False), User.kyc_level >= 1)
     if trade:
         q = q.where(WorkerProfile.trades.any(trade.value))
     rows = db.scalars(q.order_by(WorkerProfile.overall_rating.desc()).limit(200)).all()
+    if free_on:  # availability calendar: only workers who are not busy that day (half days count as free)
+        rows = [w for w in rows if availability.is_free(availability.state_on(db, w, free_on))]
     # best rated first (to 1 decimal); at equal rating the police-verified worker ranks higher ("Verified first" tie-breaker)
     rows = sorted(rows, key=lambda w: (-round(w.worker_profile.overall_rating, 1), w.worker_profile.police_status != "verified",
                                        -w.worker_profile.rating_count))[:50]

@@ -5,10 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
+import '../../core/api.dart' show ApiException;
 import '../../core/demo_accounts.dart';
+import '../../core/install_id.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/feat2_widgets.dart' show feat2ErrorText;
 
 const _bigDigits = TextStyle(fontSize: 28, fontWeight: FontWeight.w600, height: 1.3, fontFeatures: BC.tabular);
 
@@ -163,6 +166,8 @@ class _OtpScreenState extends State<OtpScreen> {
   bool _busy = false;
   bool _error = false;
   String? _errText;
+  final _ref = TextEditingController(); // optional referral code (sign-up)
+  bool _showRef = false;
 
   @override
   void initState() {
@@ -183,6 +188,7 @@ class _OtpScreenState extends State<OtpScreen> {
   void dispose() {
     _timer?.cancel();
     _c.dispose();
+    _ref.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -201,8 +207,17 @@ class _OtpScreenState extends State<OtpScreen> {
       _errText = null;
     });
     try {
-      final r = await s.api.verifyOtp(s.pendingPhone!, _c.text, role: s.roleIntent, lang: s.language ?? 'hi');
+      final messenger = ScaffoldMessenger.of(context);
+      final refText = _L10nText.of(context);
+      final r = await s.api.verifyOtp(s.pendingPhone!, _c.text,
+          role: s.roleIntent, lang: s.language ?? 'hi', referralCode: _ref.text.trim().isEmpty ? null : _ref.text.trim(), deviceId: await installId());
       await s.signIn(r); // router redirect takes the user to their home by role
+      if (r.referralApplied == false) {
+        // The account is made either way; only the code is refused. The root messenger outlives this screen.
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(refText.message(r.referralError))));
+      }
     } catch (e) {
       if (!mounted) return;
       HapticFeedback.heavyImpact();
@@ -291,6 +306,23 @@ class _OtpScreenState extends State<OtpScreen> {
                     if (_c.text.length == 6 && !_busy) _verify();
                   },
                 ),
+                const SizedBox(height: 4),
+                if (!_showRef)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(key: const ValueKey('haveReferral'), onPressed: () => setState(() => _showRef = true), child: Text(l.f2HaveCode)),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextField(
+                      key: const ValueKey('referralField'),
+                      controller: _ref,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [LengthLimitingTextInputFormatter(16)],
+                      decoration: InputDecoration(labelText: l.f2HaveCode, hintText: l.f2EnterCodeHint),
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 Center(
                   child: _left > 0
@@ -339,4 +371,14 @@ class _OtpScreenState extends State<OtpScreen> {
       child: Text(ch, style: _bigDigits),
     );
   }
+}
+
+/// Texts for the "your code was not applied" snackbar, read before the async gap so no BuildContext is used after it.
+class _L10nText {
+  _L10nText(this._l);
+  final L _l;
+  static _L10nText of(BuildContext c) => _L10nText(L.of(c));
+  String get notApplied => _l.f2ReferralNotApplied;
+  String message(String? code) => reason(code).isEmpty ? notApplied : '$notApplied: ${reason(code)}';
+  String reason(String? code) => code == null || code.isEmpty ? '' : feat2ErrorText(_l, ApiException(code, ''));
 }

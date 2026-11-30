@@ -115,5 +115,17 @@
  "notif.refund_done.title": "Refund shuru hua",
  "notif.refund_done.body": "₹{amount} aapko wapas bheje ja rahe hain.",
  "err.payment_signature": "Payment verify nahi ho paya. Agar paisa kata hai to apne aap wapas aa jayega.",
- "policy.refund": "Refund policy"
+ "policy.refund": "Refund policy",
+ "err.avail_range": "Sirf agle {days} din ki availability badal sakte hain.",
+ "err.day_booked": "Yeh din ek kaam se book hai, ise badal nahi sakte.",
+ "err.referral_invalid": "Yeh referral code nahi mila.",
+ "err.referral_self": "Aap apna hi referral code use nahi kar sakte.",
+ "err.referral_role": "Yeh {role} ka code hai. Apne jaise user ka code daalein.",
+ "err.referral_already": "Aap pehle hi referral code use kar chuke hain.",
+ "err.referral_too_late": "Referral code sirf pehle kaam se pehle chalta hai.",
+ "err.referral_device": "Is phone par referral pehle use ho chuka hai.",
+ "err.gstin_invalid": "GSTIN 15 akshar ka hona chahiye, jaise 27ABCDE1234F1Z5.",
+ "err.bill_not_ready": "Bill payment ke baad ready hota hai.",
+ "notif.referral_reward.title": "Referral inaam",
+ "notif.referral_reward.body": "Aapke referral ke ₹{amount} jud gaye hain."
 }

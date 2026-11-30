@@ -4,7 +4,10 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'feat2_logic.dart';
 import 'location.dart';
+
+part 'demo_feat2.dart';
 
 /// On-device stand-in for the backend — same JSON shapes, same business rules:
 ///  * fees: quote + ₹30 flat, escrow HELD on accept
@@ -83,6 +86,23 @@ class DemoApi implements Api {
   Json _row(Json d, String table, String id) => (_t(d, table)[id] as Map?)?.cast<String, dynamic>() ?? _err('err.not_found');
   Iterable<Json> _all(Json d, String table) => _t(d, table).values.map((e) => (e as Map).cast<String, dynamic>());
   Json _user(Json d, [String? id]) => _row(d, 'users', id ?? _me ?? _err('err.unauthorized'));
+
+  // ---------------------------------------------------------------- availability, referrals, bills (see demo_feat2.dart)
+  @override
+  Future<Json> myAvailability() => _f2MyAvailability();
+  @override
+  Future<Json> setAvailability(List<Json> days) => _f2SetAvailability(days);
+  @override
+  Future<Json> myReferral() => _f2MyReferral();
+  @override
+  Future<Json> applyReferral(String code) => _f2ApplyReferral(code);
+  @override
+  Future<Json> jobBill(String jobId, {String? assignmentId}) => _f2JobBill(jobId, assignmentId: assignmentId);
+  @override
+  Future<Json> billingDetails() => _f2BillingDetails();
+  @override
+  Future<Json> setBillingDetails({String? businessName, String? gstin, String? billingAddress}) =>
+      _f2SetBillingDetails(businessName: businessName, gstin: gstin, billingAddress: billingAddress);
 
   // ---------------------------------------------------------------- sync + notifications (mirror GET /sync, /notifications)
   static const _nTexts = <String, List<String>>{
@@ -197,6 +217,7 @@ class DemoApi implements Api {
       'id': id, 'name': u['name'] ?? 'Worker', 'trades': u['trades'], 'rating': u['rating'], 'rating_count': u['rating_count'],
       'completed_jobs': u['completed'], 'badges': u['badges'], 'kyc_level': u['kyc'], 'selfie': u['selfie'], 'verified': (u['kyc'] as int) >= 1,
       'police_verified': u['police'] == 'verified', 'level': _levelOf(u)['code'],
+      'availability': _f2AvailMap(d, id), // {day: state} for the next 14 days (calendar chips on worker cards)
     };
   }
 
@@ -220,7 +241,7 @@ class DemoApi implements Api {
   Json _paymentView(Json p) => {
         'id': p['id'], 'amount_inr': p['amount'], 'platform_fee_inr': p['fee'], 'worker_payout_inr': p['payout'],
         'refund_inr': p['refund'] ?? 0, 'escrow_state': p['state'], 'released_at': p['released_at'], 'ref': 'BC-${(p['id'] as String).toUpperCase()}',
-        'method': p['method'], 'paid_at': p['paid_at'],
+        'method': p['method'], 'paid_at': p['paid_at'], 'referral_discount_inr': p['discount'] ?? 0,
       };
 
   Json _assignmentView(Json d, Json a, {String viewer = 'admin'}) {
@@ -506,6 +527,7 @@ class DemoApi implements Api {
     // Escrow waits for the customer's payment page unless this is the simulated customer.
     _t(d, 'payments')[pid] = {'id': pid, 'assignment_id': aid, 'amount': price + fee, 'fee': fee, 'payout': price,
       'state': paid ? 'held' : 'created', if (paid) 'method': 'upi', if (paid) 'paid_at': _now()};
+    _f2ApplyDiscount(d, job, _row(d, 'payments', pid), price); // referral credit: one per job, platform absorbs it
     if (paid) _t(d, 'assignments')[aid]!['nonce'] = _id('n');
   }
 
@@ -552,6 +574,7 @@ class DemoApi implements Api {
     p['state'] = 'released';
     p['released_at'] = _now();
     _autoPayout(d, a, p['payout'] as num);
+    _f2OnJobDone(d, a);
   }
 
   /// The 48 h rule. Only for money that is HELD; never during a dispute; never for a released hire.
@@ -623,6 +646,7 @@ class DemoApi implements Api {
     }
     if (j['status'] != 'assigned') _err('err.job_closed');
     final paid = _paymentFor(d, a['id'] as String)?['state'] == 'held';
+    _f2FreeCredit(d, a); // a referral credit reserved for this payment goes back to the customer
     final refunded = _voidOrRefund(d, a);
     a['released_at'] = _now();
     a['release_reason'] = reason;
@@ -1118,23 +1142,35 @@ class DemoApi implements Api {
   Future<void> requestOtp(String phone, String lang) => _lag();
 
   @override
-  Future<AuthResult> verifyOtp(String phone, String code, {String? role, required String lang}) async {
+  Future<AuthResult> verifyOtp(String phone, String code, {String? role, required String lang, String? referralCode, String? deviceId}) async {
     await _lag();
     if (code != '123456') _err('err.otp_invalid');
     final d = await _d;
     var u = _all(d, 'users').where((u) => u['phone'] == phone).firstOrNull;
+    bool? refOk;
+    String? refErr;
     if (u == null) {
       final r = (role == 'customer' || role == 'contractor') ? 'customer' : 'worker';
       final id = _id(r[0]);
       u = {'id': id, 'phone': phone, 'role': r, if (r == 'customer') 'ctype': role == 'contractor' ? 'contractor' : 'homeowner', 'name': null, 'lang': lang, 'kyc': 0, 'trades': <String>[], 'rating': 0.0,
         'rating_count': 0, 'completed': 0, 'badges': <String>[], 'lat': (d['anchor'] as Map?)?['lat'] ?? 18.52, 'lng': (d['anchor'] as Map?)?['lng'] ?? 73.85, 'online': true, 'earned': 0};
       _t(d, 'users')[id] = u;
+      if (deviceId != null && deviceId.isNotEmpty) u['device'] = deviceId;
+      if (referralCode != null && referralCode.trim().isNotEmpty) {
+        try {
+          _f2Apply(d, u, referralCode, deviceId);
+          refOk = true;
+        } on ApiException catch (e) {
+          refOk = false;
+          refErr = e.code;
+        }
+      }
       await _save();
     }
     _me = u['id'] as String;
     final user = SessionUser(id: _me!, phone: phone, role: u['role'] as String, language: lang, name: u['name'] as String?, kycLevel: u['kyc'] as int,
         customerType: u['ctype'] as String?, orgName: u['org'] as String?);
-    return AuthResult('demo:$_me', user, '/${user.role}');
+    return AuthResult('demo:$_me', user, '/${user.role}', referralApplied: refOk, referralError: refErr);
   }
 
   @override
@@ -1461,6 +1497,7 @@ class DemoApi implements Api {
       if (p['state'] == 'held') held += p['payout'] as num;
     }
     final paid = (d['payouts'] as List).cast<Map>().where((p) => p['worker_id'] == wid).fold<num>(0, (s, p) => s + (p['amount'] as num));
+    released += _f2WorkerCredit(d, wid); // referral rewards are credited to earnings
     return {'available': released - paid, 'held': held, 'paid': paid, 'released': released};
   }
 
@@ -1484,6 +1521,9 @@ class DemoApi implements Api {
       final j = _row(d, 'jobs', a['job_id'] as String);
       rows.add({'kind': 'job', 'amount_inr': p['payout'], 'state': p['state'], 'date': p['released_at'] ?? a['completed_at'] ?? j['created_at'],
         'locality': j['locality'], 'trades': [for (final it in j['items'] as List) (it as Map)['trade']].toSet().toList()});
+    }
+    for (final c in _f2l(_f2(d), 'credits').cast<Map>().where((c) => c['user'] == _me && c['kind'] == 'worker_referral')) {
+      rows.add({'kind': 'referral', 'amount_inr': c['amount'], 'state': 'released', 'date': c['at'] ?? _now(), 'locality': null, 'trades': <String>[]});
     }
     final todays = <Json>[];
     final nowT = DateTime.now();
@@ -1843,7 +1883,11 @@ class DemoApi implements Api {
       final facts = MatchFacts(
           verdict: (r['fair'] as Map)['verdict'] as String, rating: ((u['rating'] as num?) ?? 0).toDouble(), ratingCount: (u['rating_count'] as int?) ?? 0,
           completedJobs: (w['completed_jobs'] as num).toInt(), distanceKm: km, police: w['police_verified'] == true, level: w['level'] as String, responseMin: resp);
-      r['match_score'] = DemoMatching.score(facts);
+      // availability calendar: a quote from a worker who marked the job's day busy / half is de-prioritised (never hidden)
+      final jobDay = sched == null ? null : DateTime(sched.year, sched.month, sched.day);
+      final explicit = (jobDay != null && r['status'] == 'pending') ? _f2Explicit(d, wid, jobDay) : null;
+      r['match_score'] = applySchedule(DemoMatching.score(facts), explicit);
+      r['schedule_flag'] = scheduleAdjustment(explicit).$2;
       r['match_reasons'] = DemoMatching.reasons(facts);
       r['distance_km'] = km;
       r['can_come_today'] = DemoMatching.canComeToday(jobIsToday: jobIsToday, distanceKm: km, busyToday: busy);
@@ -1872,7 +1916,8 @@ class DemoApi implements Api {
     final asg = _assignmentFor(d, jobId)!;
     _notify(d, b['worker_id'] as String?, 'quote_accepted', jobId: jobId, assignmentId: asg['id'] as String?, withUser: _me);
     await _save();
-    return {'assignment_id': asg['id']};
+    final pay = _paymentFor(d, asg['id'] as String);
+    return {'assignment_id': asg['id'], if (pay != null) 'payment': _paymentView(pay)};
   }
 
   @override
@@ -2000,6 +2045,7 @@ class DemoApi implements Api {
     p['released_at'] = _now();
     w['earned'] = ((w['earned'] as num?) ?? 0) + (p['payout'] as num);
     _autoPayout(d, a, p['payout'] as num); // same-day pay: straight to UPI when there is one
+    _f2OnJobDone(d, a); // first completed job pays the referral
     _notify(d, a['worker_id'] as String?, 'payment_released', jobId: jobId, assignmentId: a['id'] as String?);
     await _save();
     return {'overall': overall, 'payment': _paymentView(p)};
@@ -2090,7 +2136,7 @@ class DemoApi implements Api {
         if (p == null) continue;
         final wv = _warrantyView(d, a);
         out.add({..._paymentView(p), 'job_id': j['id'], 'locality': j['locality'], 'worker_name': _user(d, a['worker_id'] as String)['name'],
-          'warranty_days': wv?['days'] ?? 0, 'warranty_until': wv?['until'],
+          'warranty_days': wv?['days'] ?? 0, 'warranty_until': wv?['until'], 'assignment_id': a['id'], 'job_kind': j['kind'] ?? 'single',
           'trades': [for (final it in j['items'] as List) (it as Map)['trade']].toSet().toList(), 'created_at': j['created_at']});
       }
     }
@@ -2099,10 +2145,14 @@ class DemoApi implements Api {
   }
 
   @override
-  Future<List<Json>> browseWorkers(String? trade) async {
+  Future<List<Json>> browseWorkers(String? trade, {String? freeOn}) async {
     await _lag();
     final d = await _d;
-    final ws = _all(d, 'users').where((u) => u['role'] == 'worker' && (u['kyc'] as int) >= 1 && (trade == null || (u['trades'] as List).contains(trade))).toList()
+    final freeDay = freeOn == null ? null : parseDay(freeOn);
+    final ws = _all(d, 'users')
+        .where((u) => u['role'] == 'worker' && (u['kyc'] as int) >= 1 && (trade == null || (u['trades'] as List).contains(trade)) &&
+            (freeDay == null || isFreeState(_f2StateOn(d, u['id'] as String, freeDay))))
+        .toList()
       ..sort((a, b) {
         // best rated first (to 1 decimal); at equal rating the police-verified worker ranks higher ("Verified first")
         final c = double.parse((b['rating'] as num).toStringAsFixed(1)).compareTo(double.parse((a['rating'] as num).toStringAsFixed(1)));
@@ -2179,6 +2229,7 @@ class DemoApi implements Api {
       p['state'] = 'released';
       w['earned'] = ((w['earned'] as num?) ?? 0) + wage * worked;
       _autoPayout(d, a, wage * worked);
+      _f2OnJobDone(d, a);
     }
     p['released_at'] = _now();
     a['completed_at'] = _now();
