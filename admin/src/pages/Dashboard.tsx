@@ -17,17 +17,24 @@ export default function Dashboard() {
       <PageHead title="Dashboard" sub="India · live operations" />
       <ErrorBox msg={k.error || m.error} />
       {!k.data ? <Loading /> : (
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-          <Stat label="Active jobs" value={k.data.active_jobs} />
-          <Stat label="Workers online" value={`${k.data.workers_online} / ${k.data.workers_total}`} tone="text-emerald-700" />
-          <Stat label="Bids today" value={k.data.bids_today} hint={`${k.data.pending_bids} waiting for customers`} />
-          <Stat label="Open disputes" value={k.data.open_disputes} tone={k.data.open_disputes ? "text-red-600" : undefined} />
-          <Stat label="GMV" value={inr(k.data.gmv_inr)} hint="escrowed + paid" />
-          <Stat label="In escrow now" value={inr(k.data.in_escrow_inr)} tone="text-amber-700" />
-          <Stat label="Platform revenue" value={inr(k.data.platform_revenue_inr)} tone="text-brand-dark" hint="fees on released payments" />
-          <Stat label="KYC to review" value={k.data.kyc_pending} tone={k.data.kyc_pending ? "text-sky-700" : undefined} />
-          <Stat label="Police checks" value={k.data.police_pending ?? 0} tone={k.data.police_pending ? "text-sky-700" : undefined} hint="verification requests" />
-        </div>
+        <>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+            <Stat label="Jobs today" value={k.data.jobs_today ?? "—"} hint={`${k.data.active_jobs} active in total`} />
+            <Stat label="Open / urgent" value={`${k.data.open_jobs ?? "—"} / ${k.data.urgent_jobs ?? 0}`} tone={k.data.urgent_jobs ? "text-red-600" : undefined} hint="waiting for a hire · ⚡ urgent" />
+            <Stat label="Avg time to first quote" value={k.data.avg_first_quote_min != null ? `${k.data.avg_first_quote_min} min` : "—"} hint="last 30 days" />
+            <Stat label="Hire rate" value={k.data.hire_rate_pct != null ? `${k.data.hire_rate_pct}%` : "—"} hint="jobs that got a worker · 30 days" />
+            <Stat label="Open disputes" value={k.data.open_disputes} tone={k.data.open_disputes ? "text-red-600" : undefined} hint="money frozen in escrow" />
+            <Stat label="GMV today" value={inr(k.data.gmv_today_inr ?? 0)} hint={`7 days: ${inr(k.data.gmv_7d_inr ?? 0)}`} />
+            <Stat label="Payouts pending" value={k.data.payouts_pending_count ?? 0} tone={k.data.payouts_failed_count ? "text-red-600" : "text-amber-700"} hint={`${inr(k.data.payouts_pending_inr ?? 0)}${k.data.payouts_failed_count ? ` · ${k.data.payouts_failed_count} failed` : " · processing"}`} />
+            <Stat label="Police queue" value={k.data.police_pending ?? 0} tone={k.data.police_pending ? "text-sky-700" : undefined} hint={`${k.data.kyc_pending} KYC to review`} />
+          </div>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mt-4">
+            <Stat label="Workers online" value={`${k.data.workers_online} / ${k.data.workers_total}`} tone="text-emerald-700" />
+            <Stat label="Bids today" value={k.data.bids_today} hint={`${k.data.pending_bids} waiting for customers`} />
+            <Stat label="In escrow now" value={inr(k.data.in_escrow_inr)} tone="text-amber-700" hint={`GMV all-time ${inr(k.data.gmv_inr)}`} />
+            <Stat label="Platform revenue" value={inr(k.data.platform_revenue_inr)} tone="text-brand-dark" hint="fees on released payments" />
+          </div>
+        </>
       )}
       <div className="grid lg:grid-cols-3 gap-4 mt-4">
         <Card title="Live job map" className="lg:col-span-2" action={<div className="flex gap-3 text-xs font-semibold text-stone-500">{Object.entries(COLORS).map(([s, c]) => <span key={s} className="flex items-center gap-1"><i className="size-2.5 rounded-full" style={{ background: c }} />{s.replace("_", " ")}</span>)}</div>}>
@@ -41,6 +48,12 @@ export default function Dashboard() {
               <span className="w-6 text-right font-bold tabular-nums">{r.count}</span>
             </div>
           ))}
+          {k.data?.top_localities && k.data.top_localities.length > 0 && (
+            <div className="mt-5 pt-4 border-t border-stone-100">
+              <div className="text-sm font-bold mb-2">Top localities · 30 days</div>
+              {k.data.top_localities.map((l, i) => <div key={l.locality} className="flex justify-between text-sm py-0.5"><span><span className="text-stone-400 w-4 inline-block">{i + 1}.</span> {l.locality} <span className="text-xs text-stone-400">{l.city}</span></span><b className="tabular-nums">{l.jobs} jobs</b></div>)}
+            </div>
+          )}
           {k.data && (
             <div className="mt-5 pt-4 border-t border-stone-100">
               <div className="text-sm font-bold mb-2">All jobs by status</div>

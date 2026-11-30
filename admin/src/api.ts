@@ -52,11 +52,16 @@ export const fmtTime = (s?: string | null) => (s ? new Date(s).toLocaleString("e
 export type Kpis = {
   active_jobs: number; workers_online: number; workers_total: number; bids_today: number; gmv_inr: number; in_escrow_inr: number;
   platform_revenue_inr: number; open_disputes: number; pending_bids: number; kyc_pending: number; police_pending: number; jobs_by_status: Record<string, number>;
+  // v2 (optional: an older backend may not send them)
+  jobs_today?: number; open_jobs?: number; urgent_jobs?: number; avg_first_quote_min?: number | null; hire_rate_pct?: number;
+  gmv_today_inr?: number; gmv_7d_inr?: number; payouts_pending_count?: number; payouts_pending_inr?: number; payouts_failed_count?: number;
+  top_localities?: { locality: string; city: string; jobs: number }[];
 };
 export type WorkerRow = {
   id: string; name: string; phone: string; trades: string[]; rating: number; rating_count: number; completed_jobs: number; badges: string[];
   kyc_level: number; city: string; suspended: boolean; strikes: number; online: boolean; aadhaar: string; pan: string; eshram: boolean; earned_inr: number;
   selfie?: string | null; doc_url?: string | null; doc_type?: string;
+  level?: string; streak_weeks?: number; refix_count?: number; refix_rate?: number; availability?: string | null; police_status?: string;
 };
 export type PoliceRow = {
   id: string; name: string; phone: string; trades: string[]; rating: number; rating_count: number; completed_jobs: number; kyc_level: number;
@@ -64,5 +69,15 @@ export type PoliceRow = {
 };
 export type Audio = { url: string; duration_sec: number; size_kb: number; flagged: boolean; muted: boolean } | null;
 export type WorkItem = { id: string; index: number; trade: string; photos: string[]; text: string | null; transcript: string | null; translated: boolean; original_language: string; audio: Audio };
-export type Payment = { id: string; amount_inr: number; platform_fee_inr: number; worker_payout_inr: number; refund_inr: number; escrow_state: string; released_at: string | null; ref: string | null };
-export type JobRow = { id: string; status: string; locality: string; address: string; start_date: string; created_at: string; trades: string[]; thumbnail: string | null; bid_count: number; customer: string; lat: number; lng: number };
+export type Payment = {
+  id: string; amount_inr: number; platform_fee_inr: number; worker_payout_inr: number; refund_inr: number; escrow_state: string; released_at: string | null; ref: string | null;
+  method?: string | null; paid_at?: string | null; razorpay_payment_id?: string | null; refund_ref?: string | null; transfer_ref?: string | null;
+  urgent_fee_inr?: number | null; referral_discount_inr?: number | null;
+};
+export type TimelineEvent = { kind: string; by: string; at: string; reasons: string[]; note: string | null; photos: (string | null)[] };
+export type JobRow = {
+  id: string; status: string; locality: string; address: string; start_date: string; created_at: string; trades: string[]; thumbnail: string | null; bid_count: number; customer: string; lat: number; lng: number;
+  kind?: "single" | "team"; scheduled_for?: string | null; time_slot?: string | null; urgent?: boolean; urgent_fee_inr?: number | null; direct?: string | null;
+  hires_ended?: number; refix_of_job_id?: string | null; city?: string;
+  team?: { headcount: number; filled: number; present_today: number; items: { item_id: string; trade: string; headcount: number; filled: number; days: number; daily_wage_inr: number }[] } | null;
+};
