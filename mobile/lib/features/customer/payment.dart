@@ -345,7 +345,6 @@ class ReceiptScreen extends StatelessWidget {
       (l.workerPrice, inr(payment['worker_payout_inr'] as num)),
       (l.platformFee, inr((payment['platform_fee_inr'] as num) - urgentPart)),
       if (urgentPart > 0) (l.f1UrgentFeeLabel, inr(urgentPart)),
-      (l.platformFee, inr(payment['platform_fee_inr'] as num)),
       if (((payment['referral_discount_inr'] as num?) ?? 0) > 0) (l.f2ReferralDiscount, '- ${inr(payment['referral_discount_inr'] as num)}'),
       (l.totalPaid, inr(payment['amount_inr'] as num)),
       if ((payment['refund_inr'] as num? ?? 0) > 0) (l.refunded, inr(payment['refund_inr'] as num)),
