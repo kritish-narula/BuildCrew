@@ -127,6 +127,11 @@ class Job(Base):
     direct_worker_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     direct_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     direct_declined: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Urgent / same-day: `urgent` jobs must be hired before `urgent_until`; after that the job falls back to a normal
+    # one (`urgent_lapsed_at` set, urgent flag cleared) and the urgent fee is waived / refunded.
+    urgent: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    urgent_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    urgent_lapsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     work_items: Mapped[list["WorkItem"]] = relationship(back_populates="job", order_by="WorkItem.sort_order",
                                                         cascade="all, delete-orphan")
@@ -179,6 +184,7 @@ class Bid(Base):
     status: Mapped[BidStatus] = mapped_column(_enum(BidStatus), default=BidStatus.pending)
     client_ref: Mapped[str | None] = mapped_column(String(64), unique=True)  # addition: offline idempotency key
     created_at: Mapped[datetime] = _created()
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # urgent jobs: quote valid for 30 min
 
     job: Mapped[Job] = relationship(back_populates="bids")
     worker: Mapped[User] = relationship()
@@ -299,6 +305,8 @@ class Payment(Base):
     refund_paise: Mapped[int] = mapped_column(BigInteger, default=0)  # used by refund/split
     razorpay_payment_id: Mapped[str | None] = mapped_column(String(80))  # pay_xxx, set when Checkout is verified / webhook lands
     refund_ref: Mapped[str | None] = mapped_column(String(80))           # provider refund id (rfnd_xxx)
+    urgent_fee_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # part of amount_paise
+    created_at: Mapped[datetime] = _created()  # when the customer accepted the quote (pay-on-time score)
 
 
 class Payout(Base):  # addition: worker withdrawals of released earnings to UPI

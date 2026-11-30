@@ -115,5 +115,11 @@
  "notif.refund_done.title": null,
  "notif.refund_done.body": null,
  "err.payment_signature": null,
- "policy.refund": null
+ "policy.refund": null,
+ "err.quote_expired": null,
+ "err.urgent_not_allowed": null,
+ "notif.urgent_job.title": null,
+ "notif.urgent_job.body": null,
+ "notif.urgent_lapsed.title": null,
+ "notif.urgent_lapsed.body": null
 }

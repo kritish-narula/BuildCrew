@@ -1,0 +1,199 @@
+{
+  "f1ExpectedCost": {
+    "en": "Expected cost",
+    "hi": "अनुमानित खर्च",
+    "hinglish": "Anumaanit kharch"
+  },
+  "f1ExpectedWorking": {
+    "en": "Working out the cost…",
+    "hi": "खर्च निकाल रहे हैं…",
+    "hinglish": "Kharch nikaal rahe hain…"
+  },
+  "f1ExpectedExplain": {
+    "en": "Based on typical rates in {city} for this work. The final price is what the worker quotes.",
+    "hi": "{city} में इस काम के आम रेट पर आधारित। असली दाम वही है जो कारीगर कोट करेगा।",
+    "hinglish": "{city} mein is kaam ke aam rate par aadharit. Asli daam wahi hai jo worker quote karega.",
+    "placeholders": {
+      "city": "String"
+    }
+  },
+  "f1ExpectedExplainGeneric": {
+    "en": "Based on typical rates for this work. The final price is what the worker quotes.",
+    "hi": "इस काम के आम रेट पर आधारित। असली दाम वही है जो कारीगर कोट करेगा।",
+    "hinglish": "Is kaam ke aam rate par aadharit. Asli daam wahi hai jo worker quote karega."
+  },
+  "f1ExpectedTip": {
+    "en": "Add the size or number (like 350 sq ft or 4 points) to make this more exact.",
+    "hi": "साइज़ या गिनती (जैसे 350 वर्ग फ़ुट या 4 पॉइंट) लिखें, अनुमान और सही होगा।",
+    "hinglish": "Size ya ginti (jaise 350 sq ft ya 4 points) likhein, anumaan aur sahi hoga."
+  },
+  "f1ExpectedOnly": {
+    "en": "Expected {expected}",
+    "hi": "अनुमानित {expected}",
+    "hinglish": "Anumaanit {expected}",
+    "placeholders": {
+      "expected": "String"
+    }
+  },
+  "f1ExpectedQuotes": {
+    "en": "Expected {expected} · quotes so far {quotes}",
+    "hi": "अनुमानित {expected} · अब तक के कोट {quotes}",
+    "hinglish": "Anumaanit {expected} · ab tak ke quote {quotes}",
+    "placeholders": {
+      "expected": "String",
+      "quotes": "String"
+    }
+  },
+  "f1UrgentTitle": {
+    "en": "Urgent — within 2 hours",
+    "hi": "अर्जेंट — 2 घंटे में",
+    "hinglish": "Urgent — 2 ghante mein"
+  },
+  "f1UrgentSub": {
+    "en": "Nearby available workers are alerted now. Extra urgent fee {fee}.",
+    "hi": "आस-पास के उपलब्ध कारीगरों को अभी बताया जाएगा। अर्जेंट फीस अलग से {fee}।",
+    "hinglish": "Aas-paas ke available workers ko abhi bataya jayega. Urgent fee alag se {fee}.",
+    "placeholders": {
+      "fee": "String"
+    }
+  },
+  "f1UrgentFeeLine": {
+    "en": "+ {fee} urgent fee",
+    "hi": "+ {fee} अर्जेंट फीस",
+    "hinglish": "+ {fee} urgent fee",
+    "placeholders": {
+      "fee": "String"
+    }
+  },
+  "f1UrgentFeeLabel": {
+    "en": "Urgent fee",
+    "hi": "अर्जेंट फीस",
+    "hinglish": "Urgent fee"
+  },
+  "f1UrgentInfo": {
+    "en": "Only workers who are available within 5 km are alerted, and quotes last 30 minutes. The {fee} urgent fee is added when you pay. If no one is hired within 2 hours, the fee is refunded and your job stays open as a normal job.",
+    "hi": "सिर्फ़ 5 किमी के अंदर उपलब्ध कारीगरों को बताया जाता है और कोट 30 मिनट चलते हैं। {fee} अर्जेंट फीस पेमेंट के समय जुड़ती है। 2 घंटे में कोई हायर नहीं हुआ तो फीस वापस होगी और आपका काम सामान्य काम की तरह खुला रहेगा।",
+    "hinglish": "Sirf 5 km ke andar available workers ko bataya jata hai aur quote 30 minute chalte hain. {fee} urgent fee payment ke time judti hai. 2 ghante mein koi hire nahi hua to fee wapas hogi aur aapka kaam normal kaam ki tarah khula rahega.",
+    "placeholders": {
+      "fee": "String"
+    }
+  },
+  "f1UrgentOnReview": {
+    "en": "Urgent · within 2 hours · {fee} extra",
+    "hi": "अर्जेंट · 2 घंटे में · {fee} अतिरिक्त",
+    "hinglish": "Urgent · 2 ghante mein · {fee} extra",
+    "placeholders": {
+      "fee": "String"
+    }
+  },
+  "f1UrgentBadge": {
+    "en": "Urgent · within 2 h",
+    "hi": "अर्जेंट · 2 घंटे में",
+    "hinglish": "Urgent · 2 ghante mein"
+  },
+  "f1UrgentLeft": {
+    "en": "{time} left to hire",
+    "hi": "हायर करने के लिए {time} बाकी",
+    "hinglish": "Hire karne ke liye {time} baaki",
+    "placeholders": {
+      "time": "String"
+    }
+  },
+  "f1QuoteExpiresIn": {
+    "en": "Quote expires in {time}",
+    "hi": "कोट {time} में खत्म",
+    "hinglish": "Quote {time} mein khatam",
+    "placeholders": {
+      "time": "String"
+    }
+  },
+  "f1QuoteExpired": {
+    "en": "Quote expired",
+    "hi": "कोट खत्म हो गया",
+    "hinglish": "Quote khatam ho gaya"
+  },
+  "f1UrgentLapsed": {
+    "en": "No one could come in 2 h — your urgent fee {fee} will be refunded. Keep the job open?",
+    "hi": "2 घंटे में कोई नहीं आ सका — आपकी अर्जेंट फीस {fee} वापस होगी। काम खुला रखें?",
+    "hinglish": "2 ghante mein koi nahi aa saka — aapki urgent fee {fee} wapas hogi. Kaam khula rakhein?",
+    "placeholders": {
+      "fee": "String"
+    }
+  },
+  "f1KeepOpen": {
+    "en": "Keep job open",
+    "hi": "काम खुला रखें",
+    "hinglish": "Kaam khula rakhein"
+  },
+  "f1UrgentWorkerNote": {
+    "en": "Urgent job: the customer needs someone within 2 hours. Your quote is valid for 30 minutes.",
+    "hi": "अर्जेंट काम: ग्राहक को 2 घंटे में कोई चाहिए। आपका रेट 30 मिनट तक मान्य है।",
+    "hinglish": "Urgent kaam: customer ko 2 ghante mein koi chahiye. Aapka rate 30 minute tak valid hai."
+  },
+  "f1UrgentQuoteLeft": {
+    "en": "Your quote is valid for another {time}",
+    "hi": "आपका रेट {time} और मान्य है",
+    "hinglish": "Aapka rate {time} aur valid hai",
+    "placeholders": {
+      "time": "String"
+    }
+  },
+  "f1UrgentRefundNote": {
+    "en": "Refunded if no one is hired within 2 hours",
+    "hi": "2 घंटे में कोई हायर नहीं हुआ तो वापस",
+    "hinglish": "2 ghante mein koi hire nahi hua to wapas"
+  },
+  "f1CustNew": {
+    "en": "New customer",
+    "hi": "नया ग्राहक",
+    "hinglish": "Naya customer"
+  },
+  "f1CustJobs": {
+    "en": "{n, plural, =1{1 job} other{{n} jobs}}",
+    "hi": "{n, plural, =1{1 काम} other{{n} काम}}",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "f1CustPaysOnTime": {
+    "en": "Pays on time",
+    "hi": "समय पर पेमेंट",
+    "hinglish": "Samay par payment"
+  },
+  "f1CustPaysLate": {
+    "en": "Often pays late",
+    "hi": "अक्सर देर से पेमेंट",
+    "hinglish": "Aksar der se payment"
+  },
+  "f1CustCancelled": {
+    "en": "Cancelled {c} of last {total} jobs",
+    "hi": "पिछले {total} में से {c} काम रद्द किए",
+    "hinglish": "Pichhle {total} mein se {c} kaam cancel kiye",
+    "placeholders": {
+      "c": "int",
+      "total": "int"
+    }
+  },
+  "f1CustDisputes": {
+    "en": "{n, plural, =1{1 dispute} other{{n} disputes}}",
+    "hi": "{n, plural, =1{1 विवाद} other{{n} विवाद}}",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "f1CustInfoTitle": {
+    "en": "About this customer",
+    "hi": "इस ग्राहक के बारे में",
+    "hinglish": "Is customer ke baare mein"
+  },
+  "f1CustInfo": {
+    "en": "Based on ratings from workers, jobs completed, cancellations after hiring, how fast the customer pays, and disputes. It is only a guide to help you decide.",
+    "hi": "कारीगरों की रेटिंग, पूरे हुए काम, हायर करने के बाद रद्द किए काम, पेमेंट की रफ़्तार और विवादों पर आधारित। यह सिर्फ़ फ़ैसले में मदद के लिए है।",
+    "hinglish": "Workers ki rating, poore hue kaam, hire karne ke baad cancel kiye kaam, payment ki raftaar aur vivaadon par aadharit. Yeh sirf faisle mein madad ke liye hai."
+  },
+  "f1CustNewInfo": {
+    "en": "This customer has no history on BuildCrew yet. Payment is still held safely until the work is done.",
+    "hi": "इस ग्राहक का BuildCrew पर अभी कोई इतिहास नहीं है। पेमेंट फिर भी काम पूरा होने तक सुरक्षित रहता है।",
+    "hinglish": "Is customer ka BuildCrew par abhi koi itihaas nahi hai. Payment phir bhi kaam poora hone tak surakshit rehta hai."
+  }
+}

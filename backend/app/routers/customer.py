@@ -11,7 +11,7 @@ from .. import services
 from ..audit import audit
 from ..config import get_settings
 from ..db import get_db
-from ..domain import flows, levels, matching, pricing, team, trust
+from ..domain import flows, levels, matching, pricing, team, trust, urgent
 from ..domain.notify import notify_nearby_workers
 from ..domain.state import transition
 from ..enums import AudioUploadState, BidStatus, EscrowState, JobStatus, Role, Trade
@@ -49,7 +49,8 @@ def _assignment(db: Session, job: Job) -> Assignment:
 @router.get("/jobs")
 def jobs(user: User = Depends(C), db: Session = Depends(get_db)):
     """C1. Active + completed jobs with bid counts and the 'rate to release payment' flag."""
-    if flows.sweep_auto_confirm(db):
+    swept = urgent.sweep(db)
+    if flows.sweep_auto_confirm(db) or swept:
         db.commit()
     rows = db.scalars(select(Job).where(Job.customer_id == user.id).order_by(Job.created_at.desc())).all()
     counts = dict(db.execute(select(Bid.job_id, func.count()).where(Bid.job_id.in_([j.id for j in rows]),
@@ -109,6 +110,7 @@ class JobIn(BaseModel):
     kind: str = Field(default="single", pattern="^(single|team)$")
     work_items: list[WorkItemIn]
     direct_worker_id: uuid.UUID | None = None  # "Send to <worker> first": exclusive for 2 hours (hire again)
+    urgent: bool = False                        # "Urgent - within 2 hours": +URGENT_FEE, start = now, only nearby online workers
 
 
 MIN_PHOTOS, MIN_DESCRIPTION = 2, 50
@@ -143,6 +145,8 @@ def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_d
     s = get_settings()
     if not body.work_items:
         raise AppError("err.no_work_items", 422)
+    if body.urgent:
+        body.start_date = flows.today_ist()  # urgent = starts now, whatever date the client sent
     if body.start_date < flows.today_ist():
         raise AppError("err.date_in_past", 422)
     if body.start_date > flows.today_ist() + timedelta(days=365):
@@ -150,7 +154,12 @@ def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_d
     is_team = body.kind == "team"
     if is_team and not (user.customer_profile and user.customer_profile.type.value == "contractor"):
         raise AppError("err.contractor_only", 403)
-    when = _validate_schedule(body)
+    if body.urgent:
+        if is_team or body.direct_worker_id:
+            raise AppError("err.urgent_not_allowed", 422)
+        when, body.start_date, body.time_slot = datetime.now(timezone.utc), flows.today_ist(), "exact"
+    else:
+        when = _validate_schedule(body)
     for wi in body.work_items:
         if len(wi.photo_keys) > 5:
             raise AppError("err.too_many_photos", 422)
@@ -170,6 +179,8 @@ def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_d
     job = Job(customer_id=user.id, location_lat=body.location_lat, location_lng=body.location_lng,
               address_text=body.address_text, city=body.city, locality=locality, start_date=body.start_date,
               scheduled_for=when, time_slot=body.time_slot, kind=body.kind)
+    if body.urgent:
+        job.urgent, job.urgent_until = True, when + urgent.window()
     db.add(job)
     db.flush()
     for i, w in enumerate(body.work_items):
@@ -189,7 +200,9 @@ def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_d
     notified = notify_nearby_workers(db, job)
     db.commit()
     return {"id": str(job.id), "status": job.status.value, "locality": locality, "notified_workers": notified,
-            "direct_until": job.direct_until.isoformat() if job.direct_until else None}
+            "direct_until": job.direct_until.isoformat() if job.direct_until else None,
+            "urgent": job.urgent, "urgent_until": job.urgent_until.isoformat() if job.urgent_until else None,
+            "urgent_fee_inr": s.urgent_fee_inr if job.urgent else 0}
 
 
 @router.get("/price-estimate")
@@ -231,7 +244,8 @@ def price_estimate(trades: str | None = None, locality: str | None = None, city:
     if out:
         low_sum, med_sum, high_sum = pricing.spread(low_sum, med_sum, high_sum)
     return {"items": out, "total_low_inr": low_sum, "total_median_inr": med_sum, "total_high_inr": high_sum,
-            "city": city, "platform_fee_inr": get_settings().platform_fee_flat_inr}
+            "city": city, "platform_fee_inr": get_settings().platform_fee_flat_inr,
+            "urgent_fee_inr": get_settings().urgent_fee_inr}
 
 
 @router.get("/wage-suggestion")
@@ -272,7 +286,8 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends
     """C3/C4. Work items, bids for comparison, assignment tracking + escrow + ratings."""
     job = _own(db, user, job_id)
     a = flows.active_assignment(db, job.id)
-    if a and flows.maybe_auto_confirm(db, a):
+    swept = urgent.sweep(db)
+    if (a and flows.maybe_auto_confirm(db, a)) or swept:
         db.commit()
     bids = db.scalars(select(Bid).where(Bid.job_id == job.id, Bid.status != BidStatus.withdrawn)
                       .order_by(Bid.quoted_price_paise)).all()
@@ -281,6 +296,7 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends
            "work_items": [work_item_view(db, wi, user.language_code, include_audio=True) for wi in job.work_items],
            "bids": [{"id": str(b.id), "price_inr": b.quoted_price_paise / 100, "status": b.status.value,
                      "created_at": b.created_at.isoformat(), "worker": worker_summary(db, b.worker),
+                     "expires_at": b.expires_at.isoformat() if b.expires_at else None, "expired": urgent.quote_expired(b),
                      "warranty_days": trust.warranty_for_quote(job, b.worker),
                      "fair": pricing.fair_check(b.quoted_price_paise / 100, job, b.worker.worker_profile.trades,
                                                 _level_mult(b.worker))} for b in bids],

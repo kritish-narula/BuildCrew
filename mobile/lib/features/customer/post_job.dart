@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
+import '../../widgets/feat1_widgets.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
 import '../../widgets/photo_pick.dart';
@@ -46,6 +47,8 @@ class WorkDraft {
   String? audioKey; // set once uploaded
   String tplId = otherJobId; // the job option picked on step 1 (a job_templates id, or [otherJobId])
   String? starter, starterLang; // text (and its language) put in by a job template, while the customer has not changed it
+  /// What the instant price estimate reads for this work: the text plus the picked job's usual size (e.g. 350 sq ft).
+  String get estimateInput => estimateText(text.text, hint: templateEstimateHint(tplId));
   bool get isUntouchedStarter => starter != null && text.text == starter && photos.isEmpty && audio == null;
   bool uploading = false, transcribing = false, uploadFailed = false;
   bool get hasContent => photos.isNotEmpty || text.text.trim().isNotEmpty || audio != null;
@@ -54,13 +57,16 @@ class WorkDraft {
 /// C2 — the core flow: 1 trades → 2 work cards → 3 place & date/time → 4 fair price → post.
 /// With [team] (contractors) step 1 also asks headcount + days per trade and step 4 sets the daily wage.
 class PostJobScreen extends StatefulWidget {
-  const PostJobScreen({super.key, required this.state, this.team = false, this.prefill});
+  const PostJobScreen({super.key, required this.state, this.team = false, this.prefill, this.initialStep = 0});
   final AppState state;
   final bool team;
 
   /// "Hire again": `api.rebookDraft` result (worker, items, address). Trade, address and the last description are
   /// filled in and the job is offered to that worker first.
   final Json? prefill;
+
+  /// Tests only: open on this step (0-3).
+  final int initialStep;
   @override
   State<PostJobScreen> createState() => _PostJobScreenState();
 }
@@ -82,6 +88,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
   TimeOfDay? _time; // for an exact time
   Json? _estimate;
   bool _posting = false, _locating = false;
+  String _guessedCity = ''; // where the phone is, for the estimate before the pin is placed (step 3 sets the real city)
+  bool _urgent = false; // "Urgent - within 2 hours": starts now, +urgent fee, only nearby available workers
+  int _urgentFee = 49; // from the estimate response (server config); 49 until it is known
 
   String get _lang => widget.state.language ?? 'hi';
 
@@ -93,6 +102,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   @override
   void initState() {
     super.initState();
+    _step = widget.initialStep;
     final d = widget.prefill;
     if (d == null) return;
     final w = (d['worker'] as Map).cast<String, dynamic>();
@@ -166,6 +176,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   }
 
   DateTime? get _scheduledFor {
+    if (_urgent) return DateTime.now();
     if (_slot == null) return null;
     if (_slot == 'exact') return _time == null ? null : DateTime(_day.year, _day.month, _day.day, _time!.hour, _time!.minute);
     return DateTime(_day.year, _day.month, _day.day, slotHours[_slot]!.$1);
@@ -173,6 +184,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
   /// Not in the past: a slot is bookable until it ends, an exact time until it has passed.
   bool get _scheduleOk {
+    if (_urgent) return true;
     final at = _scheduledFor;
     if (at == null) return false;
     final now = DateTime.now();
@@ -180,7 +192,16 @@ class _PostJobScreenState extends State<PostJobScreen> {
     return slotStillOpen(_slot!, _day, now);
   }
 
+  /// The urgent switch: starts now (no day / slot), picking any day or time again turns it off.
+  void _setUrgent(bool on) => setState(() {
+        _urgent = on;
+        _start = on ? DateTime.now() : DateTime.now().add(const Duration(days: 1));
+        _slot = on ? null : 'morning';
+        _time = null;
+      });
+
   void _pickDay(DateTime day) => setState(() {
+        _urgent = false;
         _start = day;
         if (!_scheduleOk) {
           _slot = null; // the chosen slot / time is already over on this day
@@ -200,6 +221,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       return;
     }
     setState(() {
+      _urgent = false;
       _slot = 'exact';
       _time = t;
     });
@@ -298,7 +320,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         final e = await widget.state.api.priceEstimate(
           _works.map((w) => w.trade).toList(),
           _area.text.trim(),
-          texts: _works.map<String?>((w) => w.text.text.trim()).toList(),
+          texts: _works.map<String?>((w) => w.estimateInput).toList(),
           city: _city.isEmpty ? null : _city,
         );
         if (mounted) setState(() => _estimate = e);
@@ -306,11 +328,23 @@ class _PostJobScreenState extends State<PostJobScreen> {
       return;
     }
     if (_step < 3) setState(() => _step++);
+    if (_step == 1) _guessCity();
     if (_step == 2 && !_askedGps) {
       _askedGps = true;
       final p = LocationService.last ?? await LocationService.quiet();
       if (p != null && mounted && _point == null) _setPoint(LatLng(p.latitude, p.longitude), move: true);
     }
+  }
+
+  /// The estimate needs a city before the customer has placed the pin: use the phone's position when it is already allowed.
+  Future<void> _guessCity() async {
+    if (_city.isNotEmpty || _guessedCity.isNotEmpty) return;
+    try {
+      final p = LocationService.last ?? await LocationService.quiet();
+      if (p == null || !mounted) return;
+      final a = await LocationService.address(p.latitude, p.longitude);
+      if (a != null && a.city.isNotEmpty && mounted) setState(() => _guessedCity = a.city);
+    } catch (_) {}
   }
 
   // ---------------------------------------------------------------- audio
@@ -429,13 +463,14 @@ class _PostJobScreenState extends State<PostJobScreen> {
         'scheduled_for': _scheduledFor!.toUtc().toIso8601String(), 'time_slot': _slot,
         if (widget.team) 'kind': 'team',
         if (_directId != null && !widget.team) 'direct_worker_id': _directId,
+        if (_urgent && !widget.team) 'urgent': true,
       });
       if (!mounted) return;
       if (!widget.team) {
         // Straight to the live "Finding your worker" screen; the old route completes with `true` (posted).
         await Navigator.of(context).pushReplacement<void, bool>(
           customerRoute<void>(
-              builder: (_) => FindingWorkerScreen(state: widget.state, jobId: created['id'] as String, notified: (created['notified_workers'] as num?)?.toInt())),
+              builder: (_) => FindingWorkerScreen(state: widget.state, jobId: created['id'] as String, notified: (created['notified_workers'] as num?)?.toInt(), expected: _estimate)),
           result: true,
         );
         return;
@@ -615,8 +650,26 @@ class _PostJobScreenState extends State<PostJobScreen> {
     ]);
   }
 
+  /// Live "Expected cost" while describing: re-asked (debounced) as the text changes; never blocks posting.
+  Widget _expectedCost() => ExpectedCostCard(
+        api: widget.state.api,
+        trades: [for (final w in _works) w.trade],
+        texts: [for (final w in _works) w.estimateInput],
+        city: _city.isNotEmpty ? _city : _guessedCity,
+        locality: _area.text.trim(),
+        urgentFee: _urgent ? _urgentFee : 0,
+        onEstimate: (e) {
+          final f = (e['urgent_fee_inr'] as num?)?.toInt();
+          if (f != null && f != _urgentFee && mounted) setState(() => _urgentFee = f);
+        },
+      );
+
   // ---------------------------------------------------------------- step 2
   Widget _describeStep(L l) => ListView(padding: const EdgeInsets.all(16), children: [
+        if (!widget.team && _works.isNotEmpty) ...[
+          _expectedCost(),
+          const SizedBox(height: 14),
+        ],
         if (_directName != null) ...[
           InfoBanner(icon: Icons.replay_circle_filled_rounded, color: BC.brandDark, text: l.hireAgainPrefilled(_directName!)),
           const SizedBox(height: 14),
@@ -699,6 +752,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 20),
+        if (!widget.team && _directId == null) ...[
+          UrgentToggle(on: _urgent, fee: _urgentFee, onChanged: _setUrgent),
+          const SizedBox(height: 16),
+        ],
         Text(l.startDate, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -734,6 +791,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               selected: _slot == slot,
               // slots that are already over today are disabled
               onSelected: slotStillOpen(slot, _day, DateTime.now()) ? (_) => setState(() {
+                    _urgent = false;
                     _slot = slot;
                     _time = null;
                   }) : null,
@@ -764,13 +822,21 @@ class _PostJobScreenState extends State<PostJobScreen> {
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(color: BC.moneySoft, borderRadius: BorderRadius.circular(BC.rLg)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(l.fairPriceTitle, style: const TextStyle(fontWeight: FontWeight.w700, color: BC.money, fontSize: 16)),
-          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: Text(l.fairPriceTitle, style: const TextStyle(fontWeight: FontWeight.w700, color: BC.money, fontSize: 16))),
+            InfoTip(title: l.f1ExpectedCost, text: _city.isEmpty ? l.f1ExpectedExplainGeneric : l.f1ExpectedExplain(_city)),
+          ]),
           MoneyText.range(e['total_low_inr'] as num, e['total_high_inr'] as num, size: MoneySize.xl, color: BC.money),
           const SizedBox(height: 4),
           Text(l.fairPriceSub(_area.text.trim()), style: const TextStyle(color: BC.inkSoft)),
         ]),
       ),
+      if (_urgent) ...[
+        const SizedBox(height: 12),
+        InfoBanner(icon: Icons.bolt_rounded, color: BC.danger, text: l.f1UrgentOnReview(inr(_urgentFee))),
+        const SizedBox(height: 4),
+        Padding(padding: const EdgeInsets.only(left: 4), child: Text(l.f1UrgentRefundNote, style: BC.caption)),
+      ],
       const SizedBox(height: 16),
       for (final it in items)
         Card(

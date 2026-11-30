@@ -115,5 +115,11 @@
  "notif.refund_done.title": "रिफ़ंड शुरू हुआ",
  "notif.refund_done.body": "₹{amount} आपको वापस किए जा रहे हैं।",
  "err.payment_signature": "पेमेंट की पुष्टि नहीं हो सकी। अगर पैसे कटे हैं तो अपने-आप वापस हो जाएँगे।",
- "policy.refund": "रिफ़ंड नीति"
+ "policy.refund": "रिफ़ंड नीति",
+ "err.quote_expired": "यह अर्जेंट कोट खत्म हो गया है। कृपया कारीगर से दोबारा कोट भेजने को कहें।",
+ "err.urgent_not_allowed": "अर्जेंट सिर्फ़ सामान्य काम के लिए है, पहले एक कारीगर को भेजने वाले अनुरोध के साथ नहीं।",
+ "notif.urgent_job.title": "अर्जेंट {trade} काम, {km} किमी दूर",
+ "notif.urgent_job.body": "{locality}: 2 घंटे में चाहिए। अभी कोट भेजें - 30 मिनट में खत्म हो जाएगा।",
+ "notif.urgent_lapsed.title": "2 घंटे में कोई नहीं आ सका",
+ "notif.urgent_lapsed.body": "आपकी अर्जेंट फीस ₹{fee} वापस होगी। आपका काम सामान्य कोट के लिए खुला रहेगा।"
 }

@@ -93,7 +93,7 @@ def payment_view(p: Payment | None) -> dict | None:
     return {"id": str(p.id), "amount_inr": p.amount_paise / 100, "platform_fee_inr": p.platform_fee_paise / 100,
             "worker_payout_inr": p.worker_payout_paise / 100, "refund_inr": p.refund_paise / 100,
             "escrow_state": p.escrow_state.value, "released_at": p.released_at.isoformat() if p.released_at else None,
-            "ref": p.razorpay_ref, "method": p.method, "paid_at": p.paid_at.isoformat() if p.paid_at else None}
+            "urgent_fee_inr": (p.urgent_fee_paise or 0) / 100, "ref": p.razorpay_ref, "method": p.method, "paid_at": p.paid_at.isoformat() if p.paid_at else None}
 
 
 def assignment_view(db: Session, a: Assignment | None, lang: str, viewer: str = "admin") -> dict | None:
@@ -157,6 +157,9 @@ def job_card(db: Session, job: Job, lang: str) -> dict:
     return {"kind": job.kind, "scheduled_for": job.scheduled_for.isoformat() if job.scheduled_for else None,
             "time_slot": job.time_slot, "team": team.summary(db, job),
             "direct": trust.direct_state(job),
+            "urgent": bool(job.urgent), "urgent_until": job.urgent_until.isoformat() if job.urgent_until else None,
+            "urgent_lapsed": job.urgent_lapsed_at is not None,
+            "urgent_fee_inr": get_settings().urgent_fee_inr if (job.urgent or job.urgent_lapsed_at) else 0,
             "id": str(job.id), "customer_id": str(job.customer_id), "status": job.status.value, "locality": job.locality, "city": job.city,
             "address": job.address_text, "lat": job.location_lat, "lng": job.location_lng,
             "start_date": job.start_date.isoformat(), "created_at": job.created_at.isoformat(),

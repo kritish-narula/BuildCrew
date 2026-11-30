@@ -14,7 +14,7 @@ from ..models import Notification, PushToken, User
 log = logging.getLogger("app.notify")
 KINDS = ("new_job", "new_quote", "quote_accepted", "payment_held", "worker_on_way", "worker_arrived", "work_finished",
          "work_confirmed", "sent_back", "dispute_opened", "dispute_resolved", "payment_released", "payout_paid",
-         "chat_message", "direct_request", "refix_requested", "payment_failed", "refund_done")
+         "chat_message", "direct_request", "refix_requested", "payment_failed", "refund_done", "urgent_job", "urgent_lapsed")
 
 
 def notify(db: Session, user_id, kind: str, *, job_id=None, assignment_id=None, other_user_id=None, **params) -> Notification | None:
@@ -33,6 +33,8 @@ def _p(params: dict, lang: str | None = None) -> dict:
     p = {**params, "phone": get_settings().support_phone}
     if "trades" in p:  # stored as codes, shown in the reader's language
         p["trades"] = ", ".join(t(f"trade.{c}", lang) for c in str(p["trades"]).split(",") if c)
+    if "trade" in p:
+        p["trade"] = t(f"trade.{p['trade']}", lang).lower()
     return p
 
 
@@ -42,15 +44,29 @@ def notify_nearby_workers(db: Session, job, limit: int = 60) -> int:
     if job.direct_worker_id:  # exclusive offer: only that worker hears (direct_request)
         return 0
     trades = {wi.trade.value for wi in job.work_items}
+    urgent = bool(job.urgent)
     n = 0
     for wp in db.scalars(select(WorkerProfile).where(WorkerProfile.is_suspended.is_(False))):
         if wp.trades and not trades & set(wp.trades):
             continue
+        d = None
+        if urgent and not wp.is_online:
+            continue  # urgent: only workers who switched "available" on
         if wp.home_lat is not None:
             d = services.maps().distance_km((wp.home_lat, wp.home_lng), (job.location_lat, job.location_lng))
-            if d is not None and d > get_settings().worker_feed_radius_km:
+            if d is not None and d > (get_settings().urgent_radius_km if urgent else get_settings().worker_feed_radius_km):
                 continue
+        elif urgent:
+            continue  # urgent needs a known position
         elif wp.city and wp.city != job.city:
+            continue
+        if urgent:
+            first = sorted(trades)[0]
+            notify(db, wp.user_id, "urgent_job", job_id=job.id, other_user_id=job.customer_id, locality=job.locality,
+                   trade=first, km=f"{d:.1f}" if d is not None else "?", trades=",".join(sorted(trades)))
+            n += 1
+            if n >= limit:
+                break
             continue
         notify(db, wp.user_id, "new_job", job_id=job.id, other_user_id=job.customer_id, locality=job.locality,
                trades=",".join(sorted(trades)))

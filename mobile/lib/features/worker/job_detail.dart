@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
+import '../../widgets/feat1_widgets.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
@@ -227,6 +228,20 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           color: BC.brandDark,
           text: l.directWantsYou(widget.state.user?.name?.split(' ').first ?? '', '${direct['customer_name'] ?? ''}'),
         ),
+        const SizedBox(height: 12),
+      ],
+      if (job['urgent'] == true && open) ...[
+        const Align(alignment: AlignmentDirectional.centerStart, child: UrgentBadge()),
+        const SizedBox(height: 8),
+        InfoBanner(icon: Icons.bolt_rounded, color: BC.danger, text: l.f1UrgentWorkerNote),
+        if (job['quote_expires_at'] != null && myBid != null && myBid['status'] == 'pending') ...[
+          const SizedBox(height: 8),
+          QuoteExpiry(expiresAt: job['quote_expires_at'] as String?, worker: true),
+        ],
+        const SizedBox(height: 12),
+      ],
+      if (job['customer_summary'] is Map) ...[
+        CustomerChip(summary: (job['customer_summary'] as Map).cast<String, dynamic>()),
         const SizedBox(height: 12),
       ],
       AppCard(

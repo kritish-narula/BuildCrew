@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
+import '../../widgets/feat1_widgets.dart';
 import '../../widgets/job_progress.dart';
 import 'customer_home.dart' show customerRoute;
 import '../../widgets/maps.dart';
@@ -41,6 +42,7 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
   final _acting = ValueNotifier<bool>(false); // a button's request is in flight: no polling, no double taps
   String? _uid;
   int _seq = 0, _applied = 0; // an older response arriving late must never overwrite a newer one
+  bool _lapsedDismissed = false; // "Keep job open" tapped on the urgent-lapsed banner
 
   AppState get state => widget.state;
 
@@ -103,6 +105,7 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
     final l = L.of(context);
     final price = bid['price_inr'] as num;
     final fee = job['fee_inr'] as num? ?? 30;
+    final uf = job['urgent'] == true ? ((job['urgent_fee_inr'] as num?) ?? 0) : 0; // urgent fee is added at payment
     final w = bid['worker'] as Json;
     final ok = await showDialog<bool>(
       context: context,
@@ -111,8 +114,9 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           _line(l.workerPrice, price),
           _line(l.platformFee, fee),
+          if (uf > 0) _line(l.f1UrgentFeeLabel, uf),
           const Divider(height: 24),
-          _line(l.youPay, price + fee, bold: true),
+          _line(l.youPay, price + fee + uf, bold: true),
           const SizedBox(height: 14),
           InfoBanner(icon: Icons.lock_rounded, color: BC.money, text: l.escrowExplain),
         ]),
@@ -124,17 +128,18 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
     );
     if (ok != true) return;
     try {
-      await state.api.acceptBid(job['id'] as String, bid['id'] as String);
+      final r = await state.api.acceptBid(job['id'] as String, bid['id'] as String);
       if (!mounted) return;
-      await _openPayment(job, w['name'] as String, price, fee);
+      final charged = ((r['payment'] as Map?)?['urgent_fee_inr'] as num?) ?? uf; // the server's figure wins (the window may have just ended)
+      await _openPayment(job, w['name'] as String, price, fee, urgentFee: charged);
     } catch (e) {
       if (mounted) showError(context, e);
     }
   }
 
-  Future<void> _openPayment(Json job, String worker, num price, num fee) async {
+  Future<void> _openPayment(Json job, String worker, num price, num fee, {num urgentFee = 0}) async {
     await Navigator.of(context).push(customerRoute<void>(
-        builder: (_) => PaymentScreen(state: state, jobId: job['id'] as String, workerName: worker, price: price, fee: fee)));
+        builder: (_) => PaymentScreen(state: state, jobId: job['id'] as String, workerName: worker, price: price, fee: fee, urgentFee: urgentFee)));
     await _load();
   }
 
@@ -223,6 +228,14 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
     final when = _when(l, job);
     return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
       if (info != null) ...[JobProgressHeader(info: info), const SizedBox(height: 14)],
+      if (job['urgent'] == true && (status == 'open' || status == 'bidding')) ...[
+        UrgentCountdown(until: job['urgent_until'] as String?, fee: (job['urgent_fee_inr'] as num?) ?? 49),
+        const SizedBox(height: 12),
+      ],
+      if (job['urgent_lapsed'] == true && !_lapsedDismissed && (status == 'open' || status == 'bidding')) ...[
+        UrgentLapsedBanner(fee: (job['urgent_fee_inr'] as num?) ?? 49, onKeepOpen: () => setState(() => _lapsedDismissed = true), onCancel: () => _cancelOpen(job)),
+        const SizedBox(height: 12),
+      ],
       Wrap(spacing: 8, runSpacing: 8, children: [for (final t in (job['trades'] as List).toSet()) TradeChip(t as String)]),
       const SizedBox(height: 8),
       Row(children: [
@@ -248,7 +261,8 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
           valueListenable: _acting,
           builder: (_, acting, __) => _NextStep(
               state: state, job: job, a: a, busy: _acting, acting: acting,
-              onPay: () => _openPayment(job, (a['worker'] as Json)['name'] as String, a['price_inr'] as num, job['fee_inr'] as num? ?? 30),
+              onPay: () => _openPayment(job, (a['worker'] as Json)['name'] as String, a['price_inr'] as num, job['fee_inr'] as num? ?? 30,
+                  urgentFee: ((a['payment'] as Map?)?['urgent_fee_inr'] as num?) ?? 0),
               reload: _load),
         ),
       ] else if (status == 'open' || status == 'bidding') ...[
@@ -821,6 +835,10 @@ class _BidCard extends StatelessWidget {
               const SizedBox(height: 10),
               FairBidBadge(fair: (bid['fair'] as Map).cast<String, dynamic>()),
             ],
+            if (bid['expires_at'] != null && bid['status'] == 'pending') ...[
+              const SizedBox(height: 8),
+              QuoteExpiry(expiresAt: bid['expires_at'] as String?),
+            ],
             if (today || km != null || (w['level'] != null && w['level'] != 'helper') || ((bid['warranty_days'] as num?) ?? 0) > 0) ...[
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [
@@ -852,7 +870,7 @@ class _BidCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: bid['status'] == 'pending' ? onAccept : null,
+                  onPressed: bid['status'] == 'pending' && bid['expired'] != true ? onAccept : null,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: best ? BC.money : null),
                   icon: const Icon(Icons.handshake_rounded),
                   label: Text(l.accept, maxLines: 1, overflow: TextOverflow.ellipsis),

@@ -38,6 +38,7 @@ class NotificationBell extends StatelessWidget {
 
 IconData _icon(String kind) => switch (kind) {
       'new_job' || 'direct_request' => Icons.work_outline_rounded,
+      'urgent_job' || 'urgent_lapsed' => Icons.bolt_rounded,
       'new_quote' || 'quote_accepted' => Icons.request_quote_outlined,
       'payment_held' || 'payment_released' || 'payout_paid' || 'refund_done' => Icons.account_balance_wallet_outlined,
       'payment_failed' => Icons.error_outline_rounded,

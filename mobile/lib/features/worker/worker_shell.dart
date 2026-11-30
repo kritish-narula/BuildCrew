@@ -10,6 +10,7 @@ import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/feat1_widgets.dart';
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
@@ -482,11 +483,12 @@ class JobCard extends StatelessWidget {
     final dist = job['distance_km'] as num?;
     final where = '${job['locality']}${dist != null ? ' · ${l.kmAway(dist.toStringAsFixed(1))}' : ''}';
     final direct = (job['direct'] as Map?)?.cast<String, dynamic>();
+    final urgent = job['urgent'] == true; // pinned at the top of the feed by the server
     return AppCard(
       padding: EdgeInsets.zero,
       shadow: true,
       color: direct != null ? BC.brandSoft : BC.card,
-      borderColor: direct != null ? BC.brand : BC.line,
+      borderColor: direct != null ? BC.brand : (urgent ? BC.danger : BC.line),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (direct != null)
@@ -514,6 +516,7 @@ class JobCard extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(BC.pad, 14, BC.pad, BC.pad),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (urgent) ...[const UrgentBadge(), const SizedBox(height: 10)],
             Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
               for (final t in trades) TradeChip(t),
               // Audio badge: a voice note exists + its data cost. Never auto-plays in the feed.
@@ -538,6 +541,11 @@ class JobCard extends StatelessWidget {
             if (job['scheduled_for'] != null) ...[
               const SizedBox(height: 4),
               ScheduleLine(iso: job['scheduled_for'] as String?, slot: job['time_slot'] as String?),
+            ],
+            if (job['customer_summary'] is Map) ...[
+              const SizedBox(height: 8),
+              CustomerChip(summary: (job['customer_summary'] as Map).cast<String, dynamic>(), compact: true),
+              const SizedBox(height: 4),
             ],
             const SizedBox(height: 4),
             Row(children: [

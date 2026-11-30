@@ -52,6 +52,7 @@ const _harpreet = '9200000007'; // carpenter hired on j3
 const _selvam = '9200000009'; // painter, completed job a5
 const _imran = '9200000003'; // plumber: same-day payout today, police-verified, hired again by Priya
 const _gopal = '9200000004'; // plumber: no police request yet (verification step)
+const _venkat = '9200000005'; // electrician: sees Neha's j2 (a customer who cancelled her last 3 hires)
 
 late AppState state;
 final Map<String, String> _secure = {};
@@ -545,6 +546,74 @@ List<_Screen> _largeFontCustomerScreens() => [
       ..._postScreens(),
     ];
 
+// ------------------------------------------------------------------ feat1: instant estimate, urgent jobs, customer chip
+String? _urgentId;
+
+/// Priya posts an URGENT mason job near Kothrud; with [quoted] Ramesh quotes on it. Leaves [then] signed in (default: Priya).
+Future<String> _postUrgent({bool quoted = false, String then = _priya}) async {
+  await state.switchAccount(_priya);
+  final d = DateTime.now();
+  final day = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  final id = (await state.api.createJob({
+    'location_lat': 18.5074, 'location_lng': 73.8077, 'address_text': 'Plot 12, Kothrud, Pune', 'city': 'Pune', 'locality': 'Kothrud', 'start_date': day,
+    'scheduled_for': d.toUtc().toIso8601String(), 'time_slot': null, 'urgent': true,
+    'work_items': [
+      {'trade': 'mason', 'description_language': 'en', 'text_description': 'Compound wall corner has collapsed, about 12 ft needs rebuilding today.',
+        'photo_keys': ['photos/leak_1.jpg', 'photos/leak_2.jpg'], 'transcript': null, 'audio_key': null},
+    ],
+  }))['id'] as String;
+  if (quoted) {
+    await state.switchAccount(_ramesh);
+    await state.api.placeBid(id, 3100, 'f1-r-$id');
+  }
+  await state.switchAccount(then);
+  return id;
+}
+
+Future<void> _toggleUrgent(WidgetTester t, {required bool on}) async {
+  final toggle = find.byKey(const ValueKey('urgentToggle'));
+  await t.ensureVisible(toggle);
+  await _pumpFor(t, 250);
+  if (on) await _tap(t, find.descendant(of: toggle, matching: find.byType(Switch)));
+}
+
+List<_Screen> _feat1Screens() => [
+      // ---- instant price estimate while describing (template "Wall painting" = 350 sq ft)
+      _Screen('f1_post_estimate', _priya, () => PostJobScreen(state: state), act: (t) async {
+        await _tap(t, find.byKey(const ValueKey('tradepainter')));
+        await _tap(t, find.byKey(const ValueKey('tplWallPaint')));
+        await _tap(t, find.byType(FilledButton)); // Continue -> describe step
+        await _pumpFor(t, 1500); // debounce + the estimate arrives
+      }),
+      // ---- urgent toggle on the schedule step (off / on)
+      _Screen('f1_post_urgent_off', _priya, () => PostJobScreen(state: state, initialStep: 2), act: (t) => _toggleUrgent(t, on: false)),
+      _Screen('f1_post_urgent_on', _priya, () => PostJobScreen(state: state, initialStep: 2), act: (t) => _toggleUrgent(t, on: true)),
+      // ---- worker feed: urgent job pinned first with the red badge; customer chips; a risky customer
+      _Screen('f1_worker_feed_urgent', _ramesh, () => WorkerShell(state: state), prepare: () async {
+        _urgentId = await _postUrgent(quoted: false, then: _ramesh);
+      }, scrollBottom: true),
+      _Screen('f1_worker_feed_risky_customer', _venkat, () => WorkerShell(state: state), scrollBottom: true),
+      _Screen('f1_worker_job_urgent', _ramesh, () => JobDetailScreen(state: state, jobId: _urgentId ?? 'j1'), prepare: () async {
+        _urgentId = await _postUrgent(quoted: true, then: _ramesh);
+      }, scrollBottom: true),
+      _Screen('f1_worker_job_risky_customer', _venkat, () => JobDetailScreen(state: state, jobId: 'j2'), scrollBottom: true),
+      // ---- customer: finding screen with the expected range, urgent countdown, quote expiry, lapsed banner, payment with the urgent fee
+      _Screen('f1_finding_expected', _priya, () => FindingWorkerScreen(state: state, jobId: _findJobId ?? 'j1', notified: 3), prepare: () async {
+        _findJobId = await _freshJob(quoted: true);
+      }, scrollBottom: true),
+      _Screen('f1_finding_urgent', _priya, () => FindingWorkerScreen(state: state, jobId: _urgentId ?? 'j1', notified: 2), prepare: () async {
+        _urgentId = await _postUrgent(quoted: true);
+      }, scrollBottom: true),
+      _Screen('f1_customer_job_urgent', _priya, () => CustomerJobScreen(state: state, jobId: _urgentId ?? 'j1'), prepare: () async {
+        _urgentId = await _postUrgent(quoted: true);
+      }, scrollBottom: true),
+      _Screen('f1_customer_job_urgent_lapsed', _priya, () => CustomerJobScreen(state: state, jobId: _urgentId ?? 'j1'), prepare: () async {
+        _urgentId = await _postUrgent(quoted: true);
+        await state.api.demoSkipTime(_urgentId!, const Duration(hours: 2, minutes: 5));
+      }, scrollBottom: true),
+      _Screen('f1_payment_urgent', _priya, () => PaymentScreen(state: state, jobId: 'j6', workerName: 'Imran Shaikh', price: 3500, fee: 30, urgentFee: 49), scrollBottom: true),
+    ];
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -595,4 +664,16 @@ void main() {
   testWidgets('large font 1.5x worker/onboarding/auth/help: en 360x800', (t) async {
     await _runScreens(t, _largeFontWorkerScreens(), 'en', 360, 800, 2, textScale: 1.5);
   }, timeout: const Timeout(Duration(minutes: 8)));
+
+  // ---- feat1 screens: estimate card, urgent toggle / badge / countdown / lapsed banner, customer chip, expected range on Finding
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('feat1 screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _feat1Screens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 6)));
+    }
+    testWidgets('feat1 screens large font 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _feat1Screens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 6)));
+  }
 }

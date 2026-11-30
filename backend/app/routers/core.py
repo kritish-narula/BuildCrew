@@ -40,7 +40,9 @@ def public_config():
     return {"platform_fee_flat_inr": s.platform_fee_flat_inr, "platform_take_rate_pct": s.platform_take_rate_pct,
             "audio_max_seconds": s.audio_max_seconds, "audio_soft_prompt_seconds": s.audio_soft_prompt_seconds,
             "audio_target_kbps": s.audio_target_kbps, "kyc_l2_earnings_cap_inr": s.kyc_l2_earnings_cap_inr,
-            "support_phone": s.support_phone}
+            "support_phone": s.support_phone, "urgent_fee_inr": s.urgent_fee_inr,
+            "urgent_window_minutes": s.urgent_window_minutes, "urgent_quote_ttl_minutes": s.urgent_quote_ttl_minutes,
+            "urgent_radius_km": s.urgent_radius_km}
 
 
 class TtsIn(BaseModel):

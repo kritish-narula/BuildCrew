@@ -19,7 +19,7 @@ from ..errors import AppError
 from ..models import (
     Assignment, AssignmentEvent, Attendance, Bid, Dispute, Job, Payment, Payout, Rating, User, WorkerProfile,
 )
-from . import trust
+from . import trust, urgent
 from .notify import notify
 from .fees import compute_fees
 from .state import transition
@@ -110,12 +110,14 @@ def place_bid(db: Session, worker: User, job: Job, price_paise: int, client_ref:
     bid = db.scalar(select(Bid).where(Bid.job_id == job.id, Bid.worker_id == worker.id))
     if bid and bid.status == BidStatus.pending:  # re-quote: update price instead of a duplicate
         bid.quoted_price_paise = price_paise
+        if urgent.is_live(job):
+            bid.expires_at = urgent.quote_expiry()  # re-quoting refreshes the 30 min
         audit(db, actor_id=worker.id, action="bid.updated", entity="bid", entity_id=bid.id, price=price_paise)
         return bid
     if bid:
         raise AppError("err.bid_exists", 409)
     bid = Bid(job_id=job.id, worker_id=worker.id, quoted_price_paise=price_paise, client_ref=client_ref,
-              work_item_id=item.id if item else None)
+              work_item_id=item.id if item else None, expires_at=urgent.quote_expiry() if urgent.is_live(job) else None)
     db.add(bid)
     db.flush()
     audit(db, actor_id=worker.id, action="bid.placed", entity="bid", entity_id=bid.id, price=price_paise)
@@ -143,6 +145,8 @@ def accept_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignment:
         raise AppError("err.team_full", 409)  # the trade line filled up and turned leftover quotes down
     if bid.job_id != job.id or bid.status != BidStatus.pending:
         raise AppError("err.job_closed", 409)
+    if urgent.quote_expired(bid):
+        raise AppError("err.quote_expired", 409)
     if job.kind == "team":  # several workers per job: see domain/team.py
         from . import team
         return team.accept_team_bid(db, customer, job, bid)
@@ -154,17 +158,17 @@ def accept_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignment:
     a = Assignment(job_id=job.id, worker_id=bid.worker_id, accepted_bid_id=bid.id, escrow_status=EscrowState.created)
     db.add(a)
     db.flush()
-    fees = compute_fees(bid.quoted_price_paise)
+    fees = compute_fees(bid.quoted_price_paise, urgent.fee_for(job))
     order = services.payment().create_escrow_order(
         receipt=f"asg_{a.id.hex[:20]}", amount_paise=fees.customer_pays_paise,
         worker_payout_paise=fees.worker_payout_paise, worker_account_id=f"worker_{bid.worker_id.hex[:12]}")
     p = Payment(assignment_id=a.id, amount_paise=fees.customer_pays_paise, platform_fee_paise=fees.platform_fee_paise,
                 worker_payout_paise=fees.worker_payout_paise, escrow_state=EscrowState.created,
-                razorpay_ref=order.order_id, transfer_ref=order.transfer_id)
+                razorpay_ref=order.order_id, transfer_ref=order.transfer_id, urgent_fee_paise=fees.urgent_fee_paise)
     db.add(p)
     db.flush()
     audit(db, actor_id=customer.id, action="payment.order_created", entity="payment", entity_id=p.id,
-          amount=fees.customer_pays_paise)
+          amount=fees.customer_pays_paise, urgent_fee=fees.urgent_fee_paise)
     notify(db, bid.worker_id, "quote_accepted", job_id=job.id, assignment_id=a.id, other_user_id=customer.id,
            name=_name(db, customer.id), price=round(bid.quoted_price_paise / 100))
     # Escrow stays CREATED until the customer completes the payment page (pay_escrow).

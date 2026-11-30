@@ -21,10 +21,13 @@ import '../../widgets/media.dart';
 /// result only after verifying its signature. Without keys (demo / test mode) the payment is
 /// simulated and clearly labelled as such.
 class PaymentScreen extends StatefulWidget {
-  const PaymentScreen({super.key, required this.state, required this.jobId, required this.workerName, required this.price, required this.fee});
+  const PaymentScreen({super.key, required this.state, required this.jobId, required this.workerName, required this.price, required this.fee, this.urgentFee = 0});
   final AppState state;
   final String jobId, workerName;
   final num price, fee;
+
+  /// "Urgent - within 2 hours" jobs: the urgent fee on top of the quote and the platform fee.
+  final num urgentFee;
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
 }
@@ -164,7 +167,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final total = widget.price + widget.fee;
+    final total = widget.price + widget.fee + widget.urgentFee;
     Widget method(String id, IconData icon, String title, String sub) {
       final on = _method == id;
       return Padding(
@@ -211,6 +214,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             const SizedBox(height: 12),
             _row(l.workerPrice, inr(widget.price)),
             _row(l.platformFee, inr(widget.fee)),
+            if (widget.urgentFee > 0) _row(l.f1UrgentFeeLabel, inr(widget.urgentFee)),
           ]),
         ),
         const SizedBox(height: 16),
@@ -325,12 +329,15 @@ class ReceiptScreen extends StatelessWidget {
       return '${d.day}/${d.month}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
     }
 
+    // the urgent fee is part of platform_fee_inr; a refunded payment has no fee left, so nothing is split out of it then
+    final urgentPart = ((payment['urgent_fee_inr'] as num?) ?? 0) <= (payment['platform_fee_inr'] as num) ? ((payment['urgent_fee_inr'] as num?) ?? 0) : 0;
     final method = switch (payment['method']) { 'card' => l.payCard, 'netbanking' => l.payNetbanking, 'upi' => l.payUpi, _ => '—' };
     final rows = [
       (l.workerLabel, workerName),
       if (trades.isNotEmpty) (l.workLabel, trades.map((t) => tradeLabel(l, t)).toSet().join(', ')),
       (l.workerPrice, inr(payment['worker_payout_inr'] as num)),
-      (l.platformFee, inr(payment['platform_fee_inr'] as num)),
+      (l.platformFee, inr((payment['platform_fee_inr'] as num) - urgentPart)),
+      if (urgentPart > 0) (l.f1UrgentFeeLabel, inr(urgentPart)),
       (l.totalPaid, inr(payment['amount_inr'] as num)),
       if ((payment['refund_inr'] as num? ?? 0) > 0) (l.refunded, inr(payment['refund_inr'] as num)),
       (l.paymentMethod, method),
