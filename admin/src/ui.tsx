@@ -11,7 +11,9 @@ const STATUS: Record<string, string> = {
   cancelled: "bg-stone-100 text-stone-500", pending: "bg-amber-100 text-amber-800", accepted: "bg-emerald-100 text-emerald-800",
   rejected: "bg-stone-100 text-stone-500", held: "bg-amber-100 text-amber-800", released: "bg-emerald-100 text-emerald-800",
   refunded: "bg-stone-200 text-stone-700", split: "bg-violet-100 text-violet-800", resolved: "bg-emerald-100 text-emerald-800",
-  approved: "bg-emerald-100 text-emerald-800", not_submitted: "bg-stone-100 text-stone-500", processed: "bg-emerald-100 text-emerald-800",
+  approved: "bg-emerald-100 text-emerald-800", paid: "bg-emerald-100 text-emerald-800", processing: "bg-sky-100 text-sky-800", failed: "bg-red-100 text-red-700",
+  under_review: "bg-violet-100 text-violet-800", closed: "bg-stone-200 text-stone-700", pending_user: "bg-amber-100 text-amber-800", team: "bg-indigo-100 text-indigo-800",
+  not_submitted: "bg-stone-100 text-stone-500", processed: "bg-emerald-100 text-emerald-800",
 };
 export function Pill({ s, children }: { s: string; children?: ReactNode }) {
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${STATUS[s] ?? "bg-stone-100 text-stone-600"}`}>{children ?? s.replace("_", " ")}</span>;
@@ -130,3 +132,72 @@ export function AskHost() {
     </div>
   );
 }
+
+// ---------------------------------------------------------------- v2 helpers
+/** Inline SVG placeholder (no remote images: the admin also runs in sandboxes that block them). */
+export const placeholderSvg = (label = "") =>
+  "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#e7e5e4"/><g fill="#a8a29e"><rect x="150" y="95" width="100" height="70" rx="8"/><circle cx="200" cy="130" r="22" fill="#e7e5e4"/><circle cx="200" cy="130" r="14"/></g><text x="200" y="215" font-family="sans-serif" font-size="18" fill="#78716c" text-anchor="middle">${label.replace(/[<&>]/g, "")}</text></svg>`);
+
+/** Photo that falls back to a placeholder when the file is missing or the network blocks it. */
+export function Photo({ src, label = "photo", className = "h-28 w-40 object-cover rounded-xl bg-stone-100 border" }: { src?: string | null; label?: string; className?: string }) {
+  const [bad, setBad] = useState(false);
+  const url = !src || bad ? placeholderSvg(src ? "unavailable" : "no photo") : src;
+  const img = <img src={url} alt={label} className={className} loading="lazy" onError={() => setBad(true)} />;
+  return src && !bad ? <a href={src} target="_blank" rel="noreferrer">{img}</a> : img;
+}
+
+export function PhotoRow({ photos, empty = "No photos", label }: { photos?: (string | null)[] | null; empty?: string; label?: string }) {
+  const list = (photos ?? []).filter(Boolean) as string[];
+  if (!list.length) return <p className="text-sm text-stone-400">{empty}</p>;
+  return <div className="flex gap-2 overflow-x-auto pb-1">{list.map((p, i) => <Photo key={p + i} src={p} label={label} />)}</div>;
+}
+
+export function Avatar({ name, src, size = "size-9" }: { name: string; src?: string | null; size?: string }) {
+  const [bad, setBad] = useState(false);
+  const ini = (name || "?").split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase();
+  if (src && !bad) return <img src={src} onError={() => setBad(true)} className={`${size} rounded-full object-cover bg-stone-100`} alt="" />;
+  return <span className={`${size} rounded-full bg-stone-200 text-stone-600 grid place-items-center text-xs font-extrabold shrink-0`}>{ini}</span>;
+}
+
+export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (t: T) => void; tabs: { id: T; label: ReactNode }[] }) {
+  return (
+    <div className="flex flex-wrap gap-2 mb-4">
+      {tabs.map((t) => (
+        <button key={t.id} onClick={() => onChange(t.id)} className={`rounded-xl px-4 py-2 text-sm font-bold ${value === t.id ? "bg-stone-900 text-white" : "bg-white border border-stone-200"}`}>{t.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function Chip({ children, tone = "bg-stone-100 text-stone-700" }: { children: ReactNode; tone?: string }) {
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${tone}`}>{children}</span>;
+}
+
+export const Urgent = () => <Chip tone="bg-red-100 text-red-700">⚡ URGENT</Chip>;
+
+export function CallLink({ phone, label }: { phone?: string | null; label: string }) {
+  if (!phone) return null;
+  return <a href={`tel:+91${phone.replace(/\D/g, "").slice(-10)}`} className="inline-flex items-center rounded-xl bg-white border border-stone-300 hover:bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-800">📞 {label}</a>;
+}
+
+export function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return <div><div className="text-xs text-stone-500">{label}</div><div className="font-bold">{children}</div></div>;
+}
+
+/** Hours -> "3d 4h" / "5h" / "20m". */
+export function ageText(h: number) {
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))}m`;
+  if (h < 48) return `${Math.round(h)}h`;
+  return `${Math.floor(h / 24)}d ${Math.round(h % 24)}h`;
+}
+
+/** Human labels for the codes the apps send (send-back reasons, release reasons, timeline kinds). */
+export const LABELS: Record<string, string> = {
+  not_clean: "Site not cleaned up", incomplete: "Work incomplete", poor_quality: "Poor quality", wrong_material: "Wrong material", damaged: "Something damaged",
+  worker_done: "Worker marked finished", rework_requested: "Customer sent back", confirmed: "Customer confirmed", auto_confirmed: "Auto-confirmed (48h)",
+  auto_rated: "Neutral auto-rating", disputed: "Dispute raised", released: "Hire released", dispute_resolved: "Admin resolved dispute", refix_requested: "Warranty re-fix requested",
+  worker_withdrew: "Worker withdrew", no_show: "Worker no-show", customer_changed: "Customer changed worker", cancelled: "Cancelled", suspended: "Worker suspended",
+};
+export const label = (k: string) => LABELS[k] ?? k.replaceAll("_", " ");
+
+export function Empty({ children }: { children: ReactNode }) { return <p className="text-sm text-stone-500 py-2">{children}</p>; }

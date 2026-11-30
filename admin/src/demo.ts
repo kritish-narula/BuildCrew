@@ -107,6 +107,9 @@ db.disputes = [{
   ],
 }];
 
+import { setupV2 } from "./demo_v2";
+const v2 = setupV2({ db, ph, ago, wsum, item, job, bid, pay, syncPay: (j: J) => syncPay(j) });
+
 const kpis = () => {
   const active = db.jobs.filter((j: J) => ["open", "bidding", "assigned", "in_progress"].includes(j.status)).length;
   const by: Record<string, number> = {};
@@ -138,6 +141,8 @@ export async function demoHandle(path: string, init: RequestInit): Promise<unkno
     if (body.code !== "123456") err("err.otp_invalid", "Wrong code. Please check the SMS and try again.");
     return { token: "demo-admin", user: { role: body.phone === "9000000001" ? "admin" : "customer" } };
   }
+  const r2 = v2.handle(p, q, body, method);
+  if (r2 !== undefined) return r2;
   if (p === "/admin/kpis") return kpis();
   if (p === "/admin/map") {
     const act = db.jobs.filter((j: J) => j.status !== "completed" && j.status !== "cancelled");
@@ -209,6 +214,8 @@ export async function demoHandle(path: string, init: RequestInit): Promise<unkno
     if (body.penalise) { const w = db.workers.find((x: J) => x.name === d.worker); w.strikes += 1; if (w.strikes >= 3) w.suspended = true; }
     j.status = pct > 0 ? "completed" : "cancelled";
     d.status = "resolved";
+    d.resolved_at = new Date().toISOString();
+    j.assignment.timeline = [...(j.assignment.timeline ?? []), { kind: "dispute_resolved", by: "admin", at: d.resolved_at, reasons: [], note: `worker_share=${pct}%`, photos: [] }];
     d.resolution = `worker_share=${pct}%; penalise=${body.penalise}; ${body.note ?? ""}`;
     return { status: "resolved", resolution: d.resolution };
   }
