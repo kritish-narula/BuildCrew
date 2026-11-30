@@ -44,8 +44,8 @@ extension _DemoFeat2 on DemoApi {
       }
     }
     final c2 = _t(d, 'users')['c2'];
-    if (c2 != null) {
-      (c2 as Map)['gstin'] = '27AABCD1234E1Z5'; // sample only
+    if (c2 != null && !(c2 as Map).containsKey('gstin')) { // sample only, never over what the user typed
+      c2['gstin'] = '27AABCD1234E1Z5';
       c2['billing_address'] = 'Office 3, Kothrud Industrial Estate, Pune 411038';
     }
     return f;

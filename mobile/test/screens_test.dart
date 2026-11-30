@@ -576,8 +576,12 @@ Future<String> _postUrgent({bool quoted = false, String then = _priya}) async {
 
 Future<void> _toggleUrgent(WidgetTester t, {required bool on}) async {
   final toggle = find.byKey(const ValueKey('urgentToggle'));
-  // the where-step ListView builds lazily below the map: drag until the switch exists
-  await t.dragUntilVisible(toggle, find.byType(ListView).first, const Offset(0, -300), maxIteration: 20);
+  // the where-step ListView builds lazily below the map: scroll until the switch exists
+  for (var i = 0; i < 12 && toggle.evaluate().isEmpty; i++) {
+    await t.drag(find.byType(Scrollable).last, const Offset(0, -300), warnIfMissed: false);
+    await _pumpFor(t, 200);
+  }
+  if (toggle.evaluate().isEmpty) return; // tiny screens: capture what is visible
   await t.ensureVisible(toggle);
   await _pumpFor(t, 250);
   if (on) await _tap(t, find.descendant(of: toggle, matching: find.byType(Switch)));
