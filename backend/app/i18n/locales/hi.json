@@ -121,5 +121,18 @@
  "notif.urgent_job.title": "अर्जेंट {trade} काम, {km} किमी दूर",
  "notif.urgent_job.body": "{locality}: 2 घंटे में चाहिए। अभी कोट भेजें - 30 मिनट में खत्म हो जाएगा।",
  "notif.urgent_lapsed.title": "2 घंटे में कोई नहीं आ सका",
- "notif.urgent_lapsed.body": "आपकी अर्जेंट फीस ₹{fee} वापस होगी। आपका काम सामान्य कोट के लिए खुला रहेगा।"
+ "notif.urgent_lapsed.body": "आपकी अर्जेंट फीस ₹{fee} वापस होगी। आपका काम सामान्य कोट के लिए खुला रहेगा।",
+ "err.avail_range": "अगले {days} दिनों की उपलब्धता ही बदली जा सकती है।",
+ "err.day_booked": "यह दिन एक काम से बुक है, इसे बदला नहीं जा सकता।",
+ "err.referral_invalid": "यह रेफ़रल कोड नहीं मिला।",
+ "err.referral_self": "आप अपना ही रेफ़रल कोड इस्तेमाल नहीं कर सकते।",
+ "err.referral_role": "यह {role} का कोड है। अपने जैसे यूज़र का कोड डालें।",
+ "err.referral_already": "आप पहले ही रेफ़रल कोड इस्तेमाल कर चुके हैं।",
+ "err.referral_too_late": "रेफ़रल कोड पहले काम से पहले ही चलता है।",
+ "err.referral_device": "इस फ़ोन पर रेफ़रल पहले इस्तेमाल हो चुका है।",
+ "err.gstin_invalid": "GSTIN 15 अक्षरों का होना चाहिए, जैसे 27ABCDE1234F1Z5।",
+ "err.bill_not_ready": "बिल पेमेंट के बाद तैयार होता है।",
+ "notif.referral_reward.title": "रेफ़रल इनाम",
+ "notif.referral_reward.body": "आपके रेफ़रल के ₹{amount} जुड़ गए हैं।",
+ "err.voice_required": "हर काम के लिए आवाज़ संदेश रिकॉर्ड करें — कारीगर आपकी आवाज़ से काम सबसे अच्छा समझते हैं।"
 }

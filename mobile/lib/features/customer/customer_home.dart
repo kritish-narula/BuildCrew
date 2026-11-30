@@ -6,6 +6,7 @@ import '../../core/app_state.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/feat2_widgets.dart';
 import '../../widgets/job_progress.dart';
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
@@ -680,7 +681,7 @@ class _YourWorkersRowState extends State<YourWorkersRow> {
       const SizedBox(height: 20),
       SectionHeader(l.yourWorkers, padding: const EdgeInsets.fromLTRB(2, 0, 2, 8)),
       SizedBox(
-        height: 196 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6), // room for large system fonts
+        height: 226 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6), // room for large system fonts
         child: ListView.separated(
           key: const ValueKey('yourWorkers'),
           scrollDirection: Axis.horizontal,
@@ -703,6 +704,10 @@ class _YourWorkersRowState extends State<YourWorkersRow> {
                   Text((w['trades'] as List).map((t) => tradeLabel(l, t as String)).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.caption),
                   const SizedBox(height: 4),
                   StarBadge(w['rating'] as num),
+                  if (AvailabilityChip.has(w['availability'])) ...[
+                    const SizedBox(height: 4),
+                    FittedBox(fit: BoxFit.scaleDown, child: AvailabilityChip(availability: w['availability'])),
+                  ],
                   const Spacer(),
                   SecondaryButton(compact: true, icon: Icons.replay_circle_filled_rounded, label: l.hireAgain, onPressed: () => widget.onHireAgain(w['id'] as String)),
                 ]),

@@ -121,5 +121,18 @@
  "notif.urgent_job.title": null,
  "notif.urgent_job.body": null,
  "notif.urgent_lapsed.title": null,
- "notif.urgent_lapsed.body": null
+ "notif.urgent_lapsed.body": null,
+ "err.avail_range": null,
+ "err.day_booked": null,
+ "err.referral_invalid": null,
+ "err.referral_self": null,
+ "err.referral_role": null,
+ "err.referral_already": null,
+ "err.referral_too_late": null,
+ "err.referral_device": null,
+ "err.gstin_invalid": null,
+ "err.bill_not_ready": null,
+ "notif.referral_reward.title": null,
+ "notif.referral_reward.body": null,
+ "err.voice_required": null
 }

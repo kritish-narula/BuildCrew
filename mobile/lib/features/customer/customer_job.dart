@@ -10,6 +10,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
 import '../../widgets/feat1_widgets.dart';
+import '../../widgets/feat2_widgets.dart';
 import '../../widgets/job_progress.dart';
 import 'customer_home.dart' show customerRoute;
 import '../../widgets/maps.dart';
@@ -131,15 +132,16 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
       final r = await state.api.acceptBid(job['id'] as String, bid['id'] as String);
       if (!mounted) return;
       final charged = ((r['payment'] as Map?)?['urgent_fee_inr'] as num?) ?? uf; // the server's figure wins (the window may have just ended)
-      await _openPayment(job, w['name'] as String, price, fee, urgentFee: charged);
+      final discount = ((r['payment'] as Map?)?['referral_discount_inr'] as num?) ?? 0;
+      await _openPayment(job, w['name'] as String, price, fee, urgentFee: charged, discount: discount);
     } catch (e) {
       if (mounted) showError(context, e);
     }
   }
 
-  Future<void> _openPayment(Json job, String worker, num price, num fee, {num urgentFee = 0}) async {
+  Future<void> _openPayment(Json job, String worker, num price, num fee, {num urgentFee = 0, num discount = 0}) async {
     await Navigator.of(context).push(customerRoute<void>(
-        builder: (_) => PaymentScreen(state: state, jobId: job['id'] as String, workerName: worker, price: price, fee: fee, urgentFee: urgentFee)));
+        builder: (_) => PaymentScreen(state: state, jobId: job['id'] as String, workerName: worker, price: price, fee: fee, urgentFee: urgentFee, discount: discount)));
     await _load();
   }
 
@@ -262,7 +264,8 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
           builder: (_, acting, __) => _NextStep(
               state: state, job: job, a: a, busy: _acting, acting: acting,
               onPay: () => _openPayment(job, (a['worker'] as Json)['name'] as String, a['price_inr'] as num, job['fee_inr'] as num? ?? 30,
-                  urgentFee: ((a['payment'] as Map?)?['urgent_fee_inr'] as num?) ?? 0),
+                  urgentFee: ((a['payment'] as Map?)?['urgent_fee_inr'] as num?) ?? 0,
+                  discount: ((a['payment'] as Map?)?['referral_discount_inr'] as num?) ?? 0),
               reload: _load),
         ),
       ] else if (status == 'open' || status == 'bidding') ...[
@@ -629,7 +632,7 @@ class _NextStep extends StatelessWidget {
         builder: (_) => _ReceiptWithNext(
               state: state,
               jobId: job['id'] as String,
-              child: ReceiptScreen(payment: pay, workerName: name, trades: (job['trades'] as List).cast<String>(), warrantyDays: (warranty?['days'] as num?)?.toInt() ?? 0),
+              child: ReceiptScreen(payment: pay, workerName: name, trades: (job['trades'] as List).cast<String>(), warrantyDays: (warranty?['days'] as num?)?.toInt() ?? 0, state: state, jobId: job['id'] as String),
             )));
   }
 
@@ -839,11 +842,20 @@ class _BidCard extends StatelessWidget {
               const SizedBox(height: 8),
               QuoteExpiry(expiresAt: bid['expires_at'] as String?),
             ],
-            if (today || km != null || (w['level'] != null && w['level'] != 'helper') || ((bid['warranty_days'] as num?) ?? 0) > 0) ...[
+            if (today || km != null || bid['schedule_flag'] != null || AvailabilityChip.has(w['availability']) || (w['level'] != null && w['level'] != 'helper') || ((bid['warranty_days'] as num?) ?? 0) > 0) ...[
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 if (today) StatusPill(key: const ValueKey('canComeToday'), label: l.cxCanComeToday, color: BC.info, bg: BC.infoSoft, icon: Icons.bolt_rounded),
                 if (km != null) StatusPill(label: l.cxKmAway(km.toStringAsFixed(1)), color: BC.inkSoft, bg: BC.closedSoft, icon: Icons.near_me_rounded),
+                if (bid['schedule_flag'] != null)
+                  StatusPill(
+                      key: const ValueKey('scheduleFlag'),
+                      label: bid['schedule_flag'] == 'busy_on_day' ? l.f2BusyOnDay : l.f2HalfOnDay,
+                      color: BC.pendingInk,
+                      bg: BC.pendingSoft,
+                      icon: Icons.event_busy_rounded)
+                else
+                  AvailabilityChip(availability: w['availability']),
                 LevelChip(w['level'] as String?),
                 WarrantyChip(((bid['warranty_days'] as num?) ?? 0).toInt()),
               ]),

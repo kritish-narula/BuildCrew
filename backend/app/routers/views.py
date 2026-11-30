@@ -8,7 +8,7 @@ from ..config import get_settings
 from ..crypto import mask_phone
 from ..enums import RatingDirection
 from ..i18n import t
-from ..domain import levels, trust
+from ..domain import availability, levels, trust
 from ..models import Assignment, Attendance, Bid, Job, Payment, Rating, User, WorkerProfile, WorkItem
 
 
@@ -58,7 +58,8 @@ def worker_summary(db: Session, user: User) -> dict:
             "completed_jobs": wp.completed_jobs, "badges": list(wp.badges or []), "kyc_level": user.kyc_level,
             "selfie": signed(wp.selfie_url), "verified": user.kyc_level >= 1,
             "police_verified": wp.police_status == "verified",
-            "level": levels.level_for(wp.completed_jobs, wp.overall_rating if wp.rating_count else 0.0, wp.refix_count)["code"]}
+            "level": levels.level_for(wp.completed_jobs, wp.overall_rating if wp.rating_count else 0.0, wp.refix_count)["code"],
+            "availability": availability.compact(db, user)}  # {iso day: available|half_am|half_pm|busy}, next 14 days
 
 
 def rating_breakdown(db: Session, worker_id) -> dict:
@@ -93,7 +94,7 @@ def payment_view(p: Payment | None) -> dict | None:
     return {"id": str(p.id), "amount_inr": p.amount_paise / 100, "platform_fee_inr": p.platform_fee_paise / 100,
             "worker_payout_inr": p.worker_payout_paise / 100, "refund_inr": p.refund_paise / 100,
             "escrow_state": p.escrow_state.value, "released_at": p.released_at.isoformat() if p.released_at else None,
-            "urgent_fee_inr": (p.urgent_fee_paise or 0) / 100, "ref": p.razorpay_ref, "method": p.method, "paid_at": p.paid_at.isoformat() if p.paid_at else None}
+            "urgent_fee_inr": (p.urgent_fee_paise or 0) / 100, "ref": p.razorpay_ref, "method": p.method, "referral_discount_inr": (p.referral_discount_paise or 0) / 100, "paid_at": p.paid_at.isoformat() if p.paid_at else None}
 
 
 def assignment_view(db: Session, a: Assignment | None, lang: str, viewer: str = "admin") -> dict | None:

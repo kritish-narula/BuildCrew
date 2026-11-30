@@ -351,6 +351,7 @@ String errorText(L l, Object e) {
     // Demo mode raises codes without text: map the ones that tell the user what to fix.
     ApiException(code: 'err.photos_required') => l.errPhotosRequired,
     ApiException(code: 'err.description_short') => l.errDescriptionShort,
+    ApiException(code: 'err.voice_required') => l.errVoiceRequired,
     ApiException(code: 'err.schedule_past') => l.errSchedulePast,
     ApiException(code: 'err.team_full') => l.errTeamFull,
     ApiException(code: 'err.wage_below_minimum') => l.errWageBelowMin,

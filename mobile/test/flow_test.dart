@@ -68,11 +68,31 @@ String _wrongCode(String code) => code == '0000' ? '1111' : '0000';
 Matcher _apiError(String code) => throwsA(isA<ApiException>().having((e) => e.code, 'code', code));
 
 void main() {
+  DemoApi.requireVoice = false; // these suites post many jobs without recording; the rule has its own test
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     api = DemoApi()..language = 'en';
+  });
+
+  group('voice note rule', () {
+    test('every work card needs a voice note when the rule is on', () async {
+      DemoApi.requireVoice = true;
+      try {
+        await signInAs(_priya);
+        await expectLater(api.createJob(_jobBody()), _apiError('err.voice_required'));
+        final body = _jobBody();
+        for (final w in body['work_items'] as List) {
+          (w as Map)['audio_key'] = 'audio/voice-note.m4a';
+          w['audio_duration_sec'] = 20;
+        }
+        final created = await api.createJob(body);
+        expect(created['id'], isNotNull);
+      } finally {
+        DemoApi.requireVoice = false;
+      }
+    });
   });
 
   group('auth', () {

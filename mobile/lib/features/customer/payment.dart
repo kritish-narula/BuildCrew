@@ -10,6 +10,7 @@ import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/feat2_widgets.dart';
 import 'customer_home.dart' show customerRoute;
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
@@ -22,13 +23,15 @@ import '../../widgets/schedule.dart';
 /// result only after verifying its signature. Without keys (demo / test mode) the payment is
 /// simulated and clearly labelled as such.
 class PaymentScreen extends StatefulWidget {
-  const PaymentScreen({super.key, required this.state, required this.jobId, required this.workerName, required this.price, required this.fee, this.urgentFee = 0});
+  const PaymentScreen({super.key, required this.state, required this.jobId, required this.workerName, required this.price, required this.fee, this.urgentFee = 0, this.discount = 0});
   final AppState state;
   final String jobId, workerName;
   final num price, fee;
 
   /// "Urgent - within 2 hours" jobs: the urgent fee on top of the quote and the platform fee.
   final num urgentFee;
+  /// Referral discount (rupees) already applied by the server; the platform absorbs it.
+  final num discount;
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
 }
@@ -69,7 +72,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (!mounted) return;
     setState(() => _paying = false);
     await Navigator.of(context).pushReplacement(customerRoute<void>(
-      builder: (_) => PaymentSuccessScreen(payment: p, workerName: widget.workerName),
+      builder: (_) => PaymentSuccessScreen(payment: p, workerName: widget.workerName, state: widget.state, jobId: widget.jobId),
     ));
   }
 
@@ -168,7 +171,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final total = widget.price + widget.fee + widget.urgentFee;
+    final total = widget.price + widget.fee + widget.urgentFee - widget.discount;
     Widget method(String id, IconData icon, String title, String sub) {
       final on = _method == id;
       return Padding(
@@ -216,6 +219,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             _row(l.workerPrice, inr(widget.price)),
             _row(l.platformFee, inr(widget.fee)),
             if (widget.urgentFee > 0) _row(l.f1UrgentFeeLabel, inr(widget.urgentFee)),
+            if (widget.discount > 0) _row(l.f2ReferralDiscount, '- ${inr(widget.discount)}'),
           ]),
         ),
         const SizedBox(height: 16),
@@ -265,9 +269,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
 }
 
 class PaymentSuccessScreen extends StatelessWidget {
-  const PaymentSuccessScreen({super.key, required this.payment, required this.workerName});
+  const PaymentSuccessScreen({super.key, required this.payment, required this.workerName, this.state, this.jobId});
   final Json payment;
   final String workerName;
+  final AppState? state;
+  final String? jobId;
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -300,7 +306,7 @@ class PaymentSuccessScreen extends StatelessWidget {
             FilledButton(onPressed: () => Navigator.pop(context), child: Text(l.trackWorker(workerName))),
             const SizedBox(height: 8),
             TextButton(
-              onPressed: () => Navigator.of(context).push(customerRoute<void>(builder: (_) => ReceiptScreen(payment: payment, workerName: workerName))),
+              onPressed: () => Navigator.of(context).push(customerRoute<void>(builder: (_) => ReceiptScreen(payment: payment, workerName: workerName, state: state, jobId: jobId))),
               child: Text(l.viewReceipt, style: const TextStyle(fontSize: 16)),
             ),
           ]),
@@ -312,10 +318,14 @@ class PaymentSuccessScreen extends StatelessWidget {
 
 /// Receipt: what was paid, how, when, and where the money is now.
 class ReceiptScreen extends StatelessWidget {
-  const ReceiptScreen({super.key, required this.payment, required this.workerName, this.trades = const [], this.warrantyDays = 0});
+  const ReceiptScreen({super.key, required this.payment, required this.workerName, this.trades = const [], this.warrantyDays = 0, this.state, this.jobId, this.assignmentId});
   final Json payment;
   final String workerName;
   final List<String> trades;
+
+  /// With these two the receipt offers "Download bill (PDF)".
+  final AppState? state;
+  final String? jobId, assignmentId;
 
   /// "30-day re-fix guarantee" line (0 = none for this trade, e.g. helper work).
   final int warrantyDays;
@@ -323,7 +333,7 @@ class ReceiptScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final state = payment['escrow_state'] as String;
+    final escrow = payment['escrow_state'] as String;
     String date(String? iso) => humanDateTime(l, iso) ?? '—';
 
     // the urgent fee is part of platform_fee_inr; a refunded payment has no fee left, so nothing is split out of it then
@@ -335,6 +345,8 @@ class ReceiptScreen extends StatelessWidget {
       (l.workerPrice, inr(payment['worker_payout_inr'] as num)),
       (l.platformFee, inr((payment['platform_fee_inr'] as num) - urgentPart)),
       if (urgentPart > 0) (l.f1UrgentFeeLabel, inr(urgentPart)),
+      (l.platformFee, inr(payment['platform_fee_inr'] as num)),
+      if (((payment['referral_discount_inr'] as num?) ?? 0) > 0) (l.f2ReferralDiscount, '- ${inr(payment['referral_discount_inr'] as num)}'),
       (l.totalPaid, inr(payment['amount_inr'] as num)),
       if ((payment['refund_inr'] as num? ?? 0) > 0) (l.refunded, inr(payment['refund_inr'] as num)),
       (l.paymentMethod, method),
@@ -343,7 +355,7 @@ class ReceiptScreen extends StatelessWidget {
       (l.transactionId, '${payment['ref']}'),
       if (warrantyDays > 0) (l.warrantyTitle, l.warrantyChip(warrantyDays)),
     ];
-    final statusText = switch (state) {
+    final statusText = switch (escrow) {
       'released' => l.receiptReleased(workerName),
       'held' => l.receiptHeld,
       'refunded' => l.escrowRefunded,
@@ -369,8 +381,8 @@ class ReceiptScreen extends StatelessWidget {
             const SizedBox(height: 10),
             StatusPill(
               label: statusText,
-              color: state == 'released' ? BC.money : (state == 'held' ? const Color(0xFF92400E) : BC.closed),
-              bg: state == 'released' ? BC.moneySoft : (state == 'held' ? BC.pendingSoft : BC.closedSoft),
+              color: escrow == 'released' ? BC.money : (escrow == 'held' ? const Color(0xFF92400E) : BC.closed),
+              bg: escrow == 'released' ? BC.moneySoft : (escrow == 'held' ? BC.pendingSoft : BC.closedSoft),
             ),
             const SizedBox(height: 18),
             FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
@@ -390,6 +402,10 @@ class ReceiptScreen extends StatelessWidget {
         const SizedBox(height: 16),
         const RefundPolicyBox(),
         const SizedBox(height: 16),
+        if (state != null && jobId != null && const ['held', 'released', 'split'].contains(escrow)) ...[
+          BillButton(state: state!, jobId: jobId!, assignmentId: assignmentId),
+          const SizedBox(height: 10),
+        ],
         OutlinedButton.icon(
           onPressed: () => Share.share([for (final (a, b) in rows) '$a: $b'].join('\n')),
           icon: const Icon(Icons.share_rounded),

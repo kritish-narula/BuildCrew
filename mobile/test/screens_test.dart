@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:buildcrew/core/demo_api.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -12,6 +13,8 @@ import 'package:buildcrew/features/auth/auth_screens.dart';
 import 'package:buildcrew/features/common/chat.dart';
 import 'package:buildcrew/features/common/help.dart';
 import 'package:buildcrew/features/common/update_ui.dart';
+import 'package:buildcrew/features/common/invite_screen.dart';
+import 'package:buildcrew/features/customer/business_details.dart';
 import 'package:buildcrew/features/customer/customer_job.dart';
 import 'package:buildcrew/features/customer/customer_shell.dart';
 import 'package:buildcrew/features/customer/finding_worker.dart';
@@ -21,6 +24,7 @@ import 'package:buildcrew/features/customer/post_job.dart';
 import 'package:buildcrew/features/customer/workers.dart';
 import 'package:buildcrew/features/onboarding/onboarding.dart';
 import 'package:buildcrew/features/worker/assignment_screen.dart';
+import 'package:buildcrew/features/worker/availability_screen.dart';
 import 'package:buildcrew/features/worker/job_detail.dart';
 import 'package:buildcrew/features/worker/kyc_screens.dart';
 import 'package:buildcrew/features/worker/worker_shell.dart';
@@ -572,6 +576,8 @@ Future<String> _postUrgent({bool quoted = false, String then = _priya}) async {
 
 Future<void> _toggleUrgent(WidgetTester t, {required bool on}) async {
   final toggle = find.byKey(const ValueKey('urgentToggle'));
+  // the where-step ListView builds lazily below the map: drag until the switch exists
+  await t.dragUntilVisible(toggle, find.byType(ListView).first, const Offset(0, -300), maxIteration: 20);
   await t.ensureVisible(toggle);
   await _pumpFor(t, 250);
   if (on) await _tap(t, find.descendant(of: toggle, matching: find.byType(Switch)));
@@ -614,7 +620,25 @@ List<_Screen> _feat1Screens() => [
       _Screen('f1_payment_urgent', _priya, () => PaymentScreen(state: state, jobId: 'j6', workerName: 'Imran Shaikh', price: 3500, fee: 30, urgentFee: 49), scrollBottom: true),
     ];
 
+// ------------------------------------------------------------------ availability calendar, invite & earn, GST bills
+Json? _f2Payment;
+
+List<_Screen> _feat2Screens() => [
+      _Screen('f2_availability', _ramesh, () => AvailabilityScreen(state: state), scrollBottom: true),
+      _Screen('f2_invite_worker', _ramesh, () => InviteScreen(state: state), scrollBottom: true),
+      _Screen('f2_invite_customer', _priya, () => InviteScreen(state: state), scrollBottom: true),
+      _Screen('f2_business_details', _anil, () => BusinessDetailsScreen(state: state), scrollBottom: true),
+      _Screen('f2_receipt_download_bill', _priya, () => ReceiptScreen(payment: _f2Payment!, workerName: 'Harpreet Singh', trades: const ['carpenter'], state: state, jobId: _f2Payment!['job_id'] as String),
+          scrollBottom: true, prepare: () async {
+        final all = await state.api.payments();
+        _f2Payment = all.firstWhere((p) => const ['held', 'released', 'split'].contains(p['escrow_state']));
+      }),
+      _Screen('f2_contractor_site_bill', _anil, () => TeamJobScreen(state: state, jobId: 't1'), scrollBottom: true),
+      _Screen('f2_browse_free_chips', _priya, () => BrowseWorkersScreen(state: state)),
+    ];
+
 void main() {
+  DemoApi.requireVoice = false; // these suites post many jobs without recording; the rule has its own test
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
@@ -650,6 +674,18 @@ void main() {
         await _runScreens(t, _trustScreens(), lang, w, h, dpr);
       }, timeout: const Timeout(Duration(minutes: 5)));
     }
+  }
+
+  // ---- availability calendar, invite & earn, GST bills
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('availability, invites, bills: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _feat2Screens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 5)));
+    }
+    testWidgets('availability, invites, bills at 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _feat2Screens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 5)));
   }
 
   // ---- large system font (accessibility): 1.3x in en + hi, 1.5x in en, phone-sized 360x800

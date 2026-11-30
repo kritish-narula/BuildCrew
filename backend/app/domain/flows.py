@@ -19,7 +19,7 @@ from ..errors import AppError
 from ..models import (
     Assignment, AssignmentEvent, Attendance, Bid, Dispute, Job, Payment, Payout, Rating, User, WorkerProfile,
 )
-from . import trust, urgent
+from . import availability, referrals, trust, urgent
 from .notify import notify
 from .fees import compute_fees
 from .state import transition
@@ -159,14 +159,19 @@ def accept_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignment:
     db.add(a)
     db.flush()
     fees = compute_fees(bid.quoted_price_paise, urgent.fee_for(job))
+    discount, credit = referrals.discount_for(db, customer.id, bid.quoted_price_paise)  # referral credit: BuildCrew absorbs it
     order = services.payment().create_escrow_order(
-        receipt=f"asg_{a.id.hex[:20]}", amount_paise=fees.customer_pays_paise,
+        receipt=f"asg_{a.id.hex[:20]}", amount_paise=fees.customer_pays_paise - discount,
         worker_payout_paise=fees.worker_payout_paise, worker_account_id=f"worker_{bid.worker_id.hex[:12]}")
-    p = Payment(assignment_id=a.id, amount_paise=fees.customer_pays_paise, platform_fee_paise=fees.platform_fee_paise,
+    p = Payment(assignment_id=a.id, amount_paise=fees.customer_pays_paise - discount, platform_fee_paise=fees.platform_fee_paise,
                 worker_payout_paise=fees.worker_payout_paise, escrow_state=EscrowState.created,
-                razorpay_ref=order.order_id, transfer_ref=order.transfer_id, urgent_fee_paise=fees.urgent_fee_paise)
+                razorpay_ref=order.order_id, transfer_ref=order.transfer_id, urgent_fee_paise=fees.urgent_fee_paise,
+                referral_discount_paise=discount)
     db.add(p)
     db.flush()
+    if credit and discount:
+        referrals.reserve(credit, p)
+    availability.refresh_hired_days(db, bid.worker_id)  # the hire books its day(s)
     audit(db, actor_id=customer.id, action="payment.order_created", entity="payment", entity_id=p.id,
           amount=fees.customer_pays_paise, urgent_fee=fees.urgent_fee_paise)
     notify(db, bid.worker_id, "quote_accepted", job_id=job.id, assignment_id=a.id, other_user_id=customer.id,
@@ -459,6 +464,8 @@ def release_hire(db: Session, actor: User, a: Assignment, *, reason: str, reopen
     if a.kind == "refix":  # a free re-fix never goes back on the market: it is simply cancelled
         reopen = False
     paid = db.scalar(select(Payment.escrow_state).where(Payment.assignment_id == a.id)) == EscrowState.held
+    referrals.free_credit(db, a)  # a referral discount reserved for this payment goes back to the customer
+    db.flush()
     refunded = _void_or_refund(db, a, actor.id)
     a.released_at, a.release_reason = now(), reason
     bid = db.get(Bid, a.accepted_bid_id)
@@ -479,6 +486,7 @@ def release_hire(db: Session, actor: User, a: Assignment, *, reason: str, reopen
         if wp.strikes >= 3:
             wp.is_suspended = True
             audit(db, actor_id=actor.id, action="worker.auto_suspended", entity="user", entity_id=a.worker_id)
+    availability.refresh_hired_days(db, a.worker_id)  # his day is free again
     audit(db, actor_id=actor.id, action="hire.released", entity="assignment", entity_id=a.id, reason=reason,
           refunded=refunded, reopened=reopen)
     services.realtime().publish(f"job:{a.job_id}", "hire_released", {"reason": reason})
@@ -639,6 +647,10 @@ def release_payment(db: Session, a: Assignment, actor_id, *, by_admin: bool = Fa
           payout=p.worker_payout_paise)
     notify(db, a.worker_id, "payment_released", job_id=a.job_id, assignment_id=a.id, amount=round(p.worker_payout_paise / 100))
     trust.auto_payout(db, a, p.worker_payout_paise)  # same-day pay: straight to UPI when the worker has one
+    if a.kind == "job":  # first completed job pays the referral (both sides); the hire's day is no longer "booked"
+        referrals.on_first_job_done(db, a.worker_id)
+        referrals.on_first_job_done(db, a.job.customer_id)
+        availability.refresh_hired_days(db, a.worker_id)
     return p
 
 
@@ -681,6 +693,7 @@ def worker_balance(db: Session, worker_id: uuid.UUID) -> dict:
     paid_out = db.scalar(select(func.coalesce(func.sum(Payout.amount_paise), 0))
                          .where(Payout.worker_id == worker_id, Payout.status.in_(["processed", "processing", "paid"]))) or 0
     released, held, paid_out = int(released), int(held), int(paid_out)  # SUM() returns Decimal
+    released += referrals.worker_credit_paise(db, worker_id)  # referral rewards are credited to earnings
     return {"available_paise": released - paid_out, "held_paise": held, "paid_out_paise": paid_out,
             "total_earned_paise": released}
 

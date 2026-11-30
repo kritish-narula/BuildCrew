@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .errors import AppError, app_error_handler, unhandled_handler, validation_handler
 from .domain import notify as _notify, sync as _sync  # noqa: F401  (register the session hooks)
-from .routers import admin, auth, core, customer, public, sync, worker
+from .routers import admin, auth, core, customer, feat2, public, sync, worker
 
 logging.basicConfig(level=logging.INFO)
 settings = get_settings()
@@ -42,7 +42,8 @@ app.add_exception_handler(RequestValidationError, validation_handler)
 app.add_exception_handler(Exception, unhandled_handler)
 
 for r in (auth.router, auth.me_router, core.meta, core.media, core.files, core.dev,
-          worker.router, customer.router, admin.router, public.router, sync.router):
+          worker.router, customer.router, admin.router, public.router, sync.router,
+          feat2.worker_router, feat2.me_router, feat2.customer_router, feat2.public_router):
     app.include_router(r)
 
 

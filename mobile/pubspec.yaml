@@ -30,6 +30,8 @@ dependencies:
   geolocator: ">=13.0.0 <15.0.0"
   speech_to_text: ">=7.0.0 <8.0.0"
   share_plus: ^10.1.4
+  # GST bills (PDF drawn on the phone; built-in Helvetica font)
+  pdf: ^3.11.1
   url_launcher: ^6.3.1
   # maps & addresses (OpenStreetMap tiles: no API key; Android's built-in geocoder)
   flutter_map: ">=7.0.0 <9.0.0"

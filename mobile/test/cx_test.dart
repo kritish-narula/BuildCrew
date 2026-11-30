@@ -15,6 +15,7 @@ const _neha = '9100000003'; // customer with seeded job j2 (three quotes)
 const _priya = '9100000001'; // customer: j3 is hired and paid
 
 void main() {
+  DemoApi.requireVoice = false; // these suites post many jobs without recording; the rule has its own test
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('job templates', () {

@@ -150,6 +150,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         for (final (i, w) in _works.indexed) {
           if (w.photos.length < minPhotos) return t((l) => l.pjNeedPhotos(i + 1, minPhotos - w.photos.length));
           if (w.descLength < minDescription) return t((l) => l.pjNeedDesc(i + 1, minDescription, w.descLength));
+          if (DemoApi.requireVoice && w.audio == null) return t((l) => l.pjNeedVoice(i + 1)); // most workers can't read
         }
         if (_works.any((w) => w.uploading)) return t((l) => l.uploading);
         return null;
@@ -1122,7 +1123,7 @@ class _WorkCardEditor extends StatelessWidget {
           const SizedBox(height: 12),
           // AUDIO DESCRIPTION — the prominent action.
           if (a == null) ...[
-            // The voice note is optional: say so, and how to make it useful.
+            // The voice note is required (most workers can't read): ask for Hindi and detail.
             Container(
               key: const ValueKey('voiceHint'),
               padding: const EdgeInsets.all(10),

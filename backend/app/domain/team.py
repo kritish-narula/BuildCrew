@@ -19,7 +19,7 @@ from ..audit import audit
 from ..enums import BidStatus, EscrowState, JobStatus, RatingDirection
 from ..errors import AppError
 from ..models import Assignment, Attendance, Bid, Job, Payment, Rating, User, WorkerProfile, WorkItem
-from . import pricing, trust
+from . import availability, pricing, trust
 from .fees import compute_fees
 from .notify import notify
 from .state import transition
@@ -138,6 +138,7 @@ def accept_team_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignme
     audit(db, actor_id=customer.id, action="team.hired", entity="assignment", entity_id=a.id, amount=fees.customer_pays_paise)
     notify(db, bid.worker_id, "quote_accepted", job_id=job.id, assignment_id=a.id, other_user_id=customer.id,
            name=customer.name or "BuildCrew", price=round(bid.quoted_price_paise / 100))
+    availability.refresh_hired_days(db, bid.worker_id)
     if open_slots(db, job) == 0:  # fully staffed: everyone else is turned down
         for other in db.scalars(select(Bid).where(Bid.job_id == job.id, Bid.status == BidStatus.pending)):
             transition(db, other, kind="bid", field="status", new=BidStatus.rejected, actor_id=customer.id)

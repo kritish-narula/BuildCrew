@@ -11,6 +11,7 @@ from ..audit import audit
 from ..config import get_settings
 from ..db import get_db
 from ..enums import LANGUAGE_CODES, CustomerType, Role
+from ..domain import billing, referrals
 from ..errors import AppError
 from ..i18n import pick_lang, t
 from ..models import CustomerProfile, OtpCode, User, WorkerProfile
@@ -36,6 +37,8 @@ class OtpVerify(BaseModel):
     customer_type: str | None = Field(default=None, pattern="^(homeowner|contractor)$")  # new customers only
     business_name: str | None = Field(default=None, max_length=160)
     language_code: str | None = None
+    referral_code: str | None = Field(default=None, max_length=16)  # optional, new users only
+    device_id: str | None = Field(default=None, max_length=64)      # app install id (referral abuse guard)
 
 
 class AuthOut(BaseModel):
@@ -43,6 +46,8 @@ class AuthOut(BaseModel):
     user: UserOut
     home_route: str
     is_new: bool
+    referral_applied: bool | None = None   # only when a code was sent
+    referral_error: str | None = None      # err.* key; sign-up itself never fails because of a bad code
 
 
 @router.post("/otp/request")
@@ -111,17 +116,30 @@ def verify_otp(body: OtpVerify, request: Request, db: Session = Depends(get_db))
             ctype = CustomerType.contractor if body.customer_type == "contractor" else CustomerType.homeowner
             db.add(CustomerProfile(user_id=user.id, type=ctype, org_name=(body.business_name or "").strip() or None))
         audit(db, actor_id=user.id, action="user.registered", entity="user", entity_id=user.id, role=role.value)
+    if body.device_id and not user.device_id:
+        user.device_id = body.device_id.strip()[:64]
+    ref_ok, ref_err = None, None
+    if is_new and body.referral_code:
+        try:
+            with db.begin_nested():
+                referrals.apply_code(db, user, body.referral_code, body.device_id)
+            ref_ok = True
+        except AppError as e:
+            ref_ok, ref_err = False, e.key
     audit(db, actor_id=user.id, action="user.login", entity="user", entity_id=user.id)
     db.commit()
     db.refresh(user)
     request.state.lang = user.language_code
-    return AuthOut(token=issue_token(user), user=user_out(user, self_view=True), home_route=HOME_ROUTE[user.role], is_new=is_new)
+    return AuthOut(token=issue_token(user), user=user_out(user, self_view=True), home_route=HOME_ROUTE[user.role], is_new=is_new,
+                   referral_applied=ref_ok, referral_error=ref_err)
 
 
 class MePatch(BaseModel):
     language_code: str | None = None
     name: str | None = Field(default=None, max_length=120)
     business_name: str | None = Field(default=None, max_length=160)  # contractors
+    gstin: str | None = Field(default=None, max_length=24)           # customers: "" clears; trimmed, validated (15 chars)
+    billing_address: str | None = Field(default=None, max_length=300)
 
 
 me_router = APIRouter(prefix="/me", tags=["me"])
@@ -144,6 +162,11 @@ def patch_me(body: MePatch, user: User = Depends(current_user), db: Session = De
         user.name = body.name.strip()
     if body.business_name is not None and user.customer_profile:
         user.customer_profile.org_name = body.business_name.strip() or None
+    if user.customer_profile:
+        if body.gstin is not None:
+            user.customer_profile.gstin = billing.normalize_gstin(body.gstin)
+        if body.billing_address is not None:
+            user.customer_profile.billing_address = body.billing_address.strip() or None
     db.add(user)
     db.commit()
     return user_out(user, self_view=True)

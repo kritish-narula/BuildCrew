@@ -61,6 +61,7 @@ Future<String> _urgentJob({String customer = _priya}) async {
 }
 
 void main() {
+  DemoApi.requireVoice = false; // these suites post many jobs without recording; the rule has its own test
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
@@ -110,7 +111,7 @@ void main() {
     test("the customer's own numbers win over the template hint, and '|' never reaches the API separator", () {
       expect(estimateText('Paint 500 sq ft of wall', hint: '350 sq ft'), 'Paint 500 sq ft of wall');
       expect(estimateText('Paint the walls', hint: '350 sq ft'), 'Paint the walls 350 sq ft');
-      expect(estimateText('Paint | the walls'), 'Paint  the walls');
+      expect(estimateText('Paint | the walls'), 'Paint   the walls');
       expect(estimateText('  Fix it  '), 'Fix it');
     });
   });

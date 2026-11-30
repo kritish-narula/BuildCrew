@@ -121,5 +121,18 @@
  "notif.urgent_job.title": "Urgent {trade} kaam, {km} km door",
  "notif.urgent_job.body": "{locality}: 2 ghante mein chahiye. Abhi quote bhejo - 30 minute mein expire hoga.",
  "notif.urgent_lapsed.title": "2 ghante mein koi nahi aa saka",
- "notif.urgent_lapsed.body": "Aapki urgent fee ₹{fee} wapas hogi. Aapka job normal quotes ke liye khula rahega."
+ "notif.urgent_lapsed.body": "Aapki urgent fee ₹{fee} wapas hogi. Aapka job normal quotes ke liye khula rahega.",
+ "err.avail_range": "Sirf agle {days} din ki availability badal sakte hain.",
+ "err.day_booked": "Yeh din ek kaam se book hai, ise badal nahi sakte.",
+ "err.referral_invalid": "Yeh referral code nahi mila.",
+ "err.referral_self": "Aap apna hi referral code use nahi kar sakte.",
+ "err.referral_role": "Yeh {role} ka code hai. Apne jaise user ka code daalein.",
+ "err.referral_already": "Aap pehle hi referral code use kar chuke hain.",
+ "err.referral_too_late": "Referral code sirf pehle kaam se pehle chalta hai.",
+ "err.referral_device": "Is phone par referral pehle use ho chuka hai.",
+ "err.gstin_invalid": "GSTIN 15 akshar ka hona chahiye, jaise 27ABCDE1234F1Z5.",
+ "err.bill_not_ready": "Bill payment ke baad ready hota hai.",
+ "notif.referral_reward.title": "Referral inaam",
+ "notif.referral_reward.body": "Aapke referral ke ₹{amount} jud gaye hain.",
+ "err.voice_required": "Har kaam ke liye voice note record karo — kaarigar aapki awaaz se kaam sabse achha samajhte hain."
 }

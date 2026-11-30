@@ -13,6 +13,7 @@ import '../../widgets/schedule.dart';
 import '../../widgets/trust_widgets.dart';
 import '../common/chat.dart';
 import 'customer_home.dart' show customerRoute, bookingStatus;
+import '../../widgets/feat2_widgets.dart';
 import 'payment.dart';
 
 /// Contractor view of ONE team job: applicants per trade (accept several, up to the headcount),
@@ -157,6 +158,11 @@ class _TeamJobScreenState extends State<TeamJobScreen> {
           label: l.teamPayAll(inr(team['payment_due_inr'] as num)),
         ),
       ],
+      // ------------------------------------------------ one consolidated GST bill for the whole site
+      if (workers.any((w) => const ['held', 'released', 'split'].contains((w['payment'] as Map?)?['escrow_state']))) ...[
+        const SizedBox(height: 12),
+        BillButton(state: _s, jobId: widget.jobId),
+      ],
       // ------------------------------------------------ applicants, per trade
       if (open) ...[
         const SizedBox(height: 8),
@@ -172,7 +178,7 @@ class _TeamJobScreenState extends State<TeamJobScreen> {
       if (workers.isNotEmpty) ...[
         SectionHeader(l.teamRoster, padding: const EdgeInsets.fromLTRB(2, 20, 2, 6)),
         for (final w in workers) ...[
-          _RosterTile(row: w, onSettle: () => _settle(w), onChat: () {
+          _RosterTile(row: w, billButton: w['settled'] == true && w['assignment_id'] != null ? BillButton(state: _s, jobId: widget.jobId, assignmentId: w['assignment_id'] as String, label: L.of(context).f2SettlementBill, compact: true) : null, onSettle: () => _settle(w), onChat: () {
             final wk = w['worker'] as Json;
             openChat(context, _s, jobId: widget.jobId, withUser: wk['id'] as String, title: wk['name'] as String);
           }),
@@ -269,8 +275,9 @@ String _initials(String name) {
 
 /// One person on the roster: attendance today, days worked, amount due, payment state, Rate & pay.
 class _RosterTile extends StatelessWidget {
-  const _RosterTile({required this.row, required this.onSettle, required this.onChat});
+  const _RosterTile({required this.row, required this.onSettle, required this.onChat, this.billButton});
   final Json row;
+  final Widget? billButton;
   final VoidCallback onSettle, onChat;
   @override
   Widget build(BuildContext context) {
@@ -335,6 +342,7 @@ class _RosterTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(l.teamRefundedToYou(inr(pay['refund_inr'] as num)), style: BC.subtle),
         ],
+        if (billButton != null) ...[const SizedBox(height: 10), billButton!],
         if (!settled && state == 'held') ...[
           const SizedBox(height: 10),
           SecondaryButton(onPressed: onSettle, icon: Icons.star_rounded, label: l.teamRateAndPay, compact: true),

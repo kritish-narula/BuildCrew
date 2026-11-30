@@ -2615,7 +2615,7 @@
       }
     }
   },
-  "pjVoiceHint": "Try to speak in Hindi and in detail — say what is broken, where, and how big. Workers understand voice notes best.",
+  "pjVoiceHint": "🎤 Please speak in Hindi if you can — most workers can't read, so they understand the job from your voice. Say what is broken, where, and how big.",
   "@pjVoiceHint": {},
   "fwHeadline": "Finding your worker…",
   "@fwHeadline": {},
@@ -2892,5 +2892,243 @@
   "f1CustInfo": "Based on ratings from workers, jobs completed, cancellations after hiring, how fast the customer pays, and disputes. It is only a guide to help you decide.",
   "@f1CustInfo": {},
   "f1CustNewInfo": "This customer has no history on BuildCrew yet. Payment is still held safely until the work is done.",
-  "@f1CustNewInfo": {}
+  "@f1CustNewInfo": {},
+  "f2AvailTitle": "My availability",
+  "@f2AvailTitle": {},
+  "f2AvailTileSub": "Tell customers which days you can work",
+  "@f2AvailTileSub": {},
+  "f2AvailIntro": "Customers see when you are free. Tap a day to change it.",
+  "@f2AvailIntro": {},
+  "f2AvailHint": "Tap again to cycle: free, morning only, evening only, busy.",
+  "@f2AvailHint": {},
+  "f2AvailAvailable": "Available",
+  "@f2AvailAvailable": {},
+  "f2AvailHalfAm": "Half day: morning",
+  "@f2AvailHalfAm": {},
+  "f2AvailHalfPm": "Half day: evening",
+  "@f2AvailHalfPm": {},
+  "f2AvailBusy": "Busy",
+  "@f2AvailBusy": {},
+  "f2AvailBooked": "Booked by a job",
+  "@f2AvailBooked": {},
+  "f2AvailFreeShort": "Free",
+  "@f2AvailFreeShort": {},
+  "f2AvailAmShort": "AM",
+  "@f2AvailAmShort": {},
+  "f2AvailPmShort": "PM",
+  "@f2AvailPmShort": {},
+  "f2AvailBusyShort": "Busy",
+  "@f2AvailBusyShort": {},
+  "f2AvailJobShort": "Job",
+  "@f2AvailJobShort": {},
+  "f2AvailFreeWeek": "Free all week",
+  "@f2AvailFreeWeek": {},
+  "f2AvailBusyTomorrow": "Busy tomorrow",
+  "@f2AvailBusyTomorrow": {},
+  "f2AvailOnlineNote": "You are online, so you show as available today.",
+  "@f2AvailOnlineNote": {},
+  "f2AvailBookedNote": "Days booked by a job can't be changed.",
+  "@f2AvailBookedNote": {},
+  "f2AvailSundayNote": "Sunday is a rest day unless you mark it free.",
+  "@f2AvailSundayNote": {},
+  "f2FreeTomorrow": "Free tomorrow",
+  "@f2FreeTomorrow": {},
+  "f2FreeOn": "Free {day}",
+  "@f2FreeOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "f2HalfTomorrow": "Half day tomorrow",
+  "@f2HalfTomorrow": {},
+  "f2HalfOn": "Half day {day}",
+  "@f2HalfOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "f2FreeOnFilter": "Free on a date",
+  "@f2FreeOnFilter": {},
+  "f2FreeOnDate": "Free on {date}",
+  "@f2FreeOnDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "f2BusyOnDay": "Marked busy that day",
+  "@f2BusyOnDay": {},
+  "f2HalfOnDay": "Half day only that day",
+  "@f2HalfOnDay": {},
+  "f2InviteTitle": "Invite & earn",
+  "@f2InviteTitle": {},
+  "f2InviteTileWorker": "Invite a worker friend: you both earn ₹{amount}",
+  "@f2InviteTileWorker": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "f2InviteTileCustomer": "Give ₹{amount}, get ₹{amount}",
+  "@f2InviteTileCustomer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "f2InviteHeroWorker": "Invite a worker friend. After their first completed job, you both get ₹{amount} added to your earnings.",
+  "@f2InviteHeroWorker": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "f2InviteHeroCustomer": "Invite a friend. They get ₹{referee} off their first job. After it is completed, you get ₹{referrer} off your next job.",
+  "@f2InviteHeroCustomer": {
+    "placeholders": {
+      "referee": {
+        "type": "String"
+      },
+      "referrer": {
+        "type": "String"
+      }
+    }
+  },
+  "f2YourCode": "Your code",
+  "@f2YourCode": {},
+  "f2CopyCode": "Copy code",
+  "@f2CopyCode": {},
+  "f2CodeCopied": "Code copied",
+  "@f2CodeCopied": {},
+  "f2ShareWhatsapp": "Share on WhatsApp",
+  "@f2ShareWhatsapp": {},
+  "f2ShareOther": "Share another way",
+  "@f2ShareOther": {},
+  "f2InvitedFriends": "Friends you invited",
+  "@f2InvitedFriends": {},
+  "f2InviteNone": "No invites yet. Share your code!",
+  "@f2InviteNone": {},
+  "f2StatusJoined": "Joined",
+  "@f2StatusJoined": {},
+  "f2StatusFirstJob": "First job done",
+  "@f2StatusFirstJob": {},
+  "f2StatusRewardPaid": "Reward paid",
+  "@f2StatusRewardPaid": {},
+  "f2InviteStats": "{n} invited · {paid} rewarded",
+  "@f2InviteStats": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "paid": {
+        "type": "int"
+      }
+    }
+  },
+  "f2EarnedFromInvites": "Earned from invites",
+  "@f2EarnedFromInvites": {},
+  "f2PendingCredit": "{amount} off your next job",
+  "@f2PendingCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "f2InviteRules": "The reward is paid after your friend's first completed job. One code per person and per phone.",
+  "@f2InviteRules": {},
+  "f2InviteCap": "Rewards are paid for up to {max} friends.",
+  "@f2InviteCap": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "f2HaveCode": "Have a referral code?",
+  "@f2HaveCode": {},
+  "f2EnterCode": "Referral code",
+  "@f2EnterCode": {},
+  "f2EnterCodeHint": "e.g. RAMESH42",
+  "@f2EnterCodeHint": {},
+  "f2ApplyCode": "Apply code",
+  "@f2ApplyCode": {},
+  "f2CodeApplied": "Code applied. Your reward comes after your first job.",
+  "@f2CodeApplied": {},
+  "f2ReferredBy": "Invited by {name}",
+  "@f2ReferredBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "f2ReferralNotApplied": "Referral code not applied",
+  "@f2ReferralNotApplied": {},
+  "f2ReferralDiscount": "Referral discount",
+  "@f2ReferralDiscount": {},
+  "f2ReferralDiscountNote": "BuildCrew pays this for you.",
+  "@f2ReferralDiscountNote": {},
+  "f2RewardRow": "Referral reward",
+  "@f2RewardRow": {},
+  "f2ErrReferralInvalid": "This referral code was not found.",
+  "@f2ErrReferralInvalid": {},
+  "f2ErrReferralSelf": "You can't use your own code.",
+  "@f2ErrReferralSelf": {},
+  "f2ErrReferralRole": "This code belongs to a different kind of user.",
+  "@f2ErrReferralRole": {},
+  "f2ErrReferralAlready": "You have already used a referral code.",
+  "@f2ErrReferralAlready": {},
+  "f2ErrReferralLate": "Referral codes work only before your first job.",
+  "@f2ErrReferralLate": {},
+  "f2ErrReferralDevice": "A referral was already used on this phone.",
+  "@f2ErrReferralDevice": {},
+  "f2ErrGstin": "Enter a valid 15-character GSTIN, like 27ABCDE1234F1Z5.",
+  "@f2ErrGstin": {},
+  "f2ErrBillNotReady": "The bill is ready after payment.",
+  "@f2ErrBillNotReady": {},
+  "f2ErrDayBooked": "This day is booked by a job and can't be changed.",
+  "@f2ErrDayBooked": {},
+  "f2DownloadBill": "Download bill (PDF)",
+  "@f2DownloadBill": {},
+  "f2SettlementBill": "Settlement bill (PDF)",
+  "@f2SettlementBill": {},
+  "f2BillPreparing": "Preparing your bill…",
+  "@f2BillPreparing": {},
+  "f2BusinessDetails": "Business details",
+  "@f2BusinessDetails": {},
+  "f2BusinessDetailsSub": "GSTIN and billing address for your bills",
+  "@f2BusinessDetailsSub": {},
+  "f2BusinessName": "Business name",
+  "@f2BusinessName": {},
+  "f2Gstin": "GSTIN (optional)",
+  "@f2Gstin": {},
+  "f2GstinHint": "27ABCDE1234F1Z5",
+  "@f2GstinHint": {},
+  "f2BillingAddress": "Billing address (optional)",
+  "@f2BillingAddress": {},
+  "f2SaveDetails": "Save details",
+  "@f2SaveDetails": {},
+  "f2DetailsSaved": "Details saved",
+  "@f2DetailsSaved": {},
+  "f2GstinNote": "Your GSTIN and address are printed on your bills. They are optional.",
+  "@f2GstinNote": {},
+  "pjNeedVoice": "Work {n}: record a voice note — workers understand the job from your voice.",
+  "@pjNeedVoice": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "errVoiceRequired": "Please record a voice note for each work.",
+  "@errVoiceRequired": {}
 }

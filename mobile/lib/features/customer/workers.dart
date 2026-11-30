@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/api.dart';
 import '../../core/app_state.dart';
+import '../../core/feat2_logic.dart' show dateOnly, dayKey;
 import '../../core/theme.dart';
+import '../../widgets/feat2_widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import 'customer_home.dart' show customerRoute;
@@ -24,6 +27,14 @@ class BrowseWorkersScreen extends StatefulWidget {
 
 class _BrowseWorkersScreenState extends State<BrowseWorkersScreen> {
   String? _trade;
+  DateTime? _freeOn; // "Free on <date>" filter
+
+  Future<void> _pickDay() async {
+    final today = dateOnly(DateTime.now());
+    final d = await showDatePicker(context: context, initialDate: _freeOn ?? today.add(const Duration(days: 1)), firstDate: today, lastDate: today.add(const Duration(days: 13)));
+    if (d != null && mounted) setState(() => _freeOn = dateOnly(d));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -36,6 +47,16 @@ class _BrowseWorkersScreenState extends State<BrowseWorkersScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(selected: _trade == null, label: BtnLabel(l.all), onSelected: (_) => setState(() => _trade = null)),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                key: const ValueKey('freeOnFilter'),
+                selected: _freeOn != null,
+                avatar: const Icon(Icons.event_available_rounded, size: 18, color: BC.money),
+                label: Text(_freeOn == null ? l.f2FreeOnFilter : l.f2FreeOnDate(DateFormat('EEE d MMM').format(_freeOn!))),
+                onSelected: (on) => on ? _pickDay() : setState(() => _freeOn = null),
+              ),
             ),
             for (final t in trades)
               Padding(
@@ -51,8 +72,8 @@ class _BrowseWorkersScreenState extends State<BrowseWorkersScreen> {
         ),
         Expanded(
           child: AsyncList<List<Json>>(
-            key: ValueKey(_trade),
-            load: () => widget.state.api.browseWorkers(_trade),
+            key: ValueKey('$_trade|${_freeOn == null ? '' : dayKey(_freeOn!)}'),
+            load: () => widget.state.api.browseWorkers(_trade, freeOn: _freeOn == null ? null : dayKey(_freeOn!)),
             builder: (ctx, ws, _) => ws.isEmpty
                 ? ListView(children: [EmptyState(icon: Icons.groups_rounded, text: l.noWorkers)])
                 : ListView.separated(
@@ -76,9 +97,12 @@ class _BrowseWorkersScreenState extends State<BrowseWorkersScreen> {
                             Flexible(child: Text(w['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
                             if (w['police_verified'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: PoliceBadge()),
                           ]),
-                          subtitle: Text(
-                              '${(w['trades'] as List).map((t) => tradeLabel(l, t as String)).join(', ')}${w['level'] != null && w['level'] != 'helper' ? ' · ${levelLabel(l, w['level'] as String)}' : ''}',
-                              maxLines: 2, overflow: TextOverflow.ellipsis),
+                          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                            Text(
+                                '${(w['trades'] as List).map((t) => tradeLabel(l, t as String)).join(', ')}${w['level'] != null && w['level'] != 'helper' ? ' · ${levelLabel(l, w['level'] as String)}' : ''}',
+                                maxLines: 2, overflow: TextOverflow.ellipsis),
+                            if (AvailabilityChip.has(w['availability'])) Padding(padding: const EdgeInsets.only(top: 4), child: AvailabilityChip(availability: w['availability'])),
+                          ]),
                           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                             StarBadge(w['rating'] as num),
                             Text(l.jobsDone(w['completed_jobs'] as int), style: const TextStyle(color: BC.inkSoft, fontSize: 13)),
@@ -224,6 +248,11 @@ class PaymentsScreen extends StatelessWidget {
                         if (((p['warranty_days'] as num?) ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 6), child: WarrantyChip((p['warranty_days'] as num).toInt())),
                         Text(l.feeIncluded(inr(p['platform_fee_inr'] as num)), style: const TextStyle(color: BC.inkSoft, fontSize: 13)),
                         EscrowLine(state: p['escrow_state'] as String, amount: p['escrow_state'] == 'held' ? p['amount_inr'] as num : p['worker_payout_inr'] as num),
+                        if (p['job_id'] != null && const ['held', 'released', 'split'].contains(p['escrow_state']))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: BillButton(state: state, jobId: p['job_id'] as String, assignmentId: p['job_kind'] == 'team' ? p['assignment_id'] as String? : null, compact: true),
+                          ),
                       ]),
                     ),
                   );
