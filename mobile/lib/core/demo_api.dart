@@ -32,8 +32,15 @@ final demoPhotos = <String, List<String>>{
 class DemoApi implements Api {
   DemoApi();
 
-  static const _key = 'demo_db_v5';
+  static const _key = 'demo_db_v6'; // v6: urgent jobs, customer reliability baseline
   static const fee = 30;
+  /// Urgent / same-day jobs (mirror of backend config URGENT_FEE / URGENT_WINDOW_MINUTES / URGENT_QUOTE_TTL_MINUTES / URGENT_RADIUS_KM).
+  static const urgentFee = 49;
+  static const urgentWindow = Duration(minutes: 120);
+  static const urgentQuoteTtl = Duration(minutes: 30);
+  static const urgentRadiusKm = 5.0;
+  /// A customer who pays within this long after accepting a quote counts as "pays on time".
+  static const payOnTimeHours = 3;
   final _rnd = Random(7);
   Json? _db;
   String? _me;
@@ -95,13 +102,20 @@ class DemoApi implements Api {
     'sent_back': ['Customer sent the work back', 'Please fix it and mark it finished again.', 'ग्राहक ने काम वापस भेजा', 'कृपया ठीक करके फिर से पूरा बताएँ।'],
     'chat_message': ['New message', '', 'नया संदेश', ''],
     'payment_released': ['Payment released', 'The money for your work was released.', 'पेमेंट जारी हुआ', 'आपके काम का पैसा जारी हो गया।'],
+    'urgent_job': ['Urgent job nearby', 'Needed within 2 hours. Quote now.', 'अर्जेंट काम पास में', '2 घंटे में चाहिए। अभी रेट भेजें।'],
+    'urgent_lapsed': ['No one could come in 2 hours', 'Your urgent fee will be refunded. Your job stays open for normal quotes.', '2 घंटे में कोई नहीं आ सका',
+      'आपकी अर्जेंट फीस वापस होगी। आपका काम सामान्य कोट के लिए खुला रहेगा।'],
   };
+  static const _tradeEn = {'mason': 'mason', 'plumber': 'plumber', 'electrician': 'electrician', 'carpenter': 'carpenter', 'painter': 'painter', 'helper': 'helper'};
+  static const _tradeHi = {'mason': 'राजमिस्त्री', 'plumber': 'प्लंबर', 'electrician': 'इलेक्ट्रीशियन', 'carpenter': 'बढ़ई', 'painter': 'पेंटर', 'helper': 'हेल्पर'};
 
-  void _notify(Json d, String? userId, String kind, {String? jobId, String? assignmentId, String? withUser, String? text}) {
+  void _notify(Json d, String? userId, String kind,
+      {String? jobId, String? assignmentId, String? withUser, String? text, String? title, String? titleHi, String? textHi}) {
     if (userId == null) return;
     final list = (d['notifs'] ??= <dynamic>[]) as List;
     list.add({'id': _id('n'), 'user': userId, 'kind': kind, 'job_id': jobId, 'assignment_id': assignmentId, 'with_user': withUser,
-      'text': text, 'read': false, 'at': _now(), 'rev': _rev + 1});
+      'text': text, if (title != null) 'title': title, if (titleHi != null) 'title_hi': titleHi, if (textHi != null) 'text_hi': textHi,
+      'read': false, 'at': _now(), 'rev': _rev + 1});
     if (list.length > 200) list.removeRange(0, list.length - 200);
   }
 
@@ -150,8 +164,8 @@ class DemoApi implements Api {
       for (final n in mine)
         {
           'id': n['id'], 'kind': n['kind'],
-          'title': (_nTexts[n['kind']] ?? const ['BuildCrew', '', 'BuildCrew', ''])[hi ? 2 : 0],
-          'body': (n['text'] as String?) ?? (_nTexts[n['kind']] ?? const ['', '', '', ''])[hi ? 3 : 1],
+          'title': (hi ? n['title_hi'] as String? : null) ?? (n['title'] as String?) ?? (_nTexts[n['kind']] ?? const ['BuildCrew', '', 'BuildCrew', ''])[hi ? 2 : 0],
+          'body': (hi ? n['text_hi'] as String? : null) ?? (n['text'] as String?) ?? (_nTexts[n['kind']] ?? const ['', '', '', ''])[hi ? 3 : 1],
           'job_id': n['job_id'], 'assignment_id': n['assignment_id'], 'with_user': n['with_user'], 'read': n['read'] == true,
           'at': n['at'], 'link': _nLink(n),
         }
@@ -211,6 +225,8 @@ class DemoApi implements Api {
         'trades': [for (final it in j['items'] as List) (it as Map)['trade']],
         'thumbnail': [for (final it in j['items'] as List) ...((it as Map)['photos'] as List)].cast<String?>().firstOrNull,
         'direct': _directState(j),
+        'urgent': j['urgent'] == true, 'urgent_until': j['urgent_until'], 'urgent_lapsed': j['urgent_lapsed'] == true,
+        'urgent_fee_inr': (j['urgent'] == true || j['urgent_lapsed'] == true) ? urgentFee : 0,
       };
 
   /// The job's ACTIVE hire (a released one — cancelled / no-show / worker withdrew — is history).
@@ -219,7 +235,7 @@ class DemoApi implements Api {
 
   Json _paymentView(Json p) => {
         'id': p['id'], 'amount_inr': p['amount'], 'platform_fee_inr': p['fee'], 'worker_payout_inr': p['payout'],
-        'refund_inr': p['refund'] ?? 0, 'escrow_state': p['state'], 'released_at': p['released_at'], 'ref': 'BC-${(p['id'] as String).toUpperCase()}',
+        'urgent_fee_inr': p['urgent_fee'] ?? 0, 'refund_inr': p['refund'] ?? 0, 'escrow_state': p['state'], 'released_at': p['released_at'], 'ref': 'BC-${(p['id'] as String).toUpperCase()}',
         'method': p['method'], 'paid_at': p['paid_at'],
       };
 
@@ -421,6 +437,7 @@ class DemoApi implements Api {
   /// lowest pending quote ~30 s after it was placed. Lazy: evaluated whenever data is read.
   void _simulate(Json d) {
     _sweepAuto(d); // 48 h auto-confirm is evaluated on every read, like the backend does on list/detail
+    _sweepUrgent(d); // urgent window over with nobody hired -> back to a normal job
     _settlePayouts(d); // same-day pay: processing -> paid after ~5 s
     final now = DateTime.now();
     for (final u in _all(d, 'users')) {
@@ -434,23 +451,26 @@ class DemoApi implements Api {
     for (final j in _all(d, 'jobs').toList()) {
       if (!(j['status'] == 'open' || j['status'] == 'bidding') || j['sim'] != true || j['kind'] == 'team') continue;
       final age = now.difference(DateTime.parse(j['created_at'] as String)).inSeconds;
-      if (age < 15) continue;
+      final urgentNow = _urgentLive(j);
+      if (age < (urgentNow ? 4 : 15)) continue; // urgent jobs get their first quick quote after ~4 s
       final trades = {for (final it in j['items'] as List) (it as Map)['trade']};
       final directTo = _exclusiveTo(j);
       final jobBids = _all(d, 'bids').where((b) => b['job_id'] == j['id']).toList();
       if (jobBids.any((b) => b['sim_auto'] != true)) continue; // a real worker (another demo login) quoted: no scripted quotes
       final pool = directTo != null
           ? [_row(d, 'users', directTo)] // "send to Ramesh first": only he is asked during the 2 hours
-          : _all(d, 'users').where((u) => u['role'] == 'worker' && (u['trades'] as List).any(trades.contains)).take(3).toList();
+          : _all(d, 'users').where((u) => u['role'] == 'worker' && (u['trades'] as List).any(trades.contains) && (!urgentNow || u['online'] == true)).take(urgentNow ? 2 : 3).toList();
       // Quotes trickle in (first ~15 s after posting, then ~35 s, ~60 s) so "Finding your worker" fills up live.
-      final due = directTo != null ? pool.length : (age >= 60 ? 3 : (age >= 35 ? 2 : 1));
+      // Urgent: one quote after ~4 s, a second after ~10 s.
+      final due = directTo != null ? pool.length : (urgentNow ? (age >= 10 ? 2 : 1) : (age >= 60 ? 3 : (age >= 35 ? 2 : 1)));
       final items = _pricingItems(j), city = _cityOf(d, j);
       for (final w in pool.skip(jobBids.length).take(max(0, due - jobBids.length))) {
         // Quotes land around the fair-price model, +/-15%.
         final median = DemoPricing.fairRange(items, city, w['trades'] as List)['median'] as num;
         final price = max(100, (median * (0.85 + _rnd.nextDouble() * 0.3) / 50).round() * 50);
         final id = _id('b');
-        _t(d, 'bids')[id] = {'id': id, 'job_id': j['id'], 'worker_id': w['id'], 'price': price, 'status': 'pending', 'created_at': _now(), 'sim_auto': true};
+        _t(d, 'bids')[id] = {'id': id, 'job_id': j['id'], 'worker_id': w['id'], 'price': price, 'status': 'pending', 'created_at': _now(), 'sim_auto': true,
+          if (urgentNow) 'expires_at': DateTime.now().add(urgentQuoteTtl).toIso8601String()};
         _notify(d, j['customer_id'] as String?, 'new_quote', jobId: j['id'] as String?, withUser: w['id'] as String?);
       }
       if (pool.isNotEmpty) j['status'] = 'bidding';
@@ -493,6 +513,130 @@ class DemoApi implements Api {
     }
   }
 
+  // ---------------------------------------------------------------- urgent jobs (mirror of backend/app/domain/urgent.py)
+  /// Urgent and still inside its 2-hour window.
+  bool _urgentLive(Json j) {
+    final until = _at(j['urgent_until']);
+    return j['urgent'] == true && until != null && DateTime.now().isBefore(until);
+  }
+
+  bool _quoteExpired(Json b) {
+    final e = _at(b['expires_at']);
+    return e != null && !DateTime.now().isBefore(e);
+  }
+
+  /// Nobody hired inside the window: the job falls back to a normal one (quotes stay valid, the fee is waived / refunded).
+  void _sweepUrgent(Json d) {
+    final now = DateTime.now();
+    for (final j in _all(d, 'jobs').toList()) {
+      final until = _at(j['urgent_until']);
+      if (j['urgent'] != true || until == null || now.isBefore(until)) continue;
+      j['urgent'] = false;
+      if (j['status'] == 'open' || j['status'] == 'bidding') {
+        j['urgent_lapsed'] = true;
+        for (final b in _all(d, 'bids').where((b) => b['job_id'] == j['id'])) {
+          b.remove('expires_at');
+        }
+        _notify(d, j['customer_id'] as String?, 'urgent_lapsed', jobId: j['id'] as String?);
+      }
+    }
+  }
+
+  /// "Urgent plumber job 1.2 km away" for every online worker of the trade inside the urgent radius. Returns how many were told.
+  int _alertUrgent(Json d, Json job, Set<dynamic> trades) {
+    var n = 0;
+    for (final w in _all(d, 'users').where((u) => u['role'] == 'worker' && u['suspended'] != true && u['online'] == true)) {
+      final mine = (w['trades'] as List?) ?? const [];
+      if (mine.isNotEmpty && !mine.any(trades.contains)) continue;
+      if (w['lat'] is! num || w['lng'] is! num) continue;
+      final km = _dist(w, job);
+      if (km > urgentRadiusKm) continue;
+      final t = (trades.isEmpty ? 'helper' : trades.first) as String;
+      final k = km.toStringAsFixed(1);
+      _notify(d, w['id'] as String?, 'urgent_job', jobId: job['id'] as String?, withUser: job['customer_id'] as String?,
+          title: 'Urgent ${_tradeEn[t] ?? t} job $k km away', titleHi: 'अर्जेंट ${_tradeHi[t] ?? t} काम, $k किमी दूर',
+          text: '${job['locality']}: needed within 2 hours. Quote now - it expires in 30 minutes.',
+          textHi: '${job['locality']}: 2 घंटे में चाहिए। अभी रेट भेजें - 30 मिनट में खत्म हो जाएगा।');
+      n++;
+    }
+    return n;
+  }
+
+  // ---------------------------------------------------------------- customer reliability score (mirror of backend/app/domain/reputation.py)
+  /// What a worker sees about the customer: rating from workers, jobs done, cancellations after a hire, payment speed, disputes.
+  Json _customerSummary(Json d, String cid) {
+    final u = _user(d, cid);
+    final first = ((u['name'] as String?) ?? 'Customer').trim().split(' ').first;
+    final now = DateTime.now();
+    final myJobs = _all(d, 'jobs').where((j) => j['customer_id'] == cid).toList();
+    final jobById = {for (final j in myJobs) j['id'] as String: j};
+    final completed = myJobs.where((j) => j['status'] == 'completed').length;
+    // hired single jobs, newest first: completed (fine) or cancelled by the customer after hiring
+    final asg = _all(d, 'assignments').where((a) {
+      final j = jobById[a['job_id']];
+      return j != null && (j['kind'] ?? 'single') == 'single' && a['kind'] != 'refix';
+    }).toList()
+      ..sort((x, y) => (jobById[y['job_id']]!['created_at'] as String).compareTo(jobById[x['job_id']]!['created_at'] as String));
+    final outcomes = <bool>[];
+    for (final a in asg) {
+      final j = jobById[a['job_id']]!;
+      if (j['status'] == 'completed') {
+        outcomes.add(false);
+      } else if (a['release_reason'] == 'cancelled') {
+        outcomes.add(true);
+      }
+    }
+    final recent = outcomes.take(5).toList();
+    final cancelled = recent.where((x) => x).length;
+    // payment speed: accepted -> paid
+    var counted = 0, onTime = 0;
+    for (final a in _all(d, 'assignments').where((a) => jobById[a['job_id']] != null && a['kind'] != 'refix')) {
+      final p = _paymentFor(d, a['id'] as String);
+      if (p == null) continue;
+      final paidAt = _at(p['paid_at']);
+      final made = _at(p['created_at']) ?? paidAt;
+      Duration delay;
+      if (paidAt != null && made != null) {
+        delay = paidAt.difference(made);
+        if (delay.isNegative) delay = Duration.zero;
+      } else if (p['state'] == 'created' && made != null) {
+        delay = now.difference(made);
+        if (delay <= const Duration(hours: payOnTimeHours)) continue; // still inside the grace period
+      } else {
+        continue;
+      }
+      counted++;
+      if (delay <= const Duration(hours: payOnTimeHours)) onTime++;
+    }
+    String? pay;
+    if (counted >= 1 && onTime / counted >= 0.8) {
+      pay = 'on_time';
+    } else if (counted >= 2 && onTime / counted < 0.5) {
+      pay = 'late';
+    }
+    final aids = {for (final a in _all(d, 'assignments').where((a) => jobById[a['job_id']] != null)) a['id']};
+    final disputes = ((d['disputes'] as List?) ?? const []).cast<Map>().where((x) => aids.contains(x['assignment_id'])).length;
+    // rating: the customer's earlier ratings from workers (baseline) + the ones given in this demo
+    var sum = ((u['crating'] as num?) ?? 0).toDouble() * ((u['crating_count'] as int?) ?? 0), cnt = (u['crating_count'] as int?) ?? 0;
+    for (final r in (d['ratings'] as List).cast<Map>().where((r) => r['direction'] == 'worker_to_customer' && aids.contains(r['assignment_id']))) {
+      sum += (r['overall'] as num).toDouble();
+      cnt++;
+    }
+    String? risk;
+    if (cancelled >= 2 && cancelled / max(recent.length, 1) >= 0.4) {
+      risk = 'cancelled';
+    } else if (disputes >= 2) {
+      risk = 'disputes';
+    } else if (pay == 'late') {
+      risk = 'late_pay';
+    }
+    return {
+      'name': first.isEmpty ? 'Customer' : first, 'rating': cnt == 0 ? null : double.parse((sum / cnt).toStringAsFixed(1)), 'rating_count': cnt,
+      'jobs_completed': completed, 'cancelled_recent': cancelled, 'recent_total': recent.length, 'pay': pay, 'disputes': disputes,
+      'is_new': cnt == 0 && completed == 0 && asg.isEmpty, 'risk': risk,
+    };
+  }
+
   void _doAccept(Json d, Json job, Json bid, {bool paid = false}) {
     job['status'] = 'assigned';
     for (final o in _all(d, 'bids').where((x) => x['job_id'] == job['id'] && x['status'] == 'pending')) {
@@ -503,9 +647,10 @@ class DemoApi implements Api {
     _t(d, 'assignments')[aid] = {'id': aid, 'job_id': job['id'], 'worker_id': bid['worker_id'], 'bid_id': bid['id']};
     final pid = _id('p');
     final price = bid['price'] as num;
+    final uf = _urgentLive(job) ? urgentFee : 0; // the urgent fee rides on the payment (and is refunded with it)
     // Escrow waits for the customer's payment page unless this is the simulated customer.
-    _t(d, 'payments')[pid] = {'id': pid, 'assignment_id': aid, 'amount': price + fee, 'fee': fee, 'payout': price,
-      'state': paid ? 'held' : 'created', if (paid) 'method': 'upi', if (paid) 'paid_at': _now()};
+    _t(d, 'payments')[pid] = {'id': pid, 'assignment_id': aid, 'amount': price + fee + uf, 'fee': fee + uf, 'payout': price, 'urgent_fee': uf,
+      'state': paid ? 'held' : 'created', 'created_at': _now(), if (paid) 'method': 'upi', if (paid) 'paid_at': _now()};
     if (paid) _t(d, 'assignments')[aid]!['nonce'] = _id('n');
   }
 
@@ -701,21 +846,33 @@ class DemoApi implements Api {
   @override
   Future<void> demoSkipTime(String jobId, Duration by) async {
     final d = await _d;
-    final a = _assignmentFor(d, jobId) ?? _err('err.hire_cancelled');
-    for (final k in ['worker_done_at', 'completed_at', 'expected_arrival_at']) {
-      final t = _at(a[k]);
-      if (t != null) a[k] = t.subtract(by).toIso8601String();
-    }
-    final p = _paymentFor(d, a['id'] as String);
-    for (final k in ['paid_at', 'released_at']) {
-      final t = _at(p?[k]);
-      if (p != null && t != null) p[k] = t.subtract(by).toIso8601String();
-    }
     final dj = _row(d, 'jobs', jobId);
+    final a = _assignmentFor(d, jobId);
+    if (a == null && dj['urgent'] != true) _err('err.hire_cancelled'); // only a still-urgent job can be fast-forwarded without a hire
+    for (final b in _all(d, 'bids').where((b) => b['job_id'] == jobId)) {
+      final e = _at(b['expires_at']); // urgent quotes (30 min) move with the clock
+      if (e != null) b['expires_at'] = e.subtract(by).toIso8601String();
+    }
+    final uu = _at(dj['urgent_until']);
+    if (uu != null) dj['urgent_until'] = uu.subtract(by).toIso8601String();
+    final created = _at(dj['created_at']);
+    if (dj['urgent'] == true && created != null) dj['created_at'] = created.subtract(by).toIso8601String(); // the scripted quotes key off the age
+    if (a != null) {
+      for (final k in ['worker_done_at', 'completed_at', 'expected_arrival_at']) {
+        final t = _at(a[k]);
+        if (t != null) a[k] = t.subtract(by).toIso8601String();
+      }
+      final p = _paymentFor(d, a['id'] as String);
+      for (final k in ['created_at', 'paid_at', 'released_at']) {
+        final t = _at(p?[k]);
+        if (p != null && t != null) p[k] = t.subtract(by).toIso8601String();
+      }
+    }
     final du = _at(dj['direct_until']);
     if (du != null) dj['direct_until'] = du.subtract(by).toIso8601String();
-    if (_row(d, 'jobs', jobId)['status'] == 'disputed' && by >= const Duration(hours: 24)) _demoResolveDispute(d, a);
+    if (a != null && dj['status'] == 'disputed' && by >= const Duration(hours: 24)) _demoResolveDispute(d, a);
     _sweepAuto(d);
+    _sweepUrgent(d);
     await _save();
   }
 
@@ -1174,6 +1331,7 @@ class DemoApi implements Api {
       final audio = [for (final it in j['items'] as List) if ((it as Map)['audio'] != null && it['muted'] != true) it['audio'] as Map];
       final mine = my[j['id']];
       (ex == _me ? directRows : out).add({
+        'urgent': j['urgent'] == true, 'urgent_until': j['urgent_until'], 'customer_summary': _customerSummary(d, j['customer_id'] as String),
         'direct': ex == _me ? {'customer_name': _user(d, j['customer_id'] as String)['name'], 'until': j['direct_until']} : null,
         'id': j['id'], 'locality': j['locality'], 'trades': [for (final t in trades.toSet()) {'code': t}],
         'thumbnails': [for (final it in j['items'] as List) ...((it as Map)['photos'] as List)].take(4).toList(),
@@ -1185,7 +1343,9 @@ class DemoApi implements Api {
       });
     }
     await _save();
-    return [...directRows, ...out]; // direct requests ("Ramesh, Priya wants you again") always first
+    // urgent jobs are pinned at the very top, then direct requests ("Ramesh, Priya wants you again"), then the rest (newest first)
+    final all = [...directRows, ...out];
+    return [...all.where((r) => r['urgent'] == true), ...all.where((r) => r['urgent'] != true)];
   }
 
   @override
@@ -1203,7 +1363,8 @@ class DemoApi implements Api {
     final myItem = !isTeam ? null : (items.cast<Map>().where((it) => myTrades.isEmpty || myTrades.contains(it['trade'])).firstOrNull ?? items.first as Map);
     final dw = myItem == null ? null : DemoPricing.dayWageRange(myItem['trade'] as String, _cityOf(d, j));
     return {
-      ..._jobCard(j), 'address': mine?['status'] == 'accepted' ? j['address'] : j['locality'],
+      ..._jobCard(j), 'customer_summary': _customerSummary(d, j['customer_id'] as String), 'quote_expires_at': mine?['expires_at'],
+      'address': mine?['status'] == 'accepted' ? j['address'] : j['locality'],
       'distance_km': double.parse(_dist(me, j).toStringAsFixed(1)),
       'work_items': [for (var i = 0; i < items.length; i++) _item((items[i] as Map).cast<String, dynamic>(), i, _lang)],
       'my_bid': mine == null ? null : {'id': mine['id'], 'price_inr': mine['price'], 'status': mine['status']},
@@ -1245,12 +1406,14 @@ class DemoApi implements Api {
     var b = _all(d, 'bids').where((b) => b['job_id'] == jobId && b['worker_id'] == _me).firstOrNull;
     if (b != null && b['status'] == 'pending') {
       b['price'] = priceInr;
+      if (_urgentLive(j)) b['expires_at'] = DateTime.now().add(urgentQuoteTtl).toIso8601String(); // re-quoting refreshes the 30 min
     } else if (b != null) {
       _err('err.bid_exists');
     } else {
       final id = _id('b');
       b = {'id': id, 'job_id': jobId, 'worker_id': _me, 'price': priceInr, 'status': 'pending', 'created_at': _now(),
-        'client_ref': clientRef, 'sim_accept': !isTeam && j['sim_customer'] == true, if (teamItem != null) 'item_id': teamItem['id']};
+        'client_ref': clientRef, 'sim_accept': !isTeam && j['sim_customer'] == true, if (teamItem != null) 'item_id': teamItem['id'],
+        if (_urgentLive(j)) 'expires_at': DateTime.now().add(urgentQuoteTtl).toIso8601String()};
       _t(d, 'bids')[id] = b;
       if (j['status'] == 'open') j['status'] = 'bidding';
       _notify(d, j['customer_id'] as String?, 'new_quote', jobId: jobId, withUser: _me);
@@ -1714,7 +1877,7 @@ class DemoApi implements Api {
         {...it, 'samples': 9 + _rnd.nextInt(6), 'scope': 'locality', 'city': c, 'city_multiplier': DemoPricing.cityMultiplier(c)}
     ];
     return {'items': items, 'total_low_inr': est['total_low_inr'], 'total_median_inr': est['total_median_inr'],
-      'total_high_inr': est['total_high_inr'], 'city': c, 'platform_fee_inr': fee};
+      'total_high_inr': est['total_high_inr'], 'city': c, 'platform_fee_inr': fee, 'urgent_fee_inr': urgentFee};
   }
 
   @override
@@ -1722,8 +1885,9 @@ class DemoApi implements Api {
     await _lag();
     final items = body['work_items'] as List;
     if (items.isEmpty) _err('err.no_work_items');
+    final urgent = body['urgent'] == true;
     final sd = DateTime.tryParse('${body['start_date']}');
-    if (sd != null) {
+    if (sd != null && !urgent) {
       final n = DateTime.now(), today = DateTime(n.year, n.month, n.day), day = DateTime(sd.year, sd.month, sd.day);
       if (day.isBefore(today)) _err('err.date_in_past');
       if (day.isAfter(today.add(const Duration(days: 365)))) _err('err.date_too_far');
@@ -1731,7 +1895,8 @@ class DemoApi implements Api {
     final d = await _d;
     final isTeam = body['kind'] == 'team';
     if (isTeam && _user(d)['ctype'] != 'contractor') _err('err.contractor_only');
-    _validateSchedule(body);
+    if (urgent && (isTeam || body['direct_worker_id'] != null)) _err('err.urgent_not_allowed');
+    if (!urgent) _validateSchedule(body);
     for (final w in items.cast<Map>()) {
       if ((w['photo_keys'] as List).length < 2) _err('err.photos_required');
       if (((w['text_description'] as String?) ?? '').trim().length < 50) _err('err.description_short');
@@ -1754,10 +1919,14 @@ class DemoApi implements Api {
     final jobCity = bodyCity.isNotEmpty
         ? bodyCity
         : DemoPricing.cityNear((body['location_lat'] as num).toDouble(), (body['location_lng'] as num).toDouble()) ?? (d['city'] as String?) ?? '';
+    final nowAt = DateTime.now();
     _t(d, 'jobs')[id] = {
       'id': id, 'customer_id': _me, 'lat': body['location_lat'], 'lng': body['location_lng'], 'address': body['address_text'],
-      'city': jobCity, 'locality': body['locality'] ?? jobCity, 'start_date': body['start_date'], 'status': 'open', 'created_at': _now(), 'sim': true,
-      'kind': isTeam ? 'team' : 'single', 'scheduled_for': body['scheduled_for'], 'time_slot': body['time_slot'],
+      'city': jobCity, 'locality': body['locality'] ?? jobCity,
+      'start_date': urgent ? nowAt.toIso8601String().substring(0, 10) : body['start_date'], 'status': 'open', 'created_at': _now(), 'sim': true,
+      'kind': isTeam ? 'team' : 'single', 'scheduled_for': urgent ? nowAt.toUtc().toIso8601String() : body['scheduled_for'],
+      'time_slot': urgent ? 'exact' : body['time_slot'],
+      if (urgent) ...{'urgent': true, 'urgent_until': nowAt.add(urgentWindow).toIso8601String()},
       if (directId != null) ...{
         'direct_worker': directId, 'direct_declined': false,
         'direct_until': DateTime.now().add(const Duration(hours: directHours)).toIso8601String(),
@@ -1774,8 +1943,12 @@ class DemoApi implements Api {
           }
       ],
     };
+    final created = _row(d, 'jobs', id);
+    // urgent: only online workers close by are alerted (and told how far away it is)
+    final told = urgent ? _alertUrgent(d, created, jobTrades) : notified;
     await _save();
-    return {'id': id, 'status': 'open', 'notified_workers': notified, if (directId != null) 'direct_until': (_row(d, 'jobs', id))['direct_until']};
+    return {'id': id, 'status': 'open', 'notified_workers': told, if (directId != null) 'direct_until': created['direct_until'],
+      'urgent': urgent, 'urgent_until': created['urgent_until'], 'urgent_fee_inr': urgent ? urgentFee : 0};
   }
 
   @override
@@ -1801,6 +1974,7 @@ class DemoApi implements Api {
       'bids': _withMatching(d, j, isTeam, [
         for (final b in bids)
           {'id': b['id'], 'price_inr': b['price'], 'status': b['status'], 'created_at': b['created_at'], 'worker': _workerSummary(d, b['worker_id'] as String),
+            'expires_at': b['expires_at'], 'expired': _quoteExpired(b),
             if (isTeam) ...teamBid(b),
             'warranty_days': _warrantyDays(_quoteTrades(d, j, b['worker_id'] as String)),
             'fair': DemoPricing.fairCheck(b['price'] as num, _pricingItems(j), _cityOf(d, j), _user(d, b['worker_id'] as String)['trades'] as List,
@@ -1863,6 +2037,7 @@ class DemoApi implements Api {
     // a team line that filled up turns its leftover quotes down: say why
     if (b['status'] == 'rejected' && j['kind'] == 'team') _err('err.team_full');
     if (b['status'] != 'pending') _err('err.job_closed');
+    if (_quoteExpired(b)) _err('err.quote_expired');
     if (j['kind'] == 'team') {
       final a = _acceptTeam(d, j, b);
       await _save();
@@ -1872,7 +2047,7 @@ class DemoApi implements Api {
     final asg = _assignmentFor(d, jobId)!;
     _notify(d, b['worker_id'] as String?, 'quote_accepted', jobId: jobId, assignmentId: asg['id'] as String?, withUser: _me);
     await _save();
-    return {'assignment_id': asg['id']};
+    return {'assignment_id': asg['id'], 'payment': _paymentView(_paymentFor(d, asg['id'] as String)!)};
   }
 
   @override
@@ -2362,6 +2537,12 @@ class DemoApi implements Api {
     user('w23', '9200000023', 'worker', 'Santosh Kamble', 'mr', trades: ['helper'], rating: 4.1, count: 8, loc: 'Aundh');
     user('w24', '9200000024', 'worker', 'Sunita Devi', 'hi', trades: ['helper'], rating: 4.4, count: 18, loc: 'Kharadi');
 
+    // What workers have said about these customers before (the "reliability" chip workers see): rating x count.
+    for (final e in {'c1': (4.8, 14), 'c2': (4.5, 9), 'c3': (3.4, 6)}.entries) {
+      (users[e.key] as Json)['crating'] = e.value.$1;
+      (users[e.key] as Json)['crating_count'] = e.value.$2;
+    }
+
     // Trust demo data: police-verified shields, a pending + a rejected request (admin queue), and warranty re-fixes owed.
     const police = {'w1': 'verified', 'w3': 'verified', 'w5': 'verified', 'w13': 'verified', 'w16': 'verified', 'w7': 'pending', 'w2': 'pending', 'w10': 'rejected'};
     const refixes = {'w1': 1, 'w3': 2, 'w5': 1, 'w16': 1, 'w13': 1};
@@ -2502,6 +2683,15 @@ class DemoApi implements Api {
       'a5': {'id': 'a5', 'job_id': 'j5', 'worker_id': 'w9', 'bid_id': 'b7', 'started_at': ago(const Duration(days: 8)), 'completed_at': ago(const Duration(days: 1)),
         'no_auto': true, 'nonce': 'seed5'}, // seeded "awaiting rating" example stays that way (real jobs follow the 48 h rule)
     };
+    // Neha's recent history: three hires she cancelled in the last week (workers see "Cancelled 3 of last 5 jobs").
+    for (var k = 1; k <= 3; k++) {
+      final jid = 'xc$k', aid = 'xa$k', bid0 = 'xb$k';
+      jobs[jid] = {'id': jid, 'city': 'Pune', 'customer_id': 'c3', 'lat': 18.5679, 'lng': 73.9143, 'address': 'Pune', 'locality': 'Viman Nagar',
+        'start_date': ago(Duration(days: 2 * k)).substring(0, 10), 'status': 'cancelled', 'created_at': ago(Duration(days: 2 * k, hours: 6)),
+        'items': [item('${jid}w', 'electrician', {'en': 'Change two switch boards and fix a tripping MCB in the hall.', 'hi': 'दो स्विच बोर्ड बदलने हैं और हॉल का MCB ठीक करना है।'}, 'en', photos: 1)]};
+      bids[bid0] = {'id': bid0, 'job_id': jid, 'worker_id': 'w6', 'price': 600, 'status': 'withdrawn', 'created_at': ago(Duration(days: 2 * k, hours: 5))};
+      assignments[aid] = {'id': aid, 'job_id': jid, 'worker_id': 'w6', 'bid_id': bid0, 'released_at': ago(Duration(days: 2 * k, hours: 4)), 'release_reason': 'cancelled'};
+    }
     final payments = <String, dynamic>{
       'p3': {'id': 'p3', 'assignment_id': 'a3', 'amount': pr('b4') + fee, 'fee': fee, 'payout': pr('b4'), 'state': 'held', 'method': 'upi', 'paid_at': ago(const Duration(days: 3))},
       'p4': {'id': 'p4', 'assignment_id': 'a4', 'amount': pr('b6') + fee, 'fee': fee, 'payout': pr('b6'), 'state': 'held', 'method': 'upi', 'paid_at': ago(const Duration(days: 6))},
@@ -2726,7 +2916,7 @@ class DemoMatching {
     for (final r in rows) {
       r['best_match'] = false;
     }
-    final pending = rows.where((r) => r['status'] == 'pending').toList();
+    final pending = rows.where((r) => r['status'] == 'pending' && r['expired'] != true).toList();
     if (pending.length < minQuotesForBest) return;
     var best = pending.first;
     for (final r in pending.skip(1)) {

@@ -11,7 +11,7 @@ from ..audit import audit
 from ..config import get_settings
 from ..crypto import mask_upi
 from ..db import get_db
-from ..domain import flows, levels, pricing, team, trust
+from ..domain import flows, levels, pricing, reputation, team, trust, urgent
 from ..domain.policies import can_access_job_media
 from ..enums import JobStatus, Role, Trade
 from ..errors import AppError
@@ -45,6 +45,9 @@ def feed(user: User = Depends(W), db: Session = Depends(get_db)):
     detail screen when the worker taps play: tiny feed on 2G/3G and never auto-plays."""
     wp = user.worker_profile
     origin = (wp.home_lat, wp.home_lng) if wp.home_lat else None
+    if urgent.sweep(db):
+        db.commit()
+    scores: dict = {}
     jobs = db.scalars(select(Job).where(or_(Job.status.in_([JobStatus.open, JobStatus.bidding]),
                                             and_(Job.kind == "team", Job.status.in_([JobStatus.assigned, JobStatus.in_progress]))))
                       .options(selectinload(Job.work_items).selectinload(WorkItem.photos))
@@ -66,7 +69,11 @@ def feed(user: User = Depends(W), db: Session = Depends(get_db)):
             continue
         audio = [wi for wi in job.work_items if wi.audio_url and not wi.audio_muted]
         mine = my_bids.get(job.id)
+        if job.customer_id not in scores:
+            scores[job.customer_id] = reputation.customer_summary(db, job.customer_id)
         out.append({
+            "urgent": bool(job.urgent), "urgent_until": job.urgent_until.isoformat() if job.urgent_until else None,
+            "customer_summary": scores[job.customer_id],
             "id": str(job.id), "locality": job.locality,
             "trades": [{"code": tr, "label": t(f"trade.{tr}", user.language_code)} for tr in dict.fromkeys(trades)],
             "thumbnails": [signed(p.photo_url) for wi in job.work_items for p in wi.photos][:4],
@@ -80,7 +87,7 @@ def feed(user: User = Depends(W), db: Session = Depends(get_db)):
             "direct": {"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat()}
             if ex == user.id else None,
         })
-    out.sort(key=lambda r: 0 if r["direct"] else 1)  # stable: direct requests first, newest first otherwise
+    out.sort(key=lambda r: (0 if r["urgent"] else 1, 0 if r["direct"] else 1))  # stable: urgent pinned, then direct requests, newest first
     return out
 
 
@@ -88,6 +95,8 @@ def feed(user: User = Depends(W), db: Session = Depends(get_db)):
 def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends(get_db)):
     """S5. Each work item: photos, text + transcript translated into the worker's language,
     and a signed audio URL (only if the access policy allows)."""
+    if urgent.sweep(db):
+        db.commit()
     job = _job(db, job_id)
     trust.check_direct_access(job, user)
     allowed = can_access_job_media(db, user, job)
@@ -98,7 +107,8 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
     dist = services.maps().distance_km((wp.home_lat, wp.home_lng), (job.location_lat, job.location_lng)) if wp.home_lat else None
     lvl = levels.level_for(wp.completed_jobs, wp.overall_rating if wp.rating_count else 0.0, wp.refix_count)
     mult = lvl["fair_multiplier"]
-    out = {**job_card(db, job, user.language_code),
+    out = {**job_card(db, job, user.language_code), "customer_summary": reputation.customer_summary(db, job.customer_id),
+           "quote_expires_at": mine.expires_at.isoformat() if mine and mine.expires_at else None,
            "address": job.address_text if mine and mine.status.value == "accepted" else job.locality,  # exact address only once hired
            "distance_km": round(dist, 1) if dist is not None else None,
            "work_items": [work_item_view(db, wi, user.language_code, include_audio=allowed) for wi in job.work_items],

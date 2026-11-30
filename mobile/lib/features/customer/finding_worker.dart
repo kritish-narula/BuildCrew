@@ -10,6 +10,7 @@ import '../../core/poller.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/feat1_widgets.dart';
 import '../../widgets/media.dart';
 import '../worker/worker_shell.dart' show initials;
 import 'customer_home.dart' show customerRoute;
@@ -80,12 +81,15 @@ mixin PulseMixin<T extends StatefulWidget> on State<T>, SingleTickerProviderStat
 /// Shown right after "Post job" (and from the Home card): the job is out, workers are being told, quotes fill in live.
 /// Polls the job every 3 s (and asks [SyncService] for fast updates while it is open).
 class FindingWorkerScreen extends StatefulWidget {
-  const FindingWorkerScreen({super.key, required this.state, required this.jobId, this.notified});
+  const FindingWorkerScreen({super.key, required this.state, required this.jobId, this.notified, this.expected});
   final AppState state;
   final String jobId;
 
   /// How many nearby workers were told about the job (null / 0: the line is left out).
   final int? notified;
+
+  /// The price estimate the customer saw while posting (`total_low_inr` / `total_high_inr`); worked out from the job when null.
+  final Json? expected;
   @override
   State<FindingWorkerScreen> createState() => _FindingWorkerScreenState();
 }
@@ -98,10 +102,13 @@ class _FindingWorkerScreenState extends State<FindingWorkerScreen> with SingleTi
   bool _firstLoad = true, _leaving = false;
   int _tip = 0, _seq = 0, _applied = 0;
   final _opened = DateTime.now();
+  Json? _expected;
+  bool _askedExpected = false;
 
   @override
   void initState() {
     super.initState();
+    _expected = widget.expected;
     _load();
     _poller = Poller(const Duration(seconds: 3), _load)..start();
     _clock = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -133,12 +140,24 @@ class _FindingWorkerScreenState extends State<FindingWorkerScreen> with SingleTi
       final first = _firstLoad;
       _firstLoad = false;
       setState(() => _job = j);
+      if (_expected == null && !_askedExpected) _loadExpected(j);
       if (!first && fresh.isNotEmpty) _onNewQuote(fresh.first);
       final st = j['status'];
       if (st != 'open' && st != 'bidding') _openJob(); // hired, cancelled...: this screen has nothing more to show
     } catch (_) {
       // best-effort: keep what is on screen, the next tick tries again
     }
+  }
+
+  /// Opened from Home (no estimate carried over): ask for it with the job's own work texts.
+  Future<void> _loadExpected(Json j) async {
+    _askedExpected = true;
+    try {
+      final items = (j['work_items'] as List).cast<Json>();
+      final e = await widget.state.api.priceEstimate([for (final it in items) it['trade'] as String], '${j['locality'] ?? ''}',
+          texts: [for (final it in items) estimateText('${it['text'] ?? ''}')], city: '${j['city'] ?? ''}'.isEmpty ? null : '${j['city']}');
+      if (mounted) setState(() => _expected = e);
+    } catch (_) {}
   }
 
   /// In-app banner + a buzz (the system notification comes from the SyncService, also when the app is in the background).
@@ -220,6 +239,18 @@ class _FindingWorkerScreenState extends State<FindingWorkerScreen> with SingleTi
           if (sub != null) ...[
             const SizedBox(height: 8),
             Text(sub, key: const ValueKey('notifiedLine'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: BC.inkSoft, height: 1.35)),
+          ],
+          if (_expected != null) ...[
+            const SizedBox(height: 12),
+            ExpectedRangeLine(
+                low: _expected!['total_low_inr'] as num,
+                high: _expected!['total_high_inr'] as num,
+                quotes: [for (final b in bids) b['price_inr'] as num],
+                city: '${_expected!['city'] ?? job?['city'] ?? ''}'),
+          ],
+          if (job?['urgent'] == true) ...[
+            const SizedBox(height: 10),
+            UrgentCountdown(until: job?['urgent_until'] as String?, fee: (job?['urgent_fee_inr'] as num?) ?? 49),
           ],
           const SizedBox(height: 12),
           Center(child: StatusPill(key: const ValueKey('elapsed'), label: l.fwWaiting(_elapsed(l, _sincePosted())), color: BC.brandDark, bg: BC.brandSoft, icon: Icons.timer_outlined)),

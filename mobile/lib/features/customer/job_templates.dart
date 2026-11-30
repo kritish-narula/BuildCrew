@@ -76,3 +76,20 @@ String templateText(L l, String id) => templateById(id)?.text(l) ?? '';
 
 /// Language of [templateText]: only Hindi has its own language code; Hinglish (Roman script) and every other app language count as English.
 String templateLang(L l) => l.localeName.startsWith('hi') ? 'hi' : 'en';
+
+/// What size each common job usually is, as the unit text the price estimator understands ("Wall painting (1 room)" is about
+/// 350 sq ft). Only used for the instant price estimate and never shown or posted; the customer's own numbers win.
+const _estimateHints = <String, String>{
+  'CompoundWall': '20 ft wall', 'TileFixing': '60 sq ft tiling', 'Plaster': '120 sq ft plaster', 'BrickPartition': '10 ft wall',
+  'FloorRepair': '1 day', 'SmallConstruction': '5 days',
+  'TapLeak': 'tap leak', 'PipeLeak': 'pipe leak', 'ToiletFlush': 'flush repair, 1 visit', 'BathroomFit': '4 points',
+  'TankMotor': 'motor repair, 1 visit', 'DrainBlock': 'drain block, 1 visit',
+  'FanFitting': '2 points', 'SwitchSocket': '3 sockets', 'NewWiring': '6 new points', 'LightFitting': '4 points',
+  'MCBFuse': 'fuse repair, 1 visit', 'InverterGeyser': '2 points',
+  'DoorRepair': '1 day', 'Furniture': '2 days', 'Cupboard': '2 days', 'NewShelf': '1 day', 'WindowFrame': '2 days', 'ModularKitchen': '5 days',
+  'WallPaint': '350 sq ft', 'FullHouse': '1500 sq ft', 'Waterproofing': '400 sq ft', 'DoorGrillPaint': '120 sq ft', 'TexturePutty': '300 sq ft',
+  'HelperDay': '1 day', 'Shifting': '1 day', 'SiteCleaning': '1 day', 'MaterialCarry': '2 days',
+};
+
+/// The size hint for a job option (null for "Other work": the estimate then relies on what the customer writes).
+String? templateEstimateHint(String id) => _estimateHints[id];

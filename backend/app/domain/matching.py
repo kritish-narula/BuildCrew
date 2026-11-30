@@ -87,7 +87,7 @@ def mark_best(rows: Iterable[dict]) -> None:
     rows = list(rows)
     for r in rows:
         r["best_match"] = False
-    pending = [r for r in rows if r.get("status") == "pending"]
+    pending = [r for r in rows if r.get("status") == "pending" and not r.get("expired")]
     if len(pending) < MIN_QUOTES_FOR_BEST:
         return
     best = max(pending, key=lambda r: (r["match_score"], -r["price_inr"]))

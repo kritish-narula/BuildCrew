@@ -35,6 +35,14 @@ class Settings(BaseSettings):
     platform_fee_flat_inr: int = 30
     platform_take_rate_pct: float = 0.0
 
+    # --- Urgent / same-day jobs -----------------------------------------------------------
+    urgent_fee_inr: int = 49                # URGENT_FEE: added to the customer's total at payment
+    urgent_window_minutes: int = 120        # must be hired within this long, else the job falls back to normal
+    urgent_quote_ttl_minutes: int = 30      # an urgent quote expires after this
+    urgent_radius_km: float = 5.0           # only online workers this close are alerted
+    # --- Customer reliability score (shown to workers) -------------------------------------
+    pay_on_time_hours: int = 3              # paid within this long after accepting a quote = "on time"
+
     # --- Progressive KYC ----------------------------------------------------------------
     # Level 2 (Aadhaar/PAN) is demanded only when lifetime earnings approach this cap.
     kyc_l2_earnings_cap_inr: int = 50_000
@@ -110,6 +118,10 @@ class Settings(BaseSettings):
     @property
     def platform_fee_flat_paise(self) -> int:
         return self.platform_fee_flat_inr * 100
+
+    @property
+    def urgent_fee_paise(self) -> int:
+        return self.urgent_fee_inr * 100
 
     @property
     def kyc_l2_cap_paise(self) -> int:

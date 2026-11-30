@@ -59,7 +59,7 @@ def _rows_for(s: Session, obj) -> list[tuple]:
         out += [(obj.sender_id, "chat", obj.job_id), (obj.recipient_id, "chat", obj.job_id)]
     elif isinstance(obj, Notification):
         out.append((obj.user_id, "notification", obj.id))
-        if obj.kind == "new_job" and obj.job_id:  # the job appeared in this worker's feed
+        if obj.kind in ("new_job", "urgent_job") and obj.job_id:  # the job appeared in this worker's feed
             out.append((obj.user_id, "job", obj.job_id))
     return out
 
