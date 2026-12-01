@@ -20,12 +20,12 @@
   "changeNumber": "Change number",
   "demoBanner": "Demo mode · code is 123456",
   "tabJobs": "ജോലികൾ",
-  "tabBids": "എന്റെ നിരക്കുകൾ",
+  "tabBids": "My quotes",
   "tabEarnings": "വരുമാനം",
   "tabProfile": "പ്രൊഫൈൽ",
   "jobsNear": "Work near you",
   "jobsNearSub": "{count, plural, =1{1 job matches your skills} other{{count} jobs match your skills}}",
-  "quotePrice": "നിരക്ക് പറയുക",
+  "quotePrice": "Send price",
   "kmAway": "{km} km",
   "workCount": "{count, plural, =1{1 task} other{{count} tasks}}",
   "alreadyQuoted": "Quoted",
@@ -1200,5 +1200,9 @@
   "i2WalkContractor2B": "See who is on site each day. Check-ins with selfie and location are recorded for you.",
   "i2WalkContractor3T": "One bill, safe payment",
   "i2WalkContractor3B": "Get one bill for the whole site, with GST details. Each worker is paid safely.",
-  "routeByRoad": "{km} km by road · {min} min"
+  "routeByRoad": "{km} km by road · {min} min",
+  "polDiscardTitle": "Leave this page?",
+  "polDiscardBody": "What you entered will be lost.",
+  "polDiscardKeep": "Stay",
+  "polDiscardLeave": "Leave"
 }

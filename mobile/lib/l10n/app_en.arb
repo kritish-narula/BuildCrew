@@ -34,7 +34,7 @@
   "changeNumber": "Change number",
   "demoBanner": "Demo mode · code is 123456",
   "tabJobs": "Jobs",
-  "tabBids": "My Bids",
+  "tabBids": "My quotes",
   "tabEarnings": "Earnings",
   "tabProfile": "Profile",
   "jobsNear": "Work near you",
@@ -46,7 +46,7 @@
       }
     }
   },
-  "quotePrice": "Quote Price",
+  "quotePrice": "Send price",
   "kmAway": "{km} km",
   "@kmAway": {
     "placeholders": {
@@ -3574,5 +3574,16 @@
         "type": "int"
       }
     }
-  }
+  },
+  "@rateNow": {},
+  "@quotePrice": {},
+  "@tabBids": {},
+  "polDiscardTitle": "Leave this page?",
+  "@polDiscardTitle": {},
+  "polDiscardBody": "What you entered will be lost.",
+  "@polDiscardBody": {},
+  "polDiscardKeep": "Stay",
+  "@polDiscardKeep": {},
+  "polDiscardLeave": "Leave",
+  "@polDiscardLeave": {}
 }
