@@ -306,6 +306,7 @@ void main() {
       // status chip: nothing is cancelled among the open jobs
       await t.enterText(find.byKey(const ValueKey('bookingSearch')), '');
       await t.ensureVisible(find.byKey(const ValueKey('fCancelled')));
+      await t.pump();
       await t.tap(find.byKey(const ValueKey('fCancelled')));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.byType(BookingCard), findsNothing);
@@ -314,6 +315,7 @@ void main() {
       // trade chip
       final trade = ((open.first['trades'] as List).first) as String;
       await t.ensureVisible(find.byKey(ValueKey('fTrade$trade')));
+      await t.pump();
       await t.tap(find.byKey(ValueKey('fTrade$trade')));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.byType(BookingCard), findsNWidgets(open.where((j) => (j['trades'] as List).contains(trade)).length));

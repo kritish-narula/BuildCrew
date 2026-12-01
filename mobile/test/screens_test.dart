@@ -689,6 +689,7 @@ Future<void> _nextSlides(WidgetTester t, int n) async {
 String? _i2Target; // the job the first card of Ramesh's default feed shows: hidden / saved by a screen below, restored by its cleanup
 
 Future<void> _i2PickTarget() async {
+  await const FeedFilters().save(); // an earlier "no match" screen may have left tight filters behind
   final feed = await state.api.workerFeed();
   _i2Target = const FeedFilters().apply(feed.where((j) => j['direct'] == null).toList()).first['id'] as String;
 }

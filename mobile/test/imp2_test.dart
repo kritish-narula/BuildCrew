@@ -463,6 +463,9 @@ void main() {
       await _settle(t, 1500);
 
       // an impossible chip combination hides everything -> the empty state offers the way out
+      // (the header scrolled out of the lazy list while hiding: bring it back first)
+      await t.scrollUntilVisible(find.byKey(const ValueKey('chipNear')), -300,
+          scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
       await t.ensureVisible(find.byKey(const ValueKey('chipNear')));
       await t.pump();
       await t.tap(find.byKey(const ValueKey('chipNear')));
