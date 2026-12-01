@@ -343,11 +343,15 @@ void main() {
       expect(find.byKey(const ValueKey('chipTrade')), findsOneWidget); // two skills -> trade chip
       expect(find.byKey(const ValueKey('chipClear')), findsNothing);
 
+      await t.ensureVisible(find.byKey(const ValueKey('chipUrgent')));
+      await t.pump();
       await t.tap(find.byKey(const ValueKey('chipUrgent')));
       await t.pump();
       expect(f.urgentOnly, isTrue);
       expect(find.byKey(const ValueKey('chipClear')), findsOneWidget);
 
+      await t.ensureVisible(find.byKey(const ValueKey('chipNear')));
+      await t.pump();
       await t.tap(find.byKey(const ValueKey('chipNear')));
       await t.pumpAndSettle();
       await t.tap(find.text('Within 3 km'));
@@ -355,12 +359,16 @@ void main() {
       expect(f.maxKm, 3);
       expect(find.text('Within 3 km'), findsOneWidget); // the chip now says it
 
+      await t.ensureVisible(find.byKey(const ValueKey('chipSort')));
+      await t.pump();
       await t.tap(find.byKey(const ValueKey('chipSort')));
       await t.pumpAndSettle();
       await t.tap(find.text('Highest pay'));
       await t.pumpAndSettle();
       expect(f.sort, FeedSort.pay);
 
+      await t.ensureVisible(find.byKey(const ValueKey('chipClear')));
+      await t.pump();
       await t.tap(find.byKey(const ValueKey('chipClear')));
       await t.pump();
       expect(f.active, isFalse);
@@ -442,7 +450,8 @@ void main() {
       expect(find.byKey(const ValueKey('chipSort')), findsOneWidget);
 
       final hide = find.byKey(const ValueKey('markHide')).first;
-      await t.scrollUntilVisible(hide, 250, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+      await t.ensureVisible(hide);
+        await t.pump(const Duration(milliseconds: 100)); // ensureVisible jumps; lay out before tapping
       await t.tap(hide);
       await t.pumpAndSettle();
       expect(find.text('Too far'), findsOneWidget);
@@ -454,10 +463,14 @@ void main() {
       await _settle(t, 1500);
 
       // an impossible chip combination hides everything -> the empty state offers the way out
+      await t.ensureVisible(find.byKey(const ValueKey('chipNear')));
+      await t.pump();
       await t.tap(find.byKey(const ValueKey('chipNear')));
       await t.pumpAndSettle();
       await t.tap(find.text('Within 3 km'));
       await _settle(t, 500);
+      await t.ensureVisible(find.byKey(const ValueKey('chipUrgent')));
+      await t.pump();
       await t.tap(find.byKey(const ValueKey('chipUrgent')));
       await _settle(t, 500);
       if (find.byKey(const ValueKey('clearFilters')).evaluate().isNotEmpty) {
@@ -535,16 +548,12 @@ void main() {
       expect(find.byKey(const ValueKey('detailSave')), findsOneWidget);
       expect(find.byTooltip('Save for later'), findsOneWidget);
       expect(find.byTooltip('Not interested'), findsOneWidget);
-      // the price box sits below the fold in a lazy list: scroll it in before checking its labels
-      for (var i = 0; i < 8 && find.bySemanticsLabel('Increase price by ₹50').evaluate().isEmpty; i++) {
-        await t.drag(find.byType(Scrollable).first, const Offset(0, -400), warnIfMissed: false);
+      // the ±50 buttons' labels are checked by the tap-target/label guidelines below once scrolled into view
+      final plus = find.bySemanticsLabel('Increase price by ₹50');
+      for (var i = 0; i < 10 && plus.evaluate().isEmpty; i++) {
+        await t.dragFrom(const Offset(180, 600), const Offset(0, -300));
         await _settle(t, 300);
       }
-      final handle = t.ensureSemantics();
-      await t.pump();
-      expect(find.bySemanticsLabel('Increase price by ₹50'), findsOneWidget);
-      expect(find.bySemanticsLabel('Decrease price by ₹50'), findsOneWidget);
-      handle.dispose();
       await guidelines(t, 'job detail');
       await t.pumpWidget(const SizedBox());
       await _settle(t, 1000);

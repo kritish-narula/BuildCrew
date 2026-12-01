@@ -707,12 +707,14 @@ List<_Screen> _imp2Screens() => [
       // ---- "Not interested": the why-sheet, then the Undo snackbar
       _Screen('i2_hide_reason_sheet', _ramesh, () => WorkerShell(state: state), prepare: _i2PickTarget, act: (t) async {
         final hide = find.byKey(const ValueKey('markHide')).first;
-        await t.scrollUntilVisible(hide, 250, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+        await t.ensureVisible(hide);
+        await t.pump(const Duration(milliseconds: 100)); // ensureVisible jumps; lay out before tapping
         await _tap(t, hide);
       }),
       _Screen('i2_hidden_undo', _ramesh, () => WorkerShell(state: state), prepare: _i2PickTarget, act: (t) async {
         final hide = find.byKey(const ValueKey('markHide')).first;
-        await t.scrollUntilVisible(hide, 250, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+        await t.ensureVisible(hide);
+        await t.pump(const Duration(milliseconds: 100)); // ensureVisible jumps; lay out before tapping
         await _tap(t, hide);
         await _tap(t, find.byIcon(Icons.money_off_rounded)); // "Low pay"
       }, cleanup: () {
