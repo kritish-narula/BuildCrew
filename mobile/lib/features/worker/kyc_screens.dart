@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/api.dart';
 import '../../core/app_state.dart';
+import '../../core/imp2_logic.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
@@ -62,7 +63,7 @@ class KycStatusCard extends StatelessWidget {
                     if (status != null) Text(status, maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.subtle),
                   ]),
                 ),
-                if (!done && onTap != null) const Icon(Icons.chevron_right_rounded, color: BC.inkFaint),
+                if (!done && onTap != null) const Icon(Icons.chevron_right_rounded, color: kInkMuted),
               ]),
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_state.dart';
+import '../../core/imp2_logic.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
@@ -58,7 +59,10 @@ class LanguageScreen extends StatelessWidget {
               itemBuilder: (ctx, i) {
                 final (code, native, english) = languages[i];
                 final on = code == selected;
-                return Material(
+                return Semantics(
+                  button: true,
+                  selected: on,
+                  child: Material(
                   color: on ? BC.brandSoft : Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(BC.rMd),
@@ -74,7 +78,7 @@ class LanguageScreen extends StatelessWidget {
                           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(native, maxLines: 1, overflow: TextOverflow.ellipsis,
                                 style: context.tt.titleLarge!.copyWith(height: 1.4)),
-                            if (code != 'en') Text(english, maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.caption.copyWith(color: BC.inkFaint)),
+                            if (code != 'en') Text(english, maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.caption.copyWith(color: kInkMuted)),
                           ]),
                         ),
                         on
@@ -82,6 +86,7 @@ class LanguageScreen extends StatelessWidget {
                             : SpeakButton(text: native, lang: code, size: 36),
                       ]),
                     ),
+                  ),
                   ),
                 );
               },
@@ -121,7 +126,7 @@ class RoleScreen extends StatelessWidget {
             if (context.mounted) context.push('/phone');
           },
           child: Row(children: [
-            IconBadge(icon, color: color, size: 68),
+            ExcludeSemantics(child: IconBadge(icon, color: color, size: 68)),
             const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -131,7 +136,7 @@ class RoleScreen extends StatelessWidget {
               ]),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right_rounded, size: 28, color: BC.inkFaint),
+            const ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, size: 28, color: kInkMuted)),
           ]),
         );
 

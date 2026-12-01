@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../common/notifications.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
+import '../../core/imp2_logic.dart';
 import '../../core/location.dart';
 import '../../core/outbox.dart';
 import '../../core/poller.dart';
@@ -12,6 +13,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/feat1_widgets.dart';
+import '../../widgets/imp2_widgets.dart';
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
@@ -148,7 +150,7 @@ class PendingChip extends StatelessWidget {
 // ================================================================== S4 Jobs
 DateTime? _lastLocationPush; // the 4 s refresh must not re-send the phone's position every time
 
-Future<(List<Json>, List<Json>)> _loadJobsData(AppState state) async {
+Future<(List<Json>, List<Json>, List<Json>)> _loadJobsData(AppState state) async {
   // "Near you" must mean near the worker's real position, not a saved home address.
   final stale = _lastLocationPush == null || DateTime.now().difference(_lastLocationPush!) > const Duration(minutes: 1);
   final p = stale ? await LocationService.quiet() : null;
@@ -158,12 +160,14 @@ Future<(List<Json>, List<Json>)> _loadJobsData(AppState state) async {
       await state.api.updateMyLocation(p.latitude, p.longitude);
     } catch (_) {}
   }
-  return (await state.api.workerFeed(), await state.api.assignments());
+  final saved = state.api.savedJobs().catchError((Object _) => <Json>[]); // the bookmarks are a bonus: never block the feed on them
+  return (await state.api.workerFeed(), await state.api.assignments(), await saved);
 }
 
 /// Splits the worker's data into: ONE big active job, and everything else that needs action ("to do").
 class _Split {
-  _Split(List<Json> feed, List<Json> work) {
+  _Split(List<Json> feed, List<Json> work, [List<Json> savedJobs = const []]) {
+    saved = savedJobs;
     direct = feed.where((j) => j['direct'] != null).toList();
     jobs = feed.where((j) => j['direct'] == null).toList();
     bool isRefix(Json a) => a['kind'] == 'refix';
@@ -186,9 +190,9 @@ class _Split {
         .where((a) => !isRefix(a) && (a['job'] as Json)['status'] == 'completed' && (a['ratings'] as Map)['worker_to_customer'] == null)
         .toList();
   }
-  late final List<Json> direct, jobs, refix, others, toRate;
+  late final List<Json> direct, jobs, refix, others, toRate, saved;
   late final Json? active;
-  int get todoCount => direct.length + refix.length + others.length + toRate.length;
+  int get todoCount => direct.length + refix.length + others.length + toRate.length + saved.length;
 }
 
 class JobsTab extends StatefulWidget {
@@ -201,18 +205,37 @@ class JobsTab extends StatefulWidget {
 
 class _JobsTabState extends State<JobsTab> {
   AppState get state => widget.state;
+  FeedFilters _filters = const FeedFilters();
+  List<String> _myTrades = const []; // the trade chip only shows for a worker with two or more skills
+
+  @override
+  void initState() {
+    super.initState();
+    FeedFilters.load().then((f) {
+      if (mounted) setState(() => _filters = f);
+    });
+    state.api.workerProfile().then((p) {
+      if (mounted) setState(() => _myTrades = ((p['trades'] as List?) ?? const []).cast<String>());
+    }).catchError((Object _) {});
+  }
+
+  void _setFilters(FeedFilters f) {
+    setState(() => _filters = f);
+    f.save();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final lang = state.language ?? 'hi';
-    return AsyncList<(List<Json>, List<Json>)>(
+    return AsyncList<(List<Json>, List<Json>, List<Json>)>(
       refresh: widget.refresh,
       load: () => _loadJobsData(state),
       builder: (ctx, data, reload) {
-        final (feed, work) = data;
-        final sp = _Split(feed, work);
-        final jobs = sp.jobs;
+        final (feed, work, saved) = data;
+        final sp = _Split(feed, work, saved);
+        final jobs = _filters.apply(sp.jobs);
+
         Future<void> openTodo() async {
           await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkerTodoScreen(state: state)));
           await reload();
@@ -276,17 +299,36 @@ class _JobsTabState extends State<JobsTab> {
               ReadButton(text: '${l.jobsNear}. ${l.jobsNearSub(jobs.length)}', lang: lang),
             ]),
           ),
-          if (jobs.isEmpty)
+          FeedFilterBar(filters: _filters, onChanged: _setFilters, trades: _myTrades, lang: lang),
+          const SizedBox(height: 12),
+          if (jobs.isEmpty && sp.jobs.isNotEmpty && _filters.active)
+            // The chips hid everything: say so and offer the way out.
+            EmptyState(
+              icon: Icons.filter_alt_off_rounded,
+              title: l.i2NoMatchTitle,
+              text: l.i2NoMatchBody,
+              actions: [PrimaryButton(key: const ValueKey('clearFilters'), icon: Icons.filter_alt_off_rounded, label: l.i2ClearFilters, onPressed: () => _setFilters(_filters.cleared()))],
+            )
+          else if (jobs.isEmpty)
             EmptyState(icon: Icons.search_off_rounded, text: l.noJobsNear)
           else
             for (final j in jobs) ...[
               JobCard(
+                key: ValueKey('job-${j['id']}'),
                 job: j,
                 lang: lang,
                 onTap: () async {
                   tapFeedback();
                   await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JobDetailScreen(state: state, jobId: j['id'] as String)));
                   await reload();
+                },
+                saved: j['saved'] == true,
+                onSave: () async {
+                  await toggleSaveJob(context, state, j['id'] as String, saved: j['saved'] == true);
+                  await reload();
+                },
+                onHide: () async {
+                  if (await hideJobWithUndo(context, state, j['id'] as String)) await reload();
                 },
               ),
               const SizedBox(height: 16),
@@ -310,6 +352,7 @@ class _TodoStrip extends StatelessWidget {
       if (sp.toRate.isNotEmpty) '⭐ ${l.wkTodoRate(sp.toRate.length)}',
       if (sp.refix.isNotEmpty) '🔧 ${l.wkTodoRefix(sp.refix.length)}',
       if (sp.others.isNotEmpty) '+${l.wkTodoMore(sp.others.length)}',
+      if (sp.saved.isNotEmpty) '🔖 ${l.i2TodoSaved(sp.saved.length)}',
     ];
     return AppCard(
       color: BC.brandSoft,
@@ -348,10 +391,10 @@ class WorkerTodoScreen extends StatelessWidget {
     final myName = state.user?.name?.split(' ').first ?? '';
     return Scaffold(
       appBar: AppBar(title: Text(l.wkTodoTitle, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: AsyncList<(List<Json>, List<Json>)>(
+      body: AsyncList<(List<Json>, List<Json>, List<Json>)>(
         load: () => _loadJobsData(state),
         builder: (ctx, data, reload) {
-          final sp = _Split(data.$1, data.$2);
+          final sp = _Split(data.$1, data.$2, data.$3);
           Future<void> openA(Json a) async {
             tapFeedback();
             await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AssignmentScreen(state: state, assignmentId: a['id'] as String)));
@@ -400,6 +443,29 @@ class WorkerTodoScreen extends StatelessWidget {
             ]),
             group(l.todaysWork, [
               for (final a in sp.others) Padding(padding: const EdgeInsets.only(bottom: 10), child: ActiveWorkCard(a: a, lang: lang, compact: true, onTap: () => openA(a))),
+            ]),
+            group(l.i2SavedTitle, [
+              for (final j in sp.saved)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: JobCard(
+                    key: ValueKey('saved-${j['id']}'),
+                    job: j,
+                    lang: lang,
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JobDetailScreen(state: state, jobId: j['id'] as String)));
+                      await reload();
+                    },
+                    saved: true,
+                    onSave: () async {
+                      await toggleSaveJob(context, state, j['id'] as String, saved: true);
+                      await reload();
+                    },
+                    onHide: () async {
+                      if (await hideJobWithUndo(context, state, j['id'] as String)) await reload();
+                    },
+                  ),
+                ),
             ]),
           ]);
         },
@@ -466,8 +532,12 @@ class ActiveWorkCard extends StatelessWidget {
 }
 
 class JobCard extends StatelessWidget {
-  const JobCard({super.key, required this.job, required this.onTap, this.workerName = '', this.onDecline, this.lang = 'hi'});
+  const JobCard({super.key, required this.job, required this.onTap, this.workerName = '', this.onDecline, this.lang = 'hi', this.onSave, this.onHide, this.saved = false});
   final Json job;
+
+  /// "Save for later" / "Not interested" under the main button (not shown on direct requests: those are declined instead).
+  final VoidCallback? onSave, onHide;
+  final bool saved;
   final String lang;
   final VoidCallback onTap;
 
@@ -506,7 +576,7 @@ class JobCard extends StatelessWidget {
         SizedBox(
           height: 112,
           child: thumbs.isEmpty
-              ? Container(color: BC.closedSoft, alignment: Alignment.center, child: Icon(TradeStyle.of(trades.isEmpty ? '' : trades.first).icon, size: 40, color: BC.inkFaint))
+              ? Container(color: BC.closedSoft, alignment: Alignment.center, child: Icon(TradeStyle.of(trades.isEmpty ? '' : trades.first).icon, size: 40, color: kInkMuted))
               : Row(children: [
                   for (final (i, url) in thumbs.take(3).indexed) ...[
                     if (i > 0) const SizedBox(width: 2),
@@ -532,7 +602,7 @@ class JobCard extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             Row(children: [
-              const Icon(Icons.place_rounded, size: 18, color: BC.inkFaint),
+              const Icon(Icons.place_rounded, size: 18, color: kInkMuted),
               const SizedBox(width: 6),
               Expanded(child: Text(where, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall)),
               ReadButton(
@@ -550,7 +620,7 @@ class JobCard extends StatelessWidget {
             ],
             const SizedBox(height: 4),
             Row(children: [
-              const Icon(Icons.schedule_rounded, size: 18, color: BC.inkFaint),
+              const Icon(Icons.schedule_rounded, size: 18, color: kInkMuted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(timeAgo(l, DateTime.parse(job['posted_at'] as String)), maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.subtle),
@@ -578,6 +648,10 @@ class JobCard extends StatelessWidget {
                   if (direct != null && onDecline != null) ...[
                     const SizedBox(height: 8),
                     SecondaryButton(label: l.directDecline, icon: Icons.close_rounded, onPressed: onDecline),
+                  ],
+                  if (direct == null && onSave != null) ...[
+                    const SizedBox(height: 4),
+                    JobMarkActions(saved: saved, onSave: onSave!, onHide: onHide),
                   ],
                 ]);
               },
@@ -784,6 +858,8 @@ class EarningsTab extends StatelessWidget {
             Expanded(child: _MiniStat(label: l.paidToBank, value: inr(e['paid_out_inr'] as num))),
           ]),
           const SizedBox(height: 20),
+          EarningsInsightsSection(state: state, refresh: refresh),
+          const SizedBox(height: 8),
           SectionHeader(l.paymentHistory),
           if (history.isEmpty) EmptyState(icon: Icons.payments_outlined, text: l.noPaymentsYet),
           for (final h in history)
@@ -904,7 +980,7 @@ class _HistoryRow extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 8),
-        const Icon(Icons.volume_up_rounded, color: BC.inkFaint),
+        const Icon(Icons.volume_up_rounded, color: kInkMuted),
       ]),
     );
   }
@@ -1004,7 +1080,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
                     },
               title: Text(l.availableForWork, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(l.availableForWorkSub, maxLines: 3, overflow: TextOverflow.ellipsis),
-              secondary: Icon(Icons.circle, color: online ? BC.money : BC.inkFaint, size: 16),
+              secondary: Icon(Icons.circle, color: online ? BC.money : kInkMuted, size: 16),
             ),
           ),
           const SizedBox(height: 12),

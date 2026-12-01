@@ -11,6 +11,7 @@ import 'features/auth/auth_screens.dart';
 import 'features/common/notifications.dart';
 import 'features/customer/customer_shell.dart';
 import 'features/onboarding/onboarding.dart';
+import 'features/onboarding/walkthrough.dart';
 import 'features/worker/worker_shell.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'widgets/common.dart';
@@ -36,6 +37,8 @@ Future<void> main() async {
 GoRouter buildRouter(AppState s) {
   const onboarding = {'/role', '/phone', '/otp'};
   String home() => switch (s.user?.role) { 'worker' => '/worker', 'customer' => '/customer', _ => '/admin' };
+  // First sign-in on this phone: the 3-slide walkthrough for the role comes before the home screen (once; Profile -> "How the app works" re-opens it).
+  String? intro() => s.introKind != null && !s.introSeen.contains(s.introKind) ? '/intro' : null;
 
   return GoRouter(
     initialLocation: '/',
@@ -47,10 +50,12 @@ GoRouter buildRouter(AppState s) {
         if (loc == '/language' || onboarding.contains(loc)) return null;
         return '/role';
       }
-      if (loc == '/' || onboarding.contains(loc)) return home();
+      if (loc == '/intro') return intro() == null ? home() : null;
+      if (loc == '/' || onboarding.contains(loc)) return intro() ?? home();
       // Role guard: after "switch account" (demo) the old role's screen must not stay open.
       const roleHomes = {'/worker', '/customer', '/admin'};
       if (roleHomes.contains(loc) && loc != home()) return home();
+      if (roleHomes.contains(loc) && intro() != null) return '/intro';
       return null;
     },
     routes: [
@@ -61,6 +66,7 @@ GoRouter buildRouter(AppState s) {
       GoRoute(path: '/role', builder: (_, __) => RoleScreen(state: s)),
       GoRoute(path: '/phone', builder: (_, __) => PhoneScreen(state: s)),
       GoRoute(path: '/otp', builder: (_, __) => OtpScreen(state: s)),
+      GoRoute(path: '/intro', builder: (_, __) => WalkthroughScreen(state: s, kind: s.introKind ?? 'customer')),
       GoRoute(path: '/worker', builder: (_, __) => WorkerShell(state: s)),
       GoRoute(path: '/customer', builder: (_, __) => CustomerShell(state: s)),
       GoRoute(path: '/admin', builder: (_, __) => AdminOnMobile(state: s)),

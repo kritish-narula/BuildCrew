@@ -8,6 +8,7 @@ import '../../core/location.dart';
 import '../../core/app_state.dart';
 import '../../core/outbox.dart';
 import '../../core/poller.dart';
+import '../../core/imp2_logic.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
@@ -280,7 +281,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.work_off_rounded, size: 56, color: BC.inkFaint),
+                  const Icon(Icons.work_off_rounded, size: 56, color: kInkMuted),
                   const SizedBox(height: 12),
                   Text(l.hireEndedWorker, textAlign: TextAlign.center, style: context.tt.bodyLarge),
                   const SizedBox(height: 16),
@@ -295,7 +296,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(32),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.wifi_off_rounded, size: 56, color: BC.inkFaint),
+                      const Icon(Icons.wifi_off_rounded, size: 56, color: kInkMuted),
                       const SizedBox(height: 12),
                       Text(l.errorNetwork, textAlign: TextAlign.center, style: context.tt.bodyLarge),
                       const SizedBox(height: 16),
@@ -487,7 +488,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
           if (a['customer_name'] != null) ...[
             const SizedBox(height: 12),
             Row(children: [
-              const Icon(Icons.person_rounded, color: BC.inkFaint, size: 22),
+              const Icon(Icons.person_rounded, color: kInkMuted, size: 22),
               const SizedBox(width: 8),
               Expanded(child: Text(a['customer_name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.bodyLarge)),
             ]),

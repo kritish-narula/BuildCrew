@@ -33,6 +33,22 @@ class AppState extends ChangeNotifier {
   SessionUser? user;
   String? pendingPhone;
 
+  /// First-run walkthroughs already shown on this phone (`worker`, `customer`, `contractor`). Read synchronously by the router gate.
+  final Set<String> introSeen = {};
+
+  /// Which walkthrough the signed-in user gets: `worker`, `customer` or `contractor`; null for admins / signed out.
+  String? get introKind => switch (user?.role) {
+        'worker' => 'worker',
+        'customer' => user!.isContractor ? 'contractor' : 'customer',
+        _ => null,
+      };
+
+  Future<void> markIntroSeen(String kind) async {
+    if (!introSeen.add(kind)) return;
+    await _prefs.setStringList('intro_seen', introSeen.toList());
+    notifyListeners();
+  }
+
   bool get loggedIn => token != null && user != null;
   bool get isDemo => AppConfig.isDemo;
 
@@ -41,6 +57,7 @@ class AppState extends ChangeNotifier {
     final s = AppState._(prefs, Api.create());
     s.language = prefs.getString('language');
     s.roleIntent = prefs.getString('roleIntent');
+    s.introSeen.addAll(prefs.getStringList('intro_seen') ?? const []);
     try {
       s.token = await _secure.read(key: 'token');
       final u = await _secure.read(key: 'user');

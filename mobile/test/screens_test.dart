@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:buildcrew/core/demo_api.dart';
+import 'package:buildcrew/core/imp2_logic.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -27,6 +28,7 @@ import 'package:buildcrew/features/customer/team_job.dart';
 import 'package:buildcrew/features/customer/post_job.dart';
 import 'package:buildcrew/features/customer/workers.dart';
 import 'package:buildcrew/features/onboarding/onboarding.dart';
+import 'package:buildcrew/features/onboarding/walkthrough.dart';
 import 'package:buildcrew/features/worker/assignment_screen.dart';
 import 'package:buildcrew/features/worker/availability_screen.dart';
 import 'package:buildcrew/features/worker/job_detail.dart';
@@ -355,7 +357,7 @@ List<_Screen> _coreScreens() => [
       }),
       // ---- worker (Ramesh, mason)
       _Screen('worker_jobs', _ramesh, () => WorkerShell(state: state)),
-      _Screen('worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.assignment_outlined))),
+      _Screen('worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.receipt_long_outlined))),
       _Screen('worker_earnings', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.currency_rupee_rounded))),
       _Screen('worker_profile', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.person_outline_rounded))),
       _Screen('worker_job_detail', _ramesh, () => JobDetailScreen(state: state, jobId: 'j1'),
@@ -368,14 +370,14 @@ List<_Screen> _coreScreens() => [
       // ---- customer (Priya)
       _Screen('customer_home', _priya, () => CustomerShell(state: state)),
       _Screen('customer_bookings_open', _priya, () => CustomerShell(state: state), act: (t) async {
-        await _tap(t, _navIcon(Icons.assignment_outlined));
+        await _tap(t, _navIcon(Icons.receipt_long_outlined));
       }),
       _Screen('customer_bookings_ongoing', _priya, () => CustomerShell(state: state), act: (t) async {
-        await _tap(t, _navIcon(Icons.assignment_outlined));
+        await _tap(t, _navIcon(Icons.receipt_long_outlined));
         await _tap(t, find.byType(Tab).at(1));
       }),
       _Screen('customer_bookings_past', _priya, () => CustomerShell(state: state), act: (t) async {
-        await _tap(t, _navIcon(Icons.assignment_outlined));
+        await _tap(t, _navIcon(Icons.receipt_long_outlined));
         await _tap(t, find.byType(Tab).at(2));
       }),
       _Screen('customer_profile', _priya, () => CustomerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.person_outline_rounded)), scrollBottom: true),
@@ -501,7 +503,7 @@ List<_Screen> _extraScreens(String lang) => [
       _Screen('contractor_team_roster', _anil, () => TeamJobScreen(state: state, jobId: 't1'), scrollBottom: true),
       _Screen('contractor_team_hiring', _anil, () => TeamJobScreen(state: state, jobId: 't2'), scrollBottom: true),
       _Screen('worker_feed_team_job', _selvam, () => WorkerShell(state: state), scrollBottom: true),
-      _Screen('customer_scheduled_cards', _priya, () => CustomerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.assignment_outlined))),
+      _Screen('customer_scheduled_cards', _priya, () => CustomerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.receipt_long_outlined))),
       _Screen('customer_post_job_rules', _priya, () => PostJobScreen(state: state), act: (t) async {
         await _tap(t, find.byKey(const ValueKey('trademason'))); // trade first ...
         await _tap(t, find.byKey(const ValueKey('tplCompoundWall'))); // ... then one of its common jobs
@@ -531,7 +533,7 @@ List<_Screen> _largeFontWorkerScreens() => [
       }),
       _Screen('worker_jobs', _ramesh, () => WorkerShell(state: state), scrollBottom: true),
       _Screen('worker_todo', _ramesh, () => WorkerTodoScreen(state: state)),
-      _Screen('worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.assignment_outlined)), scrollBottom: true),
+      _Screen('worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.receipt_long_outlined)), scrollBottom: true),
       _Screen('worker_earnings', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.currency_rupee_rounded)), scrollBottom: true),
       _Screen('worker_profile', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.person_outline_rounded)), scrollBottom: true),
       _Screen('worker_job_detail', _ramesh, () => JobDetailScreen(state: state, jobId: 'j1'), scrollBottom: true),
@@ -650,7 +652,7 @@ List<_Screen> _imp1Screens() => [
       }),
       _Screen('i1_notification_prefs', _priya, () => NotificationPrefsScreen(state: state), scrollBottom: true),
       _Screen('i1_bookings_search', _priya, () => CustomerShell(state: state), act: (t) async {
-        await _tap(t, _navIcon(Icons.assignment_outlined));
+        await _tap(t, _navIcon(Icons.receipt_long_outlined));
         final f = find.byKey(const ValueKey('bookingSearch'));
         if (f.evaluate().isNotEmpty) await t.enterText(f, 'wall');
         await _pumpFor(t, 500);
@@ -675,6 +677,61 @@ List<_Screen> _feat2Screens() => [
       }),
       _Screen('f2_contractor_site_bill', _anil, () => TeamJobScreen(state: state, jobId: 't1'), scrollBottom: true),
       _Screen('f2_browse_free_chips', _priya, () => BrowseWorkersScreen(state: state)),
+    ];
+
+// ------------------------------------------------------------------ imp2: feed filters, hide / undo, saved jobs, earnings insights, walkthrough
+Future<void> _nextSlides(WidgetTester t, int n) async {
+  for (var i = 0; i < n; i++) {
+    await _tap(t, find.byKey(const ValueKey('walkNext')));
+  }
+}
+
+String? _i2Target; // the job the first card of Ramesh's default feed shows: hidden / saved by a screen below, restored by its cleanup
+
+Future<void> _i2PickTarget() async {
+  final feed = await state.api.workerFeed();
+  _i2Target = const FeedFilters().apply(feed.where((j) => j['direct'] == null).toList()).first['id'] as String;
+}
+
+List<_Screen> _imp2Screens() => [
+      // ---- worker feed with the chip row (default: Best for you, nothing hidden)
+      _Screen('i2_feed_filters', _ramesh, () => WorkerShell(state: state), scrollBottom: true),
+      // ---- the "How far?" sheet
+      _Screen('i2_feed_distance_sheet', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, find.byKey(const ValueKey('chipNear')))),
+      // ---- the sort sheet
+      _Screen('i2_feed_sort_sheet', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, find.byKey(const ValueKey('chipSort')))),
+      // ---- chips that hide everything -> "No jobs match" + Clear filters
+      _Screen('i2_feed_no_match', _ramesh, () => WorkerShell(state: state), prepare: () async {
+        await const FeedFilters(maxKm: 3, urgentOnly: true, trade: 'painter', when: FeedWhen.tomorrow).save();
+      }, cleanup: () => const FeedFilters().save()),
+      // ---- "Not interested": the why-sheet, then the Undo snackbar
+      _Screen('i2_hide_reason_sheet', _ramesh, () => WorkerShell(state: state), prepare: _i2PickTarget, act: (t) async {
+        final hide = find.byKey(const ValueKey('markHide')).first;
+        await t.ensureVisible(hide);
+        await _tap(t, hide);
+      }),
+      _Screen('i2_hidden_undo', _ramesh, () => WorkerShell(state: state), prepare: _i2PickTarget, act: (t) async {
+        final hide = find.byKey(const ValueKey('markHide')).first;
+        await t.ensureVisible(hide);
+        await _tap(t, hide);
+        await _tap(t, find.byIcon(Icons.money_off_rounded)); // "Low pay"
+      }, cleanup: () {
+        state.api.unhideJob(_i2Target!); // put the job back for the screens after this one
+      }),
+      // ---- To-do with a Saved section
+      _Screen('i2_saved_jobs', _ramesh, () => WorkerTodoScreen(state: state), prepare: () async {
+        await _i2PickTarget();
+        await state.api.saveJob(_i2Target!);
+      }, scrollBottom: true, cleanup: () {
+        state.api.unsaveJob(_i2Target!);
+      }),
+      // ---- earnings: weekly bars, this vs last week, average per day, best trade / area, work history by month
+      _Screen('i2_earnings_insights', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.currency_rupee_rounded)), scrollBottom: true),
+      _Screen('i2_earnings_insights_new_worker', _selvam, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.currency_rupee_rounded)), scrollBottom: true),
+      // ---- first-run walkthrough, 3 slides per role
+      for (final kind in const ['customer', 'worker', 'contractor'])
+        for (var n = 0; n < 3; n++)
+          _Screen('i2_walkthrough_${kind}_${n + 1}', null, () => WalkthroughScreen(state: state, kind: kind), act: (t) => _nextSlides(t, n)),
     ];
 
 void main() {
@@ -763,5 +820,17 @@ void main() {
     testWidgets('imp1 screens large font 1.3x: $lang 360x800', (t) async {
       await _runScreens(t, _imp1Screens(), lang, 360, 800, 2, textScale: 1.3);
     }, timeout: const Timeout(Duration(minutes: 6)));
+  }
+
+  // ---- imp2: feed filters + sort, hide / undo, saved jobs, earnings insights, first-run walkthrough
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('imp2 screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _imp2Screens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 8)));
+    }
+    testWidgets('imp2 screens large font 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _imp2Screens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 8)));
   }
 }

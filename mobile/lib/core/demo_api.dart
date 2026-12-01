@@ -6,10 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'connectivity.dart';
 import 'feat2_logic.dart';
+import 'imp2_logic.dart';
 import 'location.dart';
 
 part 'demo_feat2.dart';
 part 'demo_imp1.dart';
+part 'demo_imp2.dart';
 
 /// On-device stand-in for the backend — same JSON shapes, same business rules:
 ///  * fees: quote + ₹30 flat, escrow HELD on accept
@@ -123,6 +125,20 @@ class DemoApi implements Api {
   @override
   Future<Json> setBillingDetails({String? businessName, String? gstin, String? billingAddress}) =>
       _f2SetBillingDetails(businessName: businessName, gstin: gstin, billingAddress: billingAddress);
+
+  // ---------------------------------------------------------------- hide / save jobs, earnings insights (see demo_imp2.dart)
+  @override
+  Future<void> hideJob(String jobId, {String? reason}) => _i2Hide(jobId, reason);
+  @override
+  Future<void> unhideJob(String jobId) => _i2Unhide(jobId);
+  @override
+  Future<void> saveJob(String jobId) => _i2SaveJob(jobId);
+  @override
+  Future<void> unsaveJob(String jobId) => _i2Unsave(jobId);
+  @override
+  Future<List<Json>> savedJobs() => _i2Saved();
+  @override
+  Future<Json> earningsInsights() => _i2Insights();
 
   // ---------------------------------------------------------------- sync + notifications (mirror GET /sync, /notifications)
   static const _nTexts = <String, List<String>>{
@@ -1366,11 +1382,15 @@ class DemoApi implements Api {
 
   // ---------------------------------------------------------------- worker
   @override
-  Future<List<Json>> workerFeed() async {
+  Future<List<Json>> workerFeed() => _feedRows(null);
+
+  /// Feed cards (+ `saved`, `est_pay_inr`, `match_score`; hidden jobs left out). [only] = the saved list: those jobs even when the trade rule would drop them.
+  Future<List<Json>> _feedRows(Set<String>? only) async {
     await _lag();
     final d = await _d;
     _simulate(d);
     final me = _user(d);
+    final hidden = only != null ? <String>{} : _i2Set(d, 'hidden'), saved = _i2Set(d, 'saved');
     final my = {for (final b in _all(d, 'bids').where((b) => b['worker_id'] == _me)) b['job_id']: b};
     final out = <Json>[];
     final jobs = _all(d, 'jobs')
@@ -1379,19 +1399,25 @@ class DemoApi implements Api {
       ..sort((a, b) => (b['created_at'] as String).compareTo(a['created_at'] as String));
     final directRows = <Json>[];
     for (final j in jobs) {
+      if (hidden.contains(j['id']) || (only != null && !only.contains(j['id']))) continue;
       final ex = _exclusiveTo(j);
       if (ex != null && ex != _me) continue; // "send to Ramesh first": nobody else sees it for 2 hours
       final trades = [for (final it in j['items'] as List) (it as Map)['trade'] as String];
-      if ((me['trades'] as List).isNotEmpty && !trades.any((t) => (me['trades'] as List).contains(t))) continue;
+      if (only == null && (me['trades'] as List).isNotEmpty && !trades.any((t) => (me['trades'] as List).contains(t))) continue;
       final tsum = _teamSummary(d, j);
-      if (tsum != null &&
+      if (only == null && tsum != null &&
           !(tsum['items'] as List).cast<Map>().any((i) => (i['filled'] as int) < (i['headcount'] as int) && ((me['trades'] as List).isEmpty || (me['trades'] as List).contains(i['trade'])))) {
         continue; // every line this worker could fill is already full
       }
       final audio = [for (final it in j['items'] as List) if ((it as Map)['audio'] != null && it['muted'] != true) it['audio'] as Map];
       final mine = my[j['id']];
+      final (estPay, payFloor) = _i2EstPay(d, me, j);
+      final custSum = _customerSummary(d, j['customer_id'] as String);
+      final km = double.parse(_dist(me, j).toStringAsFixed(1));
       (ex == _me ? directRows : out).add({
-        'urgent': j['urgent'] == true, 'urgent_until': j['urgent_until'], 'customer_summary': _customerSummary(d, j['customer_id'] as String),
+        'saved': saved.contains(j['id']), 'est_pay_inr': estPay.toInt(),
+        'match_score': matchScore(distanceKm: km, urgent: j['urgent'] == true, estPayInr: estPay, minWageInr: payFloor, cust: custSum),
+        'urgent': j['urgent'] == true, 'urgent_until': j['urgent_until'], 'customer_summary': custSum,
         'direct': ex == _me ? {'customer_name': _user(d, j['customer_id'] as String)['name'], 'until': j['direct_until']} : null,
         'id': j['id'], 'locality': j['locality'], 'trades': [for (final t in trades.toSet()) {'code': t}],
         'thumbnails': [for (final it in j['items'] as List) ...((it as Map)['photos'] as List)].take(4).toList(),
@@ -1424,6 +1450,7 @@ class DemoApi implements Api {
     final dw = myItem == null ? null : DemoPricing.dayWageRange(myItem['trade'] as String, _cityOf(d, j));
     return {
       ..._jobCard(j), 'customer_summary': _customerSummary(d, j['customer_id'] as String), 'quote_expires_at': mine?['expires_at'],
+      'saved': _i2Set(d, 'saved').contains(id), 'hidden': _i2Set(d, 'hidden').contains(id),
       'address': mine?['status'] == 'accepted' ? j['address'] : j['locality'],
       'distance_km': double.parse(_dist(me, j).toStringAsFixed(1)),
       'work_items': [for (var i = 0; i < items.length; i++) _item((items[i] as Map).cast<String, dynamic>(), i, _lang)],

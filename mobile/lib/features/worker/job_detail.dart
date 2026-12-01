@@ -5,11 +5,13 @@ import '../../core/api.dart';
 import '../../core/location.dart';
 import '../../core/app_state.dart';
 import '../../core/outbox.dart';
+import '../../core/imp2_logic.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
 import '../../widgets/imp1_widgets.dart' show JobChangedNote;
+import '../../widgets/imp2_widgets.dart';
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
@@ -93,6 +95,18 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     ReadAloud.auto(_speech(L.of(context), job), widget.state.language ?? 'hi');
   }
 
+  Future<void> _toggleSave() async {
+    final j = _job;
+    if (j == null) return;
+    final now = await toggleSaveJob(context, widget.state, widget.jobId, saved: j['saved'] == true);
+    if (mounted) setState(() => _job = {...j, 'saved': now, if (now) 'hidden': false});
+  }
+
+  Future<void> _hide() async {
+    final nav = Navigator.of(context);
+    if (await hideJobWithUndo(context, widget.state, widget.jobId) && mounted) nav.pop(); // the Undo snackbar stays on the feed screen
+  }
+
   int? get _amount => int.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), ''));
 
   void _nudge(int delta) {
@@ -135,7 +149,28 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final job = _job;
     final canQuote = job != null && _canQuote(job);
     return Scaffold(
-      appBar: AppBar(title: Text(l.jobDetails, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(
+        title: Text(l.jobDetails, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          // Only for jobs still on offer and not a "hire again" request (those are declined from the To-do list).
+          if (job != null && job['direct'] == null && _canQuote(job) && job['my_bid'] == null) ...[
+            IconButton(
+              key: const ValueKey('detailSave'),
+              tooltip: job['saved'] == true ? l.i2RemoveSaved : l.i2SaveLater,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _toggleSave,
+              icon: Icon(job['saved'] == true ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: job['saved'] == true ? BC.brand : BC.ink),
+            ),
+            IconButton(
+              key: const ValueKey('detailHide'),
+              tooltip: l.i2NotInterested,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _hide,
+              icon: const Icon(Icons.visibility_off_outlined),
+            ),
+          ],
+        ],
+      ),
       // The one primary action lives at the bottom, in the thumb zone.
       bottomNavigationBar: canQuote
           ? SafeArea(
@@ -156,7 +191,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           ? (_failed
               ? Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.wifi_off_rounded, size: 56, color: BC.inkFaint),
+                    const Icon(Icons.wifi_off_rounded, size: 56, color: kInkMuted),
                     const SizedBox(height: 12),
                     Text(l.errorNetwork, textAlign: TextAlign.center),
                     const SizedBox(height: 16),
@@ -182,13 +217,20 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     return open && !(myBid != null && myBid['status'] != 'pending');
   }
 
-  Widget _stepBtn(String label, int delta, {required bool enabled}) => SizedBox(
+  Widget _stepBtn(String label, int delta, {required bool enabled, required String semantics}) => SizedBox(
         height: BC.tap,
-        child: OutlinedButton(
-          onPressed: enabled ? () => _nudge(delta) : null,
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, BC.tap), padding: const EdgeInsets.symmetric(horizontal: 8), side: const BorderSide(color: BC.brand, width: 1.5)),
-          child: BtnLabel(label),
+        child: Semantics(
+          button: true,
+          enabled: enabled,
+          label: semantics,
+          excludeSemantics: true,
+          onTap: enabled ? () => _nudge(delta) : null,
+          child: OutlinedButton(
+            onPressed: enabled ? () => _nudge(delta) : null,
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, BC.tap), padding: const EdgeInsets.symmetric(horizontal: 8), side: const BorderSide(color: BC.brand, width: 1.5)),
+            child: BtnLabel(label),
+          ),
         ),
       );
 
@@ -205,10 +247,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: BC.bg, borderRadius: BorderRadius.circular(BC.r), border: Border.all(color: BC.brand, width: 1.5)),
       child: Row(children: [
-        Text('₹', style: context.tt.headlineSmall!.copyWith(color: BC.inkSoft)),
+        ExcludeSemantics(child: Text('₹', style: context.tt.headlineSmall!.copyWith(color: BC.inkSoft))),
         const SizedBox(width: 4),
         Expanded(
-          child: TextField(
+          child: Semantics(
+            label: isTeam ? l.teamYourDaily : l.yourPrice,
+            child: TextField(
             controller: _price,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
@@ -217,11 +261,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 filled: false, hintText: '0', hintStyle: TextStyle(color: BC.line)),
             onChanged: (_) => setState(() {}),
           ),
+          ),
         ),
       ]),
     ));
-    final minus = _stepBtn('−₹$_step', -_step, enabled: (_amount ?? 0) > 100);
-    final plus = _stepBtn('+₹$_step', _step, enabled: true);
+    final minus = _stepBtn('−₹$_step', -_step, enabled: (_amount ?? 0) > 100, semantics: l.i2PriceDown(_step));
+    final plus = _stepBtn('+₹$_step', _step, enabled: true, semantics: l.i2PriceUp(_step));
     return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
       if (direct != null && open) ...[
         InfoBanner(
@@ -262,7 +307,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             padding: const EdgeInsets.only(right: 8),
             child: Wrap(spacing: 16, runSpacing: 4, children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.event_rounded, color: BC.inkFaint, size: 18),
+                const Icon(Icons.event_rounded, color: kInkMuted, size: 18),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?) ?? l.startsOn(humanDate(l, job['start_date'] as String?) ?? ''),
@@ -270,7 +315,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 ),
               ]),
               Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.gavel_rounded, color: BC.inkFaint, size: 18),
+                const Icon(Icons.gavel_rounded, color: kInkMuted, size: 18),
                 const SizedBox(width: 6),
                 Flexible(child: Text(l.quotesSoFar(job['bid_count'] as int), maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.subtle)),
               ]),
@@ -406,7 +451,7 @@ class _WorkItemViewState extends State<WorkItemView> {
           if (it['translated'] == true && fromLang != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(l.translatedFrom(nativeName(fromLang)), style: BC.caption.copyWith(color: BC.inkFaint)),
+              child: Text(l.translatedFrom(nativeName(fromLang)), style: BC.caption.copyWith(color: kInkMuted)),
             ),
           const SizedBox(height: 12),
         ],

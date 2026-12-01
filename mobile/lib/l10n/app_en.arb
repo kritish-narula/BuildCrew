@@ -3303,5 +3303,265 @@
   "imp1SimOffline": "Simulate offline (demo)",
   "@imp1SimOffline": {},
   "imp1SimOfflineSub": "Shows the offline strip and queues your actions until you switch it off.",
-  "@imp1SimOfflineSub": {}
+  "@imp1SimOfflineSub": {},
+  "i2NearMe": "Near me",
+  "@i2NearMe": {},
+  "i2WithinKm": "Within {n} km",
+  "@i2WithinKm": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "i2AnyDistance": "Any distance",
+  "@i2AnyDistance": {},
+  "i2UrgentOnly": "Urgent only",
+  "@i2UrgentOnly": {},
+  "i2WhenChip": "When",
+  "@i2WhenChip": {},
+  "i2WhenAny": "Any day",
+  "@i2WhenAny": {},
+  "i2Today": "Today",
+  "@i2Today": {},
+  "i2Tomorrow": "Tomorrow",
+  "@i2Tomorrow": {},
+  "i2ThisWeek": "This week",
+  "@i2ThisWeek": {},
+  "i2AllTrades": "All my work",
+  "@i2AllTrades": {},
+  "i2SortBest": "Best for you",
+  "@i2SortBest": {},
+  "i2SortNearest": "Nearest",
+  "@i2SortNearest": {},
+  "i2SortPay": "Highest pay",
+  "@i2SortPay": {},
+  "i2SortNewest": "Newest",
+  "@i2SortNewest": {},
+  "i2SheetDistance": "How far?",
+  "@i2SheetDistance": {},
+  "i2SheetWhen": "When is the work?",
+  "@i2SheetWhen": {},
+  "i2SheetTrade": "Which work?",
+  "@i2SheetTrade": {},
+  "i2SheetSort": "Sort jobs by",
+  "@i2SheetSort": {},
+  "i2ClearFilters": "Clear filters",
+  "@i2ClearFilters": {},
+  "i2NoMatchTitle": "No jobs match",
+  "@i2NoMatchTitle": {},
+  "i2NoMatchBody": "Your filters are hiding every job. Clear them to see all jobs near you.",
+  "@i2NoMatchBody": {},
+  "i2NotInterested": "Not interested",
+  "@i2NotInterested": {},
+  "i2SaveLater": "Save for later",
+  "@i2SaveLater": {},
+  "i2RemoveSaved": "Remove from saved",
+  "@i2RemoveSaved": {},
+  "i2HideWhy": "Why not interested?",
+  "@i2HideWhy": {},
+  "i2ReasonTooFar": "Too far",
+  "@i2ReasonTooFar": {},
+  "i2ReasonLowPay": "Low pay",
+  "@i2ReasonLowPay": {},
+  "i2ReasonNotMine": "Not my work",
+  "@i2ReasonNotMine": {},
+  "i2ReasonNone": "Just hide it",
+  "@i2ReasonNone": {},
+  "i2JobHidden": "Job hidden",
+  "@i2JobHidden": {},
+  "i2Undo": "Undo",
+  "@i2Undo": {},
+  "i2JobSaved": "Saved for later. Find it in To do.",
+  "@i2JobSaved": {},
+  "i2TodoSaved": "{n} saved",
+  "@i2TodoSaved": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "i2SavedTitle": "Saved jobs",
+  "@i2SavedTitle": {},
+  "i2InsightsTitle": "How you earn",
+  "@i2InsightsTitle": {},
+  "i2LastWeek": "Last week {amount}",
+  "@i2LastWeek": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "i2UpPct": "{n}% more",
+  "@i2UpPct": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "i2DownPct": "{n}% less",
+  "@i2DownPct": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "i2SameAsLast": "Same as last week",
+  "@i2SameAsLast": {},
+  "i2Last8": "Last 8 weeks (week start date)",
+  "@i2Last8": {},
+  "i2AvgPerDay": "Average per day worked",
+  "@i2AvgPerDay": {},
+  "i2DaysWorked": "{n, plural, =1{1 day worked} other{{n} days worked}}",
+  "@i2DaysWorked": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "i2BestTrade": "Best paying work",
+  "@i2BestTrade": {},
+  "i2BestPlace": "Best paying area",
+  "@i2BestPlace": {},
+  "i2InsightsEmpty": "Your weekly earnings will show here after your first paid job.",
+  "@i2InsightsEmpty": {},
+  "i2InsightsSpeech": "This week you earned {a}. Last week {b}. On days you worked, about {c} a day.",
+  "@i2InsightsSpeech": {
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      },
+      "c": {
+        "type": "String"
+      }
+    }
+  },
+  "i2WorkHistory": "Work history",
+  "@i2WorkHistory": {},
+  "i2ShowMore": "Show more",
+  "@i2ShowMore": {},
+  "i2Customer": "Customer",
+  "@i2Customer": {},
+  "i2HistorySpeech": "{who}. {date}. You earned {amount}.",
+  "@i2HistorySpeech": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "i2PriceUp": "Increase price by ₹{n}",
+  "@i2PriceUp": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "i2PriceDown": "Decrease price by ₹{n}",
+  "@i2PriceDown": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "i2PhoneField": "Mobile number",
+  "@i2PhoneField": {},
+  "i2OtpField": "6-digit code",
+  "@i2OtpField": {},
+  "i2Play": "Play voice note",
+  "@i2Play": {},
+  "i2Pause": "Pause",
+  "@i2Pause": {},
+  "i2OpenPhoto": "Open photo {n} of {total}",
+  "@i2OpenPhoto": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "i2StarsN": "{n, plural, =1{1 star} other{{n} stars}}",
+  "@i2StarsN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "i2WalkSkip": "Skip",
+  "@i2WalkSkip": {},
+  "i2WalkNext": "Next",
+  "@i2WalkNext": {},
+  "i2WalkStart": "Let's start",
+  "@i2WalkStart": {},
+  "i2WalkStep": "Step {n} of {total}",
+  "@i2WalkStep": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "i2HowItWorks": "How the app works",
+  "@i2HowItWorks": {},
+  "i2HowItWorksSub": "3 quick steps, with pictures and voice",
+  "@i2HowItWorksSub": {},
+  "i2WalkCustomer1T": "Post your work with photos and voice",
+  "@i2WalkCustomer1T": {},
+  "i2WalkCustomer1B": "Take photos and say what you need. Workers understand you best from your voice.",
+  "@i2WalkCustomer1B": {},
+  "i2WalkCustomer2T": "Compare quotes and choose",
+  "@i2WalkCustomer2T": {},
+  "i2WalkCustomer2B": "Verified workers send their price. Compare rating, price and distance, then pick one.",
+  "@i2WalkCustomer2B": {},
+  "i2WalkCustomer3T": "Pay safely and rate",
+  "@i2WalkCustomer3T": {},
+  "i2WalkCustomer3B": "Your money stays safe until the work is done. Rate the worker to release the payment.",
+  "@i2WalkCustomer3B": {},
+  "i2WalkWorker1T": "See jobs near you",
+  "@i2WalkWorker1T": {},
+  "i2WalkWorker1B": "New jobs show with photos and voice. Tap the speaker to hear any job.",
+  "@i2WalkWorker1B": {},
+  "i2WalkWorker2T": "Send your price",
+  "@i2WalkWorker2T": {},
+  "i2WalkWorker2B": "Type your price or say it out loud. The fair price guide helps you quote right.",
+  "@i2WalkWorker2B": {},
+  "i2WalkWorker3T": "Get paid the same day",
+  "@i2WalkWorker3T": {},
+  "i2WalkWorker3B": "When the customer rates your work, the money goes straight to your UPI.",
+  "@i2WalkWorker3B": {},
+  "i2WalkContractor1T": "Post your team need",
+  "@i2WalkContractor1T": {},
+  "i2WalkContractor1B": "Say how many masons, helpers and others you need, for which days and at what daily wage.",
+  "@i2WalkContractor1B": {},
+  "i2WalkContractor2T": "Roster and attendance",
+  "@i2WalkContractor2T": {},
+  "i2WalkContractor2B": "See who is on site each day. Check-ins with selfie and location are recorded for you.",
+  "@i2WalkContractor2B": {},
+  "i2WalkContractor3T": "One bill, safe payment",
+  "@i2WalkContractor3T": {},
+  "i2WalkContractor3B": "Get one bill for the whole site, with GST details. Each worker is paid safely.",
+  "@i2WalkContractor3B": {}
 }

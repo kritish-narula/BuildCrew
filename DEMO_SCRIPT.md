@@ -44,6 +44,13 @@ Demo mode needs no server. All demo accounts share the data on the phone, so wha
    - Priya → **View receipt**: price, fee, method, paid date, released date and transaction ID. Share it.
    - Switch to **Ramesh** → **Earnings**: the money is there → **Withdraw to UPI**. He can rate the customer too.
 
+## Worker app polish (2 minutes)
+
+- **First run:** sign in as a new number (or Profile → *How the app works*): 3 picture slides per role, read aloud for workers, *Skip* any time.
+- **Jobs feed chips** (Ramesh): *Near me* (3 km / 10 km), *Urgent only*, *When* (today / tomorrow / this week), *Sort* (Best for you, Nearest, Highest pay, Newest). The choice is remembered. Pick a combination that hides everything → *No jobs match* → *Clear filters*.
+- **Not interested / Save for later** under each job card (and in the job screen's top bar): *Not interested* asks why (too far, low pay, not my work) and shows **Undo**. Saved jobs sit in the *To do* strip → *Saved jobs*.
+- **Earnings tab:** weekly bars for the last 8 weeks, this week vs last week, average per day worked, best trade and area, and *Work history* grouped by month.
+
 ## Trust & worker features (3 minutes, each is independent)
 1. **Start code** — Priya → *Bookings* → the paid carpenter job (Harpreet) shows a 4-digit **start code** card. Switch to **Harpreet** → *My work* → **I've arrived — check in** asks for the code. A wrong code says how many tries are left; 5 wrong tries lock it for 10 minutes. The right code starts the work. Without a network the check-in is saved as *waiting for code* and is verified when the code is entered online. For a contractor team, each worker has a new code every day on the roster.
 2. **Share live trip** — Priya on a job where the worker is on the way → **Share live trip**. The text has the worker's name, trade, shield, a masked phone and a link `buildcrew.app/t/...`. The link works without logging in and stops once work starts.
