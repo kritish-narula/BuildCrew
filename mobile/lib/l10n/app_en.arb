@@ -3130,5 +3130,178 @@
     }
   },
   "errVoiceRequired": "Please record a voice note for each work.",
-  "@errVoiceRequired": {}
+  "@errVoiceRequired": {},
+  "imp1Offline": "You're offline — actions will be sent when you're back",
+  "@imp1Offline": {},
+  "imp1OfflinePending": "{n, plural, =1{1 action waiting to send} other{{n} actions waiting to send}}",
+  "@imp1OfflinePending": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "imp1BackOnline": "Back online",
+  "@imp1BackOnline": {},
+  "imp1BackOnlineSent": "Back online · {n, plural, =1{1 action sent} other{{n} actions sent}}",
+  "@imp1BackOnlineSent": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "imp1UpdatedNow": "Updated just now",
+  "@imp1UpdatedNow": {},
+  "imp1UpdatedAgo": "Updated {ago}",
+  "@imp1UpdatedAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "imp1JobChanged": "Job changed after your quote",
+  "@imp1JobChanged": {},
+  "imp1JobChangedSub": "The customer edited this job. Check the details, then update your price or withdraw your quote.",
+  "@imp1JobChangedSub": {},
+  "imp1EditJob": "Edit job",
+  "@imp1EditJob": {},
+  "imp1EditSub": "You can change photos, voice note, description and time until you hire a worker.",
+  "@imp1EditSub": {},
+  "imp1EditToldQuoted": "{n, plural, =1{1 worker has already quoted. They will be told to check the job before their price stands.} other{{n} workers have already quoted. They will be told to check the job before their price stands.}}",
+  "@imp1EditToldQuoted": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "imp1EditSave": "Save changes",
+  "@imp1EditSave": {},
+  "imp1EditSaved": "Job updated",
+  "@imp1EditSaved": {},
+  "imp1EditSavedTold": "Job updated. {n, plural, =1{1 worker who quoted was told.} other{{n} workers who quoted were told.}}",
+  "@imp1EditSavedTold": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "imp1EditUrgentNote": "Urgent jobs start right now, so the day and time cannot be changed. Switch urgent off to pick a time.",
+  "@imp1EditUrgentNote": {},
+  "imp1EditedAgo": "Edited {ago}",
+  "@imp1EditedAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "imp1ErrNotEditable": "This job can no longer be edited. You can only edit it before a worker is hired.",
+  "@imp1ErrNotEditable": {},
+  "imp1ErrUrgentNotAllowed": "Urgent is only for a single job without a 'send to one worker first' request.",
+  "@imp1ErrUrgentNotAllowed": {},
+  "imp1Compare": "Compare quotes",
+  "@imp1Compare": {},
+  "imp1CmpPrice": "Price",
+  "@imp1CmpPrice": {},
+  "imp1CmpRating": "Rating",
+  "@imp1CmpRating": {},
+  "imp1CmpJobs": "Jobs done",
+  "@imp1CmpJobs": {},
+  "imp1CmpDistance": "Distance",
+  "@imp1CmpDistance": {},
+  "imp1CmpVerified": "Verified",
+  "@imp1CmpVerified": {},
+  "imp1CmpAvailability": "Available",
+  "@imp1CmpAvailability": {},
+  "imp1CmpWarranty": "Warranty",
+  "@imp1CmpWarranty": {},
+  "imp1CmpIdChecked": "ID checked",
+  "@imp1CmpIdChecked": {},
+  "imp1CmpPickHint": "Pick up to 3 workers to compare. The best value in each row is green.",
+  "@imp1CmpPickHint": {},
+  "imp1CmpBestHint": "The best value in each row is green. Swipe sideways to see everyone.",
+  "@imp1CmpBestHint": {},
+  "imp1PostAgain": "Post again",
+  "@imp1PostAgain": {},
+  "imp1SearchBookings": "Search bookings",
+  "@imp1SearchBookings": {},
+  "imp1ClearFilters": "Clear",
+  "@imp1ClearFilters": {},
+  "imp1NoMatch": "No bookings match. Try another word or clear the filters.",
+  "@imp1NoMatch": {},
+  "imp1FilterAction": "Needs action",
+  "@imp1FilterAction": {},
+  "imp1BillShort": "Bill (PDF)",
+  "@imp1BillShort": {},
+  "imp1WarrantyUntil": "Warranty until {date}",
+  "@imp1WarrantyUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "imp1WarrantyEnded": "Warranty ended {date}",
+  "@imp1WarrantyEnded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "imp1NotifPrefs": "Notifications",
+  "@imp1NotifPrefs": {},
+  "imp1NotifPrefsSub": "Choose what to hear about, and quiet hours",
+  "@imp1NotifPrefsSub": {},
+  "imp1NotifPrefsIntro": "Choose which alerts may ring your phone. Everything is still kept in your notification list.",
+  "@imp1NotifPrefsIntro": {},
+  "imp1NotifPrefsInbox": "Alerts you switch off, and alerts during quiet hours, are never lost: they wait in the notification list (bell icon).",
+  "@imp1NotifPrefsInbox": {},
+  "imp1CatQuotes": "Quotes & hiring",
+  "@imp1CatQuotes": {},
+  "imp1CatQuotesSub": "New quotes, hires and changes to a job",
+  "@imp1CatQuotesSub": {},
+  "imp1CatWork": "Work updates",
+  "@imp1CatWork": {},
+  "imp1CatWorkSub": "New jobs, on the way, finished, problems",
+  "@imp1CatWorkSub": {},
+  "imp1CatPayments": "Payments",
+  "@imp1CatPayments": {},
+  "imp1CatPaymentsSub": "Payment held, released, refunds and payouts",
+  "@imp1CatPaymentsSub": {},
+  "imp1CatMessages": "Messages",
+  "@imp1CatMessages": {},
+  "imp1CatMessagesSub": "Chat messages from workers and customers",
+  "@imp1CatMessagesSub": {},
+  "imp1CatOffers": "Offers & tips",
+  "@imp1CatOffers": {},
+  "imp1CatOffersSub": "Referral rewards and tips to get more from the app",
+  "@imp1CatOffersSub": {},
+  "imp1QuietTitle": "Quiet hours",
+  "@imp1QuietTitle": {},
+  "imp1QuietSwitch": "No sound at night",
+  "@imp1QuietSwitch": {},
+  "imp1QuietSub": "Between {start} and {end} alerts arrive without sound.",
+  "@imp1QuietSub": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "imp1QuietFrom": "From",
+  "@imp1QuietFrom": {},
+  "imp1QuietTo": "Until",
+  "@imp1QuietTo": {},
+  "imp1SimOffline": "Simulate offline (demo)",
+  "@imp1SimOffline": {},
+  "imp1SimOfflineSub": "Shows the offline strip and queues your actions until you switch it off.",
+  "@imp1SimOfflineSub": {}
 }
