@@ -150,11 +150,11 @@ class FeedFilterBar extends StatelessWidget {
     final l = L.of(context);
     final f = filters;
     final km = f.maxKm;
-    return SizedBox(
-      height: 52,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 2),
+    // not a lazy ListView: every chip exists (tests, screen readers) and the row grows with large fonts
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
         children: [
           BigChip(
             key: const ValueKey('chipNear'),

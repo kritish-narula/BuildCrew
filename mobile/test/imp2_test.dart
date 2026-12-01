@@ -535,7 +535,13 @@ void main() {
       expect(find.byKey(const ValueKey('detailSave')), findsOneWidget);
       expect(find.byTooltip('Save for later'), findsOneWidget);
       expect(find.byTooltip('Not interested'), findsOneWidget);
+      // the price box sits below the fold in a lazy list: scroll it in before checking its labels
+      for (var i = 0; i < 8 && find.bySemanticsLabel('Increase price by ₹50').evaluate().isEmpty; i++) {
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -400), warnIfMissed: false);
+        await _settle(t, 300);
+      }
       final handle = t.ensureSemantics();
+      await t.pump();
       expect(find.bySemanticsLabel('Increase price by ₹50'), findsOneWidget);
       expect(find.bySemanticsLabel('Decrease price by ₹50'), findsOneWidget);
       handle.dispose();

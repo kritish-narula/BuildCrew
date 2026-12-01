@@ -370,14 +370,14 @@ List<_Screen> _coreScreens() => [
       // ---- customer (Priya)
       _Screen('customer_home', _priya, () => CustomerShell(state: state)),
       _Screen('customer_bookings_open', _priya, () => CustomerShell(state: state), act: (t) async {
-        await _tap(t, _navIcon(Icons.receipt_long_outlined));
+        await _tap(t, _navIcon(Icons.assignment_outlined));
       }),
       _Screen('customer_bookings_ongoing', _priya, () => CustomerShell(state: state), act: (t) async {
-        await _tap(t, _navIcon(Icons.receipt_long_outlined));
+        await _tap(t, _navIcon(Icons.assignment_outlined));
         await _tap(t, find.byType(Tab).at(1));
       }),
       _Screen('customer_bookings_past', _priya, () => CustomerShell(state: state), act: (t) async {
-        await _tap(t, _navIcon(Icons.receipt_long_outlined));
+        await _tap(t, _navIcon(Icons.assignment_outlined));
         await _tap(t, find.byType(Tab).at(2));
       }),
       _Screen('customer_profile', _priya, () => CustomerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.person_outline_rounded)), scrollBottom: true),
@@ -503,7 +503,7 @@ List<_Screen> _extraScreens(String lang) => [
       _Screen('contractor_team_roster', _anil, () => TeamJobScreen(state: state, jobId: 't1'), scrollBottom: true),
       _Screen('contractor_team_hiring', _anil, () => TeamJobScreen(state: state, jobId: 't2'), scrollBottom: true),
       _Screen('worker_feed_team_job', _selvam, () => WorkerShell(state: state), scrollBottom: true),
-      _Screen('customer_scheduled_cards', _priya, () => CustomerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.receipt_long_outlined))),
+      _Screen('customer_scheduled_cards', _priya, () => CustomerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.assignment_outlined))),
       _Screen('customer_post_job_rules', _priya, () => PostJobScreen(state: state), act: (t) async {
         await _tap(t, find.byKey(const ValueKey('trademason'))); // trade first ...
         await _tap(t, find.byKey(const ValueKey('tplCompoundWall'))); // ... then one of its common jobs
@@ -652,7 +652,7 @@ List<_Screen> _imp1Screens() => [
       }),
       _Screen('i1_notification_prefs', _priya, () => NotificationPrefsScreen(state: state), scrollBottom: true),
       _Screen('i1_bookings_search', _priya, () => CustomerShell(state: state), act: (t) async {
-        await _tap(t, _navIcon(Icons.receipt_long_outlined));
+        await _tap(t, _navIcon(Icons.assignment_outlined));
         final f = find.byKey(const ValueKey('bookingSearch'));
         if (f.evaluate().isNotEmpty) await t.enterText(f, 'wall');
         await _pumpFor(t, 500);
