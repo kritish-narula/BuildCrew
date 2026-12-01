@@ -911,7 +911,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
             audioKey: w.audioKey,
             transcript: w.transcript.text.trim().isEmpty ? null : w.transcript.text.trim(),
             photoKeys: [for (final p in w.photos) if (w.keyOf[p] != null) w.keyOf[p]!],
-            override: w.aiOverride,
+            summaryOverride: w.aiOverride,
             index: _works.length > 1 ? i + 1 : null,
             onOverride: (t) => w.aiOverride = t,
           ),

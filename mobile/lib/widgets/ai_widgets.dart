@@ -149,12 +149,12 @@ class AiReviewCard extends StatefulWidget {
     this.audioKey,
     this.transcript,
     this.photoKeys = const [],
-    this.override,
+    this.summaryOverride,
     this.index,
   });
   final Api api;
   final String trade, text, lang, uiLang;
-  final String? audioKey, transcript, override;
+  final String? audioKey, transcript, summaryOverride;
   final List<String> photoKeys;
   final int? index;
   final ValueChanged<String?> onOverride;
@@ -173,7 +173,7 @@ class _AiReviewCardState extends State<AiReviewCard> {
   @override
   void initState() {
     super.initState();
-    _override = widget.override;
+    _override = widget.summaryOverride;
     _load();
   }
 
