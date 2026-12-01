@@ -922,7 +922,7 @@
   "tplMaterialCarryTitle": "Material uthana",
   "tplMaterialCarryText": "Eent, cement ki boriyan aur ret upar ki manzil tak pahunchane ke liye helper chahiye. Lagbhag 50 bori aur 1000 eent uthani hain.",
   "pjWhatKind": "Kis tarah ka kaam chahiye?",
-  "pjJobsFor": "{trade}: kya kaam karwana hai?",
+  "pjJobsFor": "{trade}: kya kaam karwana hai? (optional)",
   "pjOtherWork": "Doosra kaam — agle step mein batayein",
   "pjPickTradeFirst": "Common kaam dekhne ke liye upar se kaam ka type chuno.",
   "pjNeedJob": "{trade} ke liye koi kaam chuno, ya \"Doosra kaam\" chuno.",

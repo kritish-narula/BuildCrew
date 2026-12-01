@@ -215,9 +215,9 @@
   "hinglish": "Kis tarah ka kaam chahiye?"
  },
  "pjJobsFor": {
-  "en": "{trade}: what is the job?",
-  "hi": "{trade}: क्या काम करवाना है?",
-  "hinglish": "{trade}: kya kaam karwana hai?",
+  "en": "{trade}: what is the job? (optional)",
+  "hi": "{trade}: क्या काम करवाना है? (ज़रूरी नहीं)",
+  "hinglish": "{trade}: kya kaam karwana hai? (optional)",
   "placeholders": {
    "trade": "String"
   }

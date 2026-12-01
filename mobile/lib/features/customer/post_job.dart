@@ -142,10 +142,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       case 0:
         if (widget.team) return _works.isEmpty ? t((l) => l.pjNeedTrade) : null;
         if (_tradeSel.isEmpty) return t((l) => l.pjNeedTrade);
-        for (final tr in _tradeSel) {
-          if ((_jobPick[tr] ?? const <String>[]).isEmpty) return t((l) => l.pjNeedJob(tradeLabel(l, tr)));
-        }
-        return null;
+        return null; // picking a specific job is optional: a trade alone becomes one 'describe it yourself' card
       case 1:
         for (final (i, w) in _works.indexed) {
           if (w.photos.length < minPhotos) return t((l) => l.pjNeedPhotos(i + 1, minPhotos - w.photos.length));
@@ -262,7 +259,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
     final old = List<WorkDraft>.of(_works);
     _works.clear();
     for (final t in _tradeSel) {
-      for (final id in _jobPick[t] ?? const <String>[]) {
+      final picks = _jobPick[t] ?? const <String>[];
+      for (final id in picks.isEmpty ? const [otherJobId] : picks) {
         var w = old.where((x) => x.trade == t && x.tplId == id).firstOrNull;
         if (w != null) {
           old.remove(w);

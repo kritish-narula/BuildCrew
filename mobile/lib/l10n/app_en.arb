@@ -2595,7 +2595,7 @@
   "@tplMaterialCarryText": {},
   "pjWhatKind": "What kind of work?",
   "@pjWhatKind": {},
-  "pjJobsFor": "{trade}: what is the job?",
+  "pjJobsFor": "{trade}: what is the job? (optional)",
   "@pjJobsFor": {
     "placeholders": {
       "trade": {

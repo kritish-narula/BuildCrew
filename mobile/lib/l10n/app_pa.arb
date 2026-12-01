@@ -922,7 +922,7 @@
   "tplMaterialCarryTitle": "Material carrying",
   "tplMaterialCarryText": "I need helpers to carry bricks, cement bags and sand to the upper floor. About 50 bags and 1000 bricks need to be moved.",
   "pjWhatKind": "What kind of work?",
-  "pjJobsFor": "{trade}: what is the job?",
+  "pjJobsFor": "{trade}: what is the job? (optional)",
   "pjOtherWork": "Other work — I'll explain",
   "pjPickTradeFirst": "Choose a kind of work above to see the common jobs.",
   "pjNeedJob": "Pick a job for {trade}, or choose \"Other work\".",
