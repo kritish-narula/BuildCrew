@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/api.dart';
 import '../../core/app_state.dart';
@@ -8,6 +7,7 @@ import '../../core/poller.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/schedule.dart' show fmtDate;
 import '../customer/customer_job.dart';
 import '../worker/assignment_screen.dart';
 import '../worker/job_detail.dart';
@@ -58,7 +58,7 @@ String _when(String? iso) {
   if (t == null) return '';
   final now = DateTime.now();
   final today = t.year == now.year && t.month == now.month && t.day == now.day;
-  return today ? DateFormat('HH:mm').format(t) : DateFormat('d MMM, HH:mm').format(t);
+  return today ? fmtDate('HH:mm', t) : fmtDate('d MMM, HH:mm', t);
 }
 
 /// Opens a notification's deep link (`/job/:id`, `/assignment/:id?job=:jobId`, `/chat/:jobId/:withUser`).
@@ -180,7 +180,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   ]),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(_when(n['at'] as String?), style: const TextStyle(color: BC.inkFaint, fontSize: 12)),
+                                Text(_when(n['at'] as String?), style: const TextStyle(color: BC.inkMuted, fontSize: 12)),
                               ]),
                             ),
                           ),

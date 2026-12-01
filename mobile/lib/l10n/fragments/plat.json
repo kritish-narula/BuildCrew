@@ -6,7 +6,7 @@
   },
   "notifEmpty": {
     "en": "No notifications yet. Quotes, payments and messages will show up here.",
-    "hi": "अभी कोई सूचना नहीं। रेट, पेमेंट और संदेश यहाँ दिखेंगे।",
+    "hi": "अभी कोई सूचना नहीं। दाम, पेमेंट और संदेश यहाँ दिखेंगे।",
     "hinglish": "Abhi koi notification nahi. Quotes, payments aur messages yahan dikhenge."
   },
   "notifMarkAll": {
@@ -73,6 +73,7 @@
     "placeholders": {
       "done": "int",
       "total": "int"
-    }
+    },
+    "hinglish": "Payment {done}/{total} ho gaya. Agle worker ko pay karo."
   }
 }

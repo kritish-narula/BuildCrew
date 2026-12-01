@@ -48,7 +48,8 @@
   },
   "tlAutoRated": {
     "en": "Payment released automatically (no rating in 48 hours)",
-    "hi": "भुगतान अपने आप जारी हुआ (48 घंटे में रेटिंग नहीं मिली)"
+    "hi": "भुगतान अपने आप जारी हुआ (48 घंटे में रेटिंग नहीं मिली)",
+    "hinglish": "Payment apne aap release hua (48 ghante mein rating nahi mili)"
   },
   "tlDisputed": {
     "en": "Problem reported. BuildCrew support is looking into it",
@@ -57,11 +58,13 @@
   },
   "tlDisputeResolved": {
     "en": "Support decided. Payment settled",
-    "hi": "सहायता ने फ़ैसला किया। भुगतान हो गया"
+    "hi": "सहायता ने फ़ैसला किया। भुगतान हो गया",
+    "hinglish": "Support ne faisla kiya. Payment settle hua"
   },
   "tlRelCustomerChanged": {
     "en": "Customer chose another worker",
-    "hi": "ग्राहक ने दूसरा कारीगर चुना"
+    "hi": "ग्राहक ने दूसरा कारीगर चुना",
+    "hinglish": "Customer ne doosra worker chuna"
   },
   "tlRelCancelled": {
     "en": "Customer cancelled the job",
@@ -70,7 +73,8 @@
   },
   "tlRelWorkerWithdrew": {
     "en": "Worker stepped back from the job",
-    "hi": "कारीगर ने काम छोड़ दिया"
+    "hi": "कारीगर ने काम छोड़ दिया",
+    "hinglish": "Worker kaam se peeche hat gaya"
   },
   "tlRelNoShow": {
     "en": "Worker did not arrive",
@@ -104,11 +108,13 @@
   },
   "finishHint": {
     "en": "Add at least 1 photo of the finished work. The customer compares it with the “before” photos.",
-    "hi": "पूरे काम की कम से कम 1 फ़ोटो जोड़ें। ग्राहक इसे 'पहले' की फ़ोटो से मिलाएगा।"
+    "hi": "पूरे काम की कम से कम 1 फ़ोटो जोड़ें। ग्राहक इसे 'पहले' की फ़ोटो से मिलाएगा।",
+    "hinglish": "Pura hue kaam ki kam se kam 1 photo daalo. Customer use “pehle” wali photos se milata hai."
   },
   "finishNoteHint": {
     "en": "Note for the customer (optional)",
-    "hi": "ग्राहक के लिए नोट (ज़रूरी नहीं)"
+    "hi": "ग्राहक के लिए नोट (ज़रूरी नहीं)",
+    "hinglish": "Customer ke liye note (zaroori nahi)"
   },
   "finishSend": {
     "en": "Send: work finished",
@@ -145,7 +151,8 @@
   },
   "reworkCardSub": {
     "en": "Fix what the customer reported, take new photos and mark it done again.",
-    "hi": "ग्राहक ने जो बताया उसे ठीक करें, नई फ़ोटो लें और फिर से पूरा बताएँ।"
+    "hi": "ग्राहक ने जो बताया उसे ठीक करें, नई फ़ोटो लें और फिर से पूरा बताएँ।",
+    "hinglish": "Customer ne jo bataya use theek karo, nayi photos lo aur kaam dobara done mark karo."
   },
   "reworkCustomerSays": {
     "en": "Customer says",
@@ -156,11 +163,13 @@
     "hi": "अगर ग्राहक जवाब नहीं देता, तो {hours} घंटे में आपको अपने आप पैसा मिल जाएगा।",
     "placeholders": {
       "hours": "int"
-    }
+    },
+    "hinglish": "Customer jawab na de to aapko {hours} ghante mein apne aap payment mil jayega."
   },
   "autoPaidWorker": {
     "en": "The customer did not reply in 48 hours, so your payment was released automatically.",
-    "hi": "ग्राहक ने 48 घंटे में जवाब नहीं दिया, इसलिए आपका पैसा अपने आप जारी हो गया।"
+    "hi": "ग्राहक ने 48 घंटे में जवाब नहीं दिया, इसलिए आपका पैसा अपने आप जारी हो गया।",
+    "hinglish": "Customer ne 48 ghante mein jawab nahi diya, isliye aapka payment apne aap release ho gaya."
   },
   "workerDisputeBtn": {
     "en": "Customer not confirming or unfair? Report it",
@@ -178,7 +187,8 @@
   },
   "withdrawHireBody": {
     "en": "The customer is refunded and the job goes back to other workers. If the customer already paid, this counts as a strike against you.",
-    "hi": "ग्राहक को पैसे वापस मिलेंगे और काम दूसरे कारीगरों के पास जाएगा। अगर ग्राहक पैसा दे चुका है, तो यह आपके खिलाफ़ एक स्ट्राइक गिना जाएगा।"
+    "hi": "ग्राहक को पैसे वापस मिलेंगे और काम दूसरे कारीगरों के पास जाएगा। अगर ग्राहक पैसा दे चुका है, तो यह आपके खिलाफ़ एक स्ट्राइक गिना जाएगा।",
+    "hinglish": "Customer ka paisa wapas hoga aur job doosre workers ke paas chali jayegi. Customer pehle hi pay kar chuka ho to yeh aapke khilaaf strike gina jayega."
   },
   "withdrawHireConfirm": {
     "en": "Yes, step back",
@@ -191,14 +201,16 @@
   },
   "savedDoneOffline": {
     "en": "Saved on phone. “Work finished” will be sent when the network returns.",
-    "hi": "फ़ोन में सहेजा गया। नेटवर्क आते ही 'काम पूरा' भेज दिया जाएगा।"
+    "hi": "फ़ोन में सहेजा गया। नेटवर्क आते ही 'काम पूरा' भेज दिया जाएगा।",
+    "hinglish": "Phone mein save hua. Network aate hi “Kaam pura hua” bhej diya jayega."
   },
   "doneBannerCountdown": {
     "en": "Confirm or send back within {hours} h, otherwise payment releases automatically.",
     "hi": "{hours} घंटे के अंदर पुष्टि करें या वापस भेजें, वरना भुगतान अपने आप जारी हो जाएगा।",
     "placeholders": {
       "hours": "int"
-    }
+    },
+    "hinglish": "{hours} ghante ke andar confirm karo ya wapas bhejo, warna payment apne aap release ho jayega."
   },
   "compareTitle": {
     "en": "Before and after",
@@ -230,11 +242,13 @@
   },
   "sendBackNote": {
     "en": "Tell the worker what to fix (optional)",
-    "hi": "कारीगर को बताएँ क्या ठीक करना है (ज़रूरी नहीं)"
+    "hi": "कारीगर को बताएँ क्या ठीक करना है (ज़रूरी नहीं)",
+    "hinglish": "Worker ko batao kya theek karna hai (zaroori nahi)"
   },
   "sendBackPhotosHint": {
     "en": "Add photos of the problem (optional)",
-    "hi": "समस्या की फ़ोटो जोड़ें (ज़रूरी नहीं)"
+    "hi": "समस्या की फ़ोटो जोड़ें (ज़रूरी नहीं)",
+    "hinglish": "Problem ki photos daalo (zaroori nahi)"
   },
   "sendBackSubmit": {
     "en": "Send back",
@@ -250,7 +264,8 @@
   },
   "sendBackLast": {
     "en": "This is the last send-back. If you are still not happy, BuildCrew support will call you both and decide. Your money stays safe.",
-    "hi": "यह आख़िरी बार वापस भेजना है। फिर भी ठीक न हुआ तो BuildCrew सहायता दोनों को फ़ोन करके फ़ैसला करेगी। आपका पैसा सुरक्षित रहेगा।"
+    "hi": "यह आख़िरी बार वापस भेजना है। फिर भी ठीक न हुआ तो BuildCrew सहायता दोनों को फ़ोन करके फ़ैसला करेगी। आपका पैसा सुरक्षित रहेगा।",
+    "hinglish": "Yeh aakhri send-back hai. Phir bhi khush na hon to BuildCrew support aap dono ko call karke faisla karegi. Aapka paisa safe rahega."
   },
   "sendBackSupportSubmit": {
     "en": "Ask support to decide",
@@ -261,18 +276,21 @@
     "hi": "{name} को वापस भेज दिया। वे ठीक करके फिर से पूरा बताएँगे।",
     "placeholders": {
       "name": "String"
-    }
+    },
+    "hinglish": "{name} ko wapas bheja. Woh theek karke dobara done mark karenge."
   },
   "sentBackDisputed": {
     "en": "BuildCrew support will call you both. Your money stays safe in escrow until they decide.",
-    "hi": "BuildCrew सहायता आप दोनों को फ़ोन करेगी। फ़ैसले तक आपका पैसा एस्क्रो में सुरक्षित है।"
+    "hi": "BuildCrew सहायता आप दोनों को फ़ोन करेगी। फ़ैसले तक आपका पैसा एस्क्रो में सुरक्षित है।",
+    "hinglish": "BuildCrew support aap dono ko call karegi. Faisle tak aapka paisa escrow mein safe rahega."
   },
   "reworkWaiting": {
     "en": "Waiting for {name} to fix it",
     "hi": "{name} के ठीक करने का इंतज़ार है",
     "placeholders": {
       "name": "String"
-    }
+    },
+    "hinglish": "{name} ke theek karne ka intezaar"
   },
   "reworkWaitingSub": {
     "en": "Sent back (send-back {n} of {total}). You will see it here when the work is marked done again.",
@@ -280,11 +298,13 @@
     "placeholders": {
       "n": "int",
       "total": "int"
-    }
+    },
+    "hinglish": "Wapas bheja (send-back {n}/{total}). Kaam dobara done hote hi yahan dikhega."
   },
   "autoReleasedCustomer": {
     "en": "There was no reply for 48 hours, so payment was released to the worker automatically.",
-    "hi": "48 घंटे तक जवाब नहीं आया, इसलिए भुगतान अपने आप कारीगर को दे दिया गया।"
+    "hi": "48 घंटे तक जवाब नहीं आया, इसलिए भुगतान अपने आप कारीगर को दे दिया गया।",
+    "hinglish": "48 ghante tak jawab nahi aaya, isliye payment worker ko apne aap release ho gaya."
   },
   "noShowTitle": {
     "en": "Worker has not arrived",
@@ -293,7 +313,8 @@
   },
   "noShowSub": {
     "en": "The expected arrival time passed more than an hour ago.",
-    "hi": "पहुँचने का अनुमानित समय एक घंटे से ज़्यादा पहले बीत चुका है।"
+    "hi": "पहुँचने का अनुमानित समय एक घंटे से ज़्यादा पहले बीत चुका है।",
+    "hinglish": "Pahunchne ka expected time ek ghante se zyada pehle nikal gaya."
   },
   "noShowBtn": {
     "en": "Report: worker did not come",
@@ -302,18 +323,21 @@
   },
   "noShowConfirmBody": {
     "en": "You get a full refund and the job goes back to other workers.",
-    "hi": "आपको पूरा पैसा वापस मिलेगा और काम दूसरे कारीगरों के पास जाएगा।"
+    "hi": "आपको पूरा पैसा वापस मिलेगा और काम दूसरे कारीगरों के पास जाएगा।",
+    "hinglish": "Aapko poora refund milega aur job doosre workers ke paas chali jayegi."
   },
   "noShowDone": {
     "en": "Reported. {refund} refunded. The job is open for new quotes.",
     "hi": "बता दिया गया। {refund} वापस किए गए। काम नए दामों के लिए खुला है।",
     "placeholders": {
       "refund": "String"
-    }
+    },
+    "hinglish": "Report ho gaya. {refund} refund hua. Job naye quotes ke liye khuli hai."
   },
   "noShowDoneFree": {
     "en": "Reported. The job is open for new quotes.",
-    "hi": "बता दिया गया। काम नए दामों के लिए खुला है।"
+    "hi": "बता दिया गया। काम नए दामों के लिए खुला है।",
+    "hinglish": "Report ho gaya. Job naye quotes ke liye khuli hai."
   },
   "changeWorker": {
     "en": "Choose another worker",
@@ -322,22 +346,26 @@
   },
   "changeWorkerBody": {
     "en": "If you already paid, you get a full refund. The job goes back to other workers' quotes.",
-    "hi": "अगर आप पैसा दे चुके हैं, तो पूरा वापस मिलेगा। काम दूसरे कारीगरों के दामों पर वापस जाएगा।"
+    "hi": "अगर आप पैसा दे चुके हैं, तो पूरा वापस मिलेगा। काम दूसरे कारीगरों के दामों पर वापस जाएगा।",
+    "hinglish": "Aap pehle pay kar chuke hain to poora refund milega. Job doosre workers ke quotes ke liye wapas khul jayegi."
   },
   "changeWorkerDone": {
     "en": "The job is open again. Pick another quote.",
-    "hi": "काम फिर से खुल गया। दूसरा दाम चुनें।"
+    "hi": "काम फिर से खुल गया। दूसरा दाम चुनें।",
+    "hinglish": "Job phir se khuli hai. Doosra quote chuno."
   },
   "cancelHireBody": {
     "en": "If you already paid, you get a full refund.",
-    "hi": "अगर आप पैसा दे चुके हैं, तो पूरा वापस मिलेगा।"
+    "hi": "अगर आप पैसा दे चुके हैं, तो पूरा वापस मिलेगा।",
+    "hinglish": "Aap pehle pay kar chuke hain to poora refund milega."
   },
   "cancelledRefund": {
     "en": "Job cancelled. {refund} refunded in full.",
     "hi": "काम रद्द हुआ। {refund} पूरे वापस किए गए।",
     "placeholders": {
       "refund": "String"
-    }
+    },
+    "hinglish": "Job cancel hui. {refund} poora refund hua."
   },
   "cancelledFree": {
     "en": "Job cancelled.",
@@ -346,7 +374,8 @@
   },
   "workerSuspendedBanner": {
     "en": "This worker's account is on hold. Please choose another worker.",
-    "hi": "इस कारीगर का खाता रोका गया है। कृपया दूसरा कारीगर चुनें।"
+    "hi": "इस कारीगर का खाता रोका गया है। कृपया दूसरा कारीगर चुनें।",
+    "hinglish": "Is worker ka account hold par hai. Kripya doosra worker chuno."
   },
   "noQuotesTitle": {
     "en": "No quotes in 24 hours",
@@ -374,7 +403,8 @@
   },
   "demoSkipEta": {
     "en": "Demo: skip 2 hours (arrival time passes)",
-    "hi": "डेमो: 2 घंटे आगे बढ़ाएँ (पहुँचने का समय निकल जाए)"
+    "hi": "डेमो: 2 घंटे आगे बढ़ाएँ (पहुँचने का समय निकल जाए)",
+    "hinglish": "Demo: 2 ghante aage badhao (pahunchne ka time nikal jaye)"
   },
   "demoSkipSupport": {
     "en": "Demo: let support decide",
@@ -382,7 +412,8 @@
   },
   "reportedSnack": {
     "en": "Reported. Our team will contact you.",
-    "hi": "बता दिया गया। हमारी टीम आपसे संपर्क करेगी।"
+    "hi": "बता दिया गया। हमारी टीम आपसे संपर्क करेगी।",
+    "hinglish": "Report ho gaya. Hamari team aapse sampark karegi."
   },
   "chatClosedBar": {
     "en": "This chat is closed. The job went to another worker.",
@@ -391,74 +422,91 @@
   },
   "errJobClosed": {
     "en": "This job is not open for this any more.",
-    "hi": "यह काम अब इसके लिए खुला नहीं है।"
+    "hi": "यह काम अब इसके लिए खुला नहीं है।",
+    "hinglish": "Yeh job ab iske liye khuli nahi hai."
   },
   "errHireCancelled": {
     "en": "This hire is no longer active. Please open the job again.",
-    "hi": "यह काम अब इस कारीगर के साथ नहीं है। कृपया काम फिर से खोलें।"
+    "hi": "यह काम अब इस कारीगर के साथ नहीं है। कृपया काम फिर से खोलें।",
+    "hinglish": "Yeh hire ab active nahi hai. Kripya job dobara kholo."
   },
   "errJobDisputed": {
     "en": "This job is under review by BuildCrew support. Money stays safe until it is resolved.",
-    "hi": "यह काम BuildCrew सहायता की जाँच में है। फ़ैसले तक पैसा सुरक्षित रहेगा।"
+    "hi": "यह काम BuildCrew सहायता की जाँच में है। फ़ैसले तक पैसा सुरक्षित रहेगा।",
+    "hinglish": "Yeh job BuildCrew support ke review mein hai. Faisle tak paisa safe rahega."
   },
   "errProofRequired": {
     "en": "Add at least 1 photo of the finished work.",
-    "hi": "पूरे हुए काम की कम से कम 1 फ़ोटो जोड़ें।"
+    "hi": "पूरे हुए काम की कम से कम 1 फ़ोटो जोड़ें।",
+    "hinglish": "Pura hue kaam ki kam se kam 1 photo daalo."
   },
   "errNothingToSendBack": {
     "en": "There is nothing to send back right now.",
-    "hi": "अभी वापस भेजने के लिए कुछ नहीं है।"
+    "hi": "अभी वापस भेजने के लिए कुछ नहीं है।",
+    "hinglish": "Abhi wapas bhejne ke liye kuch nahi hai."
   },
   "errJobStarted": {
     "en": "Work has already started, so this cannot be cancelled here.",
-    "hi": "काम शुरू हो चुका है, इसलिए यहाँ रद्द नहीं हो सकता।"
+    "hi": "काम शुरू हो चुका है, इसलिए यहाँ रद्द नहीं हो सकता।",
+    "hinglish": "Kaam shuru ho chuka hai, isliye yahan cancel nahi ho sakta."
   },
   "errJobStartedDispute": {
     "en": "Work has started. Please report a problem and BuildCrew support will help.",
-    "hi": "काम शुरू हो चुका है। कृपया 'समस्या बताएँ' दबाएँ, BuildCrew सहायता मदद करेगी।"
+    "hi": "काम शुरू हो चुका है। कृपया 'समस्या बताएँ' दबाएँ, BuildCrew सहायता मदद करेगी।",
+    "hinglish": "Kaam shuru ho chuka hai. Problem report karo, BuildCrew support madad karegi."
   },
   "errNoShowTooEarly": {
     "en": "You can report this in {minutes} min. Please give the worker a little more time.",
     "hi": "आप {minutes} मिनट बाद बता सकते हैं। कारीगर को थोड़ा और समय दें।",
     "placeholders": {
       "minutes": "String"
-    }
+    },
+    "hinglish": "Aap {minutes} minute baad report kar sakte hain. Worker ko thoda aur time do."
   },
   "errNudgeTooSoon": {
     "en": "You already reminded workers. Please try again later.",
-    "hi": "आप कारीगरों को याद दिला चुके हैं। थोड़ी देर बाद फिर कोशिश करें।"
+    "hi": "आप कारीगरों को याद दिला चुके हैं। थोड़ी देर बाद फिर कोशिश करें।",
+    "hinglish": "Aap workers ko pehle hi yaad dila chuke hain. Thodi der baad dobara try karo."
   },
   "errDateInPast": {
     "en": "The start date cannot be in the past.",
-    "hi": "शुरू होने की तारीख बीती हुई नहीं हो सकती।"
+    "hi": "शुरू होने की तारीख बीती हुई नहीं हो सकती।",
+    "hinglish": "Shuru hone ki date beeti hui nahi ho sakti."
   },
   "errDateTooFar": {
     "en": "Please choose a date within the next year.",
-    "hi": "कृपया अगले एक साल के भीतर की तारीख चुनें।"
+    "hi": "कृपया अगले एक साल के भीतर की तारीख चुनें।",
+    "hinglish": "Agle ek saal ke andar ki date chuno."
   },
   "errChatClosed": {
     "en": "This chat is closed. The job went to another worker.",
-    "hi": "यह चैट बंद है। यह काम दूसरे कारीगर को मिल गया है।"
+    "hi": "यह चैट बंद है। यह काम दूसरे कारीगर को मिल गया है।",
+    "hinglish": "Yeh chat band hai. Job doosre worker ke paas chali gayi."
   },
   "errTooEarlyDispute": {
     "en": "You can report a problem after you start the work.",
-    "hi": "काम शुरू करने के बाद ही समस्या बता सकते हैं।"
+    "hi": "काम शुरू करने के बाद ही समस्या बता सकते हैं।",
+    "hinglish": "Kaam shuru hone ke baad aap problem report kar sakte hain."
   },
   "errPaymentNotHeld": {
     "en": "The payment is not in escrow, so there is nothing to protect.",
-    "hi": "भुगतान एस्क्रो में नहीं है।"
+    "hi": "भुगतान एस्क्रो में नहीं है।",
+    "hinglish": "Payment escrow mein nahi hai, isliye bachane ko kuch nahi hai."
   },
   "errAlreadyRated": {
     "en": "The rating is already done (or payment was released automatically).",
-    "hi": "रेटिंग हो चुकी है (या भुगतान अपने आप जारी हो गया है)।"
+    "hi": "रेटिंग हो चुकी है (या भुगतान अपने आप जारी हो गया है)।",
+    "hinglish": "Rating ho chuki hai (ya payment apne aap release ho gaya)."
   },
   "errPaymentPending": {
     "en": "The customer has not paid yet. Work starts after payment.",
-    "hi": "ग्राहक ने अभी भुगतान नहीं किया। भुगतान के बाद काम शुरू होगा।"
+    "hi": "ग्राहक ने अभी भुगतान नहीं किया। भुगतान के बाद काम शुरू होगा।",
+    "hinglish": "Customer ne abhi pay nahi kiya. Kaam payment ke baad shuru hoga."
   },
   "errValidation": {
     "en": "Some details are missing or wrong. Please check and try again.",
-    "hi": "कुछ जानकारी छूटी या गलत है। कृपया जाँचकर फिर कोशिश करें।"
+    "hi": "कुछ जानकारी छूटी या गलत है। कृपया जाँचकर फिर कोशिश करें।",
+    "hinglish": "Kuch details kam ya galat hain. Check karke dobara try karo."
   },
   "errTooManyPhotos": {
     "en": "Maximum 5 photos.",
@@ -466,10 +514,12 @@
   },
   "errAccountSuspended": {
     "en": "Your account is on hold. Please call support.",
-    "hi": "आपका खाता रोका गया है। कृपया सहायता को फ़ोन करें।"
+    "hi": "आपका खाता रोका गया है। कृपया सहायता को फ़ोन करें।",
+    "hinglish": "Aapka account hold par hai. Kripya support ko call karo."
   },
   "errJobNotCompleted": {
     "en": "Mark the work as done first.",
-    "hi": "पहले काम पूरा करें।"
+    "hi": "पहले काम पूरा करें।",
+    "hinglish": "Pehle kaam ko done mark karo."
   }
 }

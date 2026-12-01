@@ -22,7 +22,7 @@
   },
   "cxStepQuotes": {
     "en": "Quotes",
-    "hi": "कोट"
+    "hi": "दाम"
   },
   "cxStepHire": {
     "en": "Hire & pay",
@@ -42,7 +42,7 @@
   },
   "cxPrWaitingQuotes": {
     "en": "Waiting for quotes",
-    "hi": "कोट का इंतज़ार",
+    "hi": "दाम का इंतज़ार",
     "hinglish": "Quotes ka intezaar"
   },
   "cxPrWaitingNext": {
@@ -52,10 +52,11 @@
   },
   "cxPrQuotesReady": {
     "en": "{n, plural, =1{1 quote is ready} other{{n} quotes are ready}}",
-    "hi": "{n, plural, =1{1 कोट आ गया} other{{n} कोट आ गए}}",
+    "hi": "{n, plural, =1{1 दाम आ गया} other{{n} दाम आ गए}}",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "{n, plural, =1{1 quote aa gaya} other{{n} quotes aa gaye}}"
   },
   "cxPrQuotesNext": {
     "en": "Compare them and pick one worker.",
@@ -64,7 +65,8 @@
   },
   "cxPrPayNext": {
     "en": "Pay now. Your money stays safe with BuildCrew until the work is done.",
-    "hi": "अभी पेमेंट करें। काम पूरा होने तक आपका पैसा BuildCrew के पास सुरक्षित रहता है।"
+    "hi": "अभी पेमेंट करें। काम पूरा होने तक आपका पैसा BuildCrew के पास सुरक्षित रहता है।",
+    "hinglish": "Ab pay karo. Kaam hone tak aapka paisa BuildCrew ke paas safe rehta hai."
   },
   "cxPrComingSoon": {
     "en": "{name} will come soon",
@@ -75,11 +77,13 @@
   },
   "cxPrComingNext": {
     "en": "You will see the distance and arrival time here.",
-    "hi": "दूरी और पहुँचने का समय यहीं दिखेगा।"
+    "hi": "दूरी और पहुँचने का समय यहीं दिखेगा।",
+    "hinglish": "Yahan aapko doori aur pahunchne ka time dikhega."
   },
   "cxPrArrivingNext": {
     "en": "When the worker arrives, tell them the 4-digit start code.",
-    "hi": "पहुँचने पर कारीगर को 4 अंकों का स्टार्ट कोड बताएँ।"
+    "hi": "पहुँचने पर कारीगर को 4 अंकों का स्टार्ट कोड बताएँ।",
+    "hinglish": "Worker ke pahunchne par unhe 4 ank ka start code batao."
   },
   "cxPrWorking": {
     "en": "{name} is working",
@@ -90,7 +94,8 @@
   },
   "cxPrWorkingNext": {
     "en": "When the work is done, you will check it and pay.",
-    "hi": "काम पूरा होने पर आप जाँचेंगे और पेमेंट करेंगे।"
+    "hi": "काम पूरा होने पर आप जाँचेंगे और पेमेंट करेंगे।",
+    "hinglish": "Kaam hone par aap use check karoge aur pay karoge."
   },
   "cxPrFixing": {
     "en": "{name} is fixing it",
@@ -101,7 +106,8 @@
   },
   "cxPrFixingNext": {
     "en": "You will check the work again when it is done.",
-    "hi": "काम पूरा होने पर आप उसे फिर से जाँचेंगे।"
+    "hi": "काम पूरा होने पर आप उसे फिर से जाँचेंगे।",
+    "hinglish": "Kaam dobara hone par aap use phir se check karoge."
   },
   "cxPrCheck": {
     "en": "Check {name}'s work",
@@ -112,7 +118,8 @@
   },
   "cxPrCheckNext": {
     "en": "Happy? Confirm and rate to pay. Not happy? Send it back.",
-    "hi": "ठीक है? पुष्टि करें और रेटिंग दें। ठीक नहीं? वापस भेजें।"
+    "hi": "ठीक है? पुष्टि करें और रेटिंग दें। ठीक नहीं? वापस भेजें।",
+    "hinglish": "Theek hai? Confirm karo aur rating do. Theek nahi? Wapas bhejo."
   },
   "cxPrRate": {
     "en": "Rate {name} to pay",
@@ -123,11 +130,13 @@
   },
   "cxPrRateNext": {
     "en": "Your rating sends the money to the worker.",
-    "hi": "आपकी रेटिंग से पैसा कारीगर को मिलेगा।"
+    "hi": "आपकी रेटिंग से पैसा कारीगर को मिलेगा।",
+    "hinglish": "Aapki rating se paisa worker ko milta hai."
   },
   "cxPrDoneNext": {
     "en": "Your receipt and guarantee are below. Need the same work again? Hire again.",
-    "hi": "रसीद और गारंटी नीचे हैं। वही काम फिर चाहिए? दोबारा हायर करें।"
+    "hi": "रसीद और गारंटी नीचे हैं। वही काम फिर चाहिए? दोबारा हायर करें।",
+    "hinglish": "Receipt aur guarantee neeche hain. Wahi kaam phir chahiye? Dobara hire karo."
   },
   "cxPrDisputed": {
     "en": "Problem reported",
@@ -135,7 +144,8 @@
   },
   "cxPrDisputedNext": {
     "en": "Our team will contact you within 24 hours. Your money stays safe.",
-    "hi": "हमारी टीम 24 घंटे में आपसे बात करेगी। आपका पैसा सुरक्षित है।"
+    "hi": "हमारी टीम 24 घंटे में आपसे बात करेगी। आपका पैसा सुरक्षित है।",
+    "hinglish": "Hamari team 24 ghante ke andar aapse sampark karegi. Aapka paisa safe hai."
   },
   "cxBestMatch": {
     "en": "Best match",
@@ -143,7 +153,8 @@
   },
   "cxBestMatchInfo": {
     "en": "Best match looks at a fair price, rating, jobs done, distance, police verification, skill level and how fast the worker replied. The cheapest quote is not always the best one.",
-    "hi": "\"सबसे बढ़िया\" में सही दाम, रेटिंग, किए गए काम, दूरी, पुलिस वेरिफ़िकेशन, स्किल लेवल और जवाब की रफ़्तार देखी जाती है। सबसे सस्ता कोट हमेशा सबसे अच्छा नहीं होता।"
+    "hi": "\"सबसे बढ़िया\" में सही दाम, रेटिंग, किए गए काम, दूरी, पुलिस वेरिफ़िकेशन, स्किल लेवल और जवाब की रफ़्तार देखी जाती है। सबसे सस्ता दाम हमेशा सबसे अच्छा नहीं होता।",
+    "hinglish": "Best match mein sahi rate, rating, kiye gaye kaam, doori, police verification, skill level aur worker ne kitni jaldi jawab diya yeh dekha jata hai. Sabse sasta quote hamesha sabse achha nahi hota."
   },
   "cxCanComeToday": {
     "en": "Can come today",
@@ -167,17 +178,18 @@
   },
   "cxNoQuotesYet": {
     "en": "No quotes yet",
-    "hi": "अभी कोई कोट नहीं",
+    "hi": "अभी कोई दाम नहीं",
     "hinglish": "Abhi koi quote nahi"
   },
   "cxQuoteTipsTitle": {
     "en": "Get quotes faster",
-    "hi": "जल्दी कोट पाएँ",
+    "hi": "जल्दी दाम पाएँ",
     "hinglish": "Jaldi quotes paayein"
   },
   "cxQuoteTips": {
     "en": "Add a voice note and more photos, keep the date flexible, and remind nearby workers. You can also share the job with workers you know.",
-    "hi": "आवाज़ में बताएँ और ज़्यादा फ़ोटो जोड़ें, तारीख़ थोड़ी लचीली रखें और आस-पास के कारीगरों को याद दिलाएँ। जान-पहचान के कारीगरों को जॉब शेयर भी कर सकते हैं।"
+    "hi": "आवाज़ में बताएँ और ज़्यादा फ़ोटो जोड़ें, तारीख़ थोड़ी लचीली रखें और आस-पास के कारीगरों को याद दिलाएँ। जान-पहचान के कारीगरों को जॉब शेयर भी कर सकते हैं।",
+    "hinglish": "Voice note aur zyada photos daalo, date flexible rakho, aur paas ke workers ko yaad dilao. Jaan-pehchaan ke workers ko job share bhi kar sakte ho."
   },
   "cxShareJob": {
     "en": "Share job",
@@ -189,11 +201,13 @@
     "placeholders": {
       "trades": "String",
       "place": "String"
-    }
+    },
+    "hinglish": "{place} mein {trades} ka kaam chahiye. BuildCrew app par apna rate bhejo."
   },
   "cxCancelOpenBody": {
     "en": "Workers who quoted will be told. You can post the job again any time.",
-    "hi": "जिन कारीगरों ने कोट भेजा है उन्हें बता दिया जाएगा। आप जॉब दोबारा डाल सकते हैं।"
+    "hi": "जिन कारीगरों ने दाम भेजा है उन्हें बता दिया जाएगा। आप जॉब दोबारा डाल सकते हैं।",
+    "hinglish": "Jin workers ne quote diya unhe bata diya jayega. Aap job kabhi bhi dobara daal sakte ho."
   },
   "cxQuickStart": {
     "en": "Pick a common job",
@@ -201,7 +215,8 @@
   },
   "cxOrPickTrade": {
     "en": "Or choose the kind of work",
-    "hi": "या काम का प्रकार चुनें"
+    "hi": "या काम का प्रकार चुनें",
+    "hinglish": "Ya kaam ka type chuno"
   },
   "cxSeeExample": {
     "en": "See an example",
@@ -209,14 +224,16 @@
   },
   "cxPickSeveral": {
     "en": "Choose photos from gallery",
-    "hi": "गैलरी से फ़ोटो चुनें"
+    "hi": "गैलरी से फ़ोटो चुनें",
+    "hinglish": "Gallery se photos chuno"
   },
   "cxPickSeveralSub": {
     "en": "You can pick up to {n} at once",
     "hi": "एक साथ {n} तक चुन सकते हैं",
     "placeholders": {
       "n": "int"
-    }
+    },
+    "hinglish": "Ek baar mein {n} tak chun sakte ho"
   },
   "cxExTitle": {
     "en": "A good job post",
@@ -228,11 +245,13 @@
   },
   "cxExPhoto2": {
     "en": "Photo 2: close-up of the leak",
-    "hi": "फ़ोटो 2: लीक की पास से फ़ोटो"
+    "hi": "फ़ोटो 2: लीक की पास से फ़ोटो",
+    "hinglish": "Photo 2: leak ki close-up"
   },
   "cxExText": {
     "en": "Kitchen tap leaks all day, water drips under the sink too. The tap is about 5 years old. Please check the pipe and change the tap if needed.",
-    "hi": "रसोई का नल दिनभर टपकता है, सिंक के नीचे भी पानी गिरता है। नल करीब 5 साल पुराना है। पाइप देखें और ज़रूरत हो तो नल बदलें।"
+    "hi": "रसोई का नल दिनभर टपकता है, सिंक के नीचे भी पानी गिरता है। नल करीब 5 साल पुराना है। पाइप देखें और ज़रूरत हो तो नल बदलें।",
+    "hinglish": "Kitchen ka nal din bhar tapakta hai, sink ke neeche bhi paani girta hai. Nal lagbhag 5 saal purana hai. Kripya pipe check karo aur zaroorat ho to nal badlo."
   },
   "cxExVoice": {
     "en": "Voice note 0:20",
@@ -261,7 +280,8 @@
   },
   "cxTeamEmptyHint": {
     "en": "Post a team job to hire masons, helpers and more for your site.",
-    "hi": "अपनी साइट के लिए मिस्त्री, हेल्पर आदि की टीम जॉब डालें।"
+    "hi": "अपनी साइट के लिए मिस्त्री, हेल्पर आदि की टीम जॉब डालें।",
+    "hinglish": "Site ke liye mason, helper aur aur bhi hire karne ke liye team job post karo."
   },
   "tplTapLeakTitle": {
     "en": "Tap leaking",

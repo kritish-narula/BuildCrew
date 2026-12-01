@@ -40,12 +40,12 @@
   },
   "imp1JobChanged": {
     "en": "Job changed after your quote",
-    "hi": "आपके रेट के बाद काम में बदलाव हुआ",
+    "hi": "आपके दाम के बाद काम में बदलाव हुआ",
     "hinglish": "Aapke rate ke baad job mein badlav hua"
   },
   "imp1JobChangedSub": {
     "en": "The customer edited this job. Check the details, then update your price or withdraw your quote.",
-    "hi": "ग्राहक ने इस काम में बदलाव किया है। जानकारी देखें, फिर अपना रेट अपडेट करें या वापस लें।",
+    "hi": "ग्राहक ने इस काम में बदलाव किया है। जानकारी देखें, फिर अपना दाम अपडेट करें या वापस लें।",
     "hinglish": "Customer ne job mein badlav kiya hai. Details dekho, phir apna rate update karo ya wapas lo."
   },
   "imp1EditJob": {
@@ -60,7 +60,7 @@
   },
   "imp1EditToldQuoted": {
     "en": "{n, plural, =1{1 worker has already quoted. They will be told to check the job before their price stands.} other{{n} workers have already quoted. They will be told to check the job before their price stands.}}",
-    "hi": "{n} कारीगर रेट भेज चुके हैं। उन्हें बताया जाएगा कि रेट पक्का करने से पहले काम देख लें।",
+    "hi": "{n} कारीगर दाम भेज चुके हैं। उन्हें बताया जाएगा कि दाम पक्का करने से पहले काम देख लें।",
     "hinglish": "{n} workers rate bhej chuke hain. Unhe bataya jayega ki rate pakka karne se pehle job dekh lein.",
     "placeholders": {
       "n": "int"
@@ -109,12 +109,12 @@
   },
   "imp1Compare": {
     "en": "Compare quotes",
-    "hi": "रेट की तुलना करें",
+    "hi": "दाम की तुलना करें",
     "hinglish": "Rate compare karo"
   },
   "imp1CmpPrice": {
     "en": "Price",
-    "hi": "रेट",
+    "hi": "दाम",
     "hinglish": "Rate"
   },
   "imp1CmpRating": {
@@ -230,12 +230,12 @@
   },
   "imp1CatQuotes": {
     "en": "Quotes & hiring",
-    "hi": "रेट और काम पर रखना",
+    "hi": "दाम और काम पर रखना",
     "hinglish": "Quotes aur hiring"
   },
   "imp1CatQuotesSub": {
     "en": "New quotes, hires and changes to a job",
-    "hi": "नए रेट, हायर और काम में बदलाव",
+    "hi": "नए दाम, हायर और काम में बदलाव",
     "hinglish": "Naye quotes, hires aur job mein badlav"
   },
   "imp1CatWork": {

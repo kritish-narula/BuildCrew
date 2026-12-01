@@ -279,7 +279,7 @@
   },
   "i2PriceUp": {
     "en": "Increase price by ₹{n}",
-    "hi": "रेट ₹{n} बढ़ाएँ",
+    "hi": "दाम ₹{n} बढ़ाएँ",
     "hinglish": "Rate ₹{n} badhayein",
     "placeholders": {
       "n": "int"
@@ -287,7 +287,7 @@
   },
   "i2PriceDown": {
     "en": "Decrease price by ₹{n}",
-    "hi": "रेट ₹{n} घटाएँ",
+    "hi": "दाम ₹{n} घटाएँ",
     "hinglish": "Rate ₹{n} ghatayein",
     "placeholders": {
       "n": "int"
@@ -376,12 +376,12 @@
   },
   "i2WalkCustomer2T": {
     "en": "Compare quotes and choose",
-    "hi": "रेट देखें और चुनें",
+    "hi": "दाम देखें और चुनें",
     "hinglish": "Rate dekhein aur chunein"
   },
   "i2WalkCustomer2B": {
     "en": "Verified workers send their price. Compare rating, price and distance, then pick one.",
-    "hi": "जाँचे हुए कारीगर अपना रेट भेजते हैं। रेटिंग, रेट और दूरी देखकर एक चुनें।",
+    "hi": "जाँचे हुए कारीगर अपना दाम भेजते हैं। रेटिंग, दाम और दूरी देखकर एक चुनें।",
     "hinglish": "Jaanche hue kaarigar apna rate bhejte hain. Rating, rate aur doori dekhkar ek chunein."
   },
   "i2WalkCustomer3T": {
@@ -406,12 +406,12 @@
   },
   "i2WalkWorker2T": {
     "en": "Send your price",
-    "hi": "अपना रेट भेजें",
+    "hi": "अपना दाम भेजें",
     "hinglish": "Apna rate bhejein"
   },
   "i2WalkWorker2B": {
     "en": "Type your price or say it out loud. The fair price guide helps you quote right.",
-    "hi": "अपना रेट लिखें या बोलकर बताएँ। सही रेट की सलाह आपकी मदद करती है।",
+    "hi": "अपना दाम लिखें या बोलकर बताएँ। सही दाम की सलाह आपकी मदद करती है।",
     "hinglish": "Apna rate likhein ya bolkar batayein. Sahi rate ki salah aapki madad karti hai."
   },
   "i2WalkWorker3T": {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 
@@ -105,5 +106,16 @@ class Poller with WidgetsBindingObserver {
     _sync = null;
     if (_started) WidgetsBinding.instance.removeObserver(this);
     _started = false;
+  }
+}
+
+/// True when two API payloads (JSON maps / lists) are identical. Pollers use it to skip `setState` — and so a rebuild of a
+/// whole screen of cards — when a tick brought back exactly what is already shown.
+bool sameData(Object? a, Object? b) {
+  if (a == null || b == null) return false;
+  try {
+    return jsonEncode(a) == jsonEncode(b);
+  } catch (_) {
+    return false;
   }
 }

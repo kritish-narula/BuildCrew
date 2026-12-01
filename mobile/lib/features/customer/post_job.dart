@@ -100,6 +100,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
   String get _lang => widget.state.language ?? 'hi';
 
+  /// What the customer has entered so far; compared with [_baseline] (taken after the pre-fill of "Hire again" / "Post again")
+  /// so Back asks before throwing typed text, photos or a voice note away.
+  String? _baseline;
+  String _sig() =>
+      '${_tradeSel.join(",")}|${[for (final w in _works) '${w.trade}:${w.text.text}:${w.photos.length}:${w.audio != null}'].join(";")}|${_area.text}|${_address.text}';
+  bool get _dirty => _baseline != null && _sig() != _baseline;
+
   /// The API's date field (yyyy-MM-dd). Never shown to anyone.
   static String _ymd(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -108,6 +115,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _baseline = _sig();
+    });
     _step = widget.initialStep;
     final rp = widget.repost;
     if (rp != null) {
@@ -538,9 +548,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
     final titles = [widget.team ? l.teamStepTrades : l.stepWhatWork, l.stepDescribe, l.stepWhereWhen, widget.team ? l.teamStepWages : l.stepFairPrice];
     final reason = _blockReason(l);
     return PopScope(
-      canPop: _step == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
+      canPop: _step == 0 && !_dirty && !_posting,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || _posting) return;
+        if (_step == 0) {
+          if (await confirmDiscard(context) && mounted) Navigator.of(context).pop();
+          return;
+        }
         setState(() {
           _step--;
           if (_step == 0 && !widget.team) _syncSelFromWorks();

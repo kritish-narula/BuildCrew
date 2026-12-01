@@ -247,7 +247,15 @@ class _EditJobScreenState extends State<EditJobScreen> {
     final l = L.of(context);
     final reason = _blockReason(l);
     final quoted = ((_job['bids'] as List?) ?? const []).cast<Json>().where((b) => b['status'] == 'pending').length;
-    return Scaffold(
+    return PopScope(
+      canPop: false, // decided in the callback: typing does not rebuild this widget, so a build-time flag would go stale
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || _saving) return;
+        if (!_dirty || (await confirmDiscard(context) && mounted)) {
+          if (mounted) Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(title: Text(l.imp1EditJob)),
       body: Column(children: [
         Expanded(
@@ -277,6 +285,7 @@ class _EditJobScreenState extends State<EditJobScreen> {
           ),
         ),
       ]),
+      ),
     );
   }
 

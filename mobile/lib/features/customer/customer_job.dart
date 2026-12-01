@@ -73,12 +73,17 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
     if (mounted && state.user?.id != _uid) Navigator.of(context).maybePop();
   }
 
+  DateTime? _shownAt; // when [_job] was last pushed into the UI
+
   Future<void> _load({bool silent = false}) async {
     final seq = ++_seq;
     try {
       final j = await state.api.customerJob(widget.jobId);
       if (!mounted || seq < _applied) return;
       _applied = seq;
+      final fresh = _shownAt != null && DateTime.now().difference(_shownAt!) < const Duration(seconds: 20);
+      if (silent && _error == null && fresh && sameData(j, _job)) return; // nothing new: no rebuild of the whole screen
+      _shownAt = DateTime.now();
       setState(() {
         _job = j;
         _error = null;

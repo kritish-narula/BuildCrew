@@ -312,7 +312,7 @@ class LabourCardScreen extends StatelessWidget {
                 const SizedBox(height: 22),
                 Text(c['name'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.headlineMedium!.copyWith(color: Colors.white)),
                 Text(trades.map((t) => tradeLabel(l, t)).join(' · '),
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall!.copyWith(color: BC.pending)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall!.copyWith(color: BC.pendingInk)),
                 const SizedBox(height: 20),
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   _CardStat(value: '★ ${(c['rating'] as num).toStringAsFixed(1)}', label: l.rating),

@@ -5,7 +5,8 @@
   },
   "roleContractorSub": {
     "en": "Hire a whole team for a site: masons, helpers and more",
-    "hi": "साइट के लिए पूरी टीम रखें: राजमिस्त्री, हेल्पर और बहुत कुछ"
+    "hi": "साइट के लिए पूरी टीम रखें: राजमिस्त्री, हेल्पर और बहुत कुछ",
+    "hinglish": "Site ke liye poori team hire karo: mason, helper aur bahut kuch"
   },
   "slotMorning": {
     "en": "Morning 8–11",
@@ -29,11 +30,13 @@
   },
   "schedNoSlotsToday": {
     "en": "No time left today. Pick tomorrow or another day.",
-    "hi": "आज का समय निकल गया। कल या कोई और दिन चुनें।"
+    "hi": "आज का समय निकल गया। कल या कोई और दिन चुनें।",
+    "hinglish": "Aaj ka time nikal gaya. Kal ya koi aur din chuno."
   },
   "pjNeedTrade": {
     "en": "Pick at least one kind of work to continue.",
-    "hi": "आगे बढ़ने के लिए कम से कम एक काम चुनें।"
+    "hi": "आगे बढ़ने के लिए कम से कम एक काम चुनें।",
+    "hinglish": "Aage badhne ke liye kam se kam ek kaam chuno."
   },
   "pjNeedPhotos": {
     "en": "Work {n}: add {missing, plural, =1{1 more photo} other{{missing} more photos}}. At least 2 photos are needed.",
@@ -51,15 +54,18 @@
       "n": "int",
       "need": "int",
       "have": "int"
-    }
+    },
+    "hinglish": "Kaam {n}: kam se kam {need} akshar likho ({have}/{need})."
   },
   "pjNeedLocation": {
     "en": "Set the work location and address to continue.",
-    "hi": "आगे बढ़ने के लिए काम की जगह और पता भरें।"
+    "hi": "आगे बढ़ने के लिए काम की जगह और पता भरें।",
+    "hinglish": "Aage badhne ke liye kaam ki jagah aur address daalo."
   },
   "pjNeedTime": {
     "en": "Pick a day and a time to continue.",
-    "hi": "आगे बढ़ने के लिए दिन और समय चुनें।"
+    "hi": "आगे बढ़ने के लिए दिन और समय चुनें।",
+    "hinglish": "Aage badhne ke liye din aur time chuno."
   },
   "pjPhotosCount": {
     "en": "{have}/{need} photos (minimum {need})",
@@ -67,39 +73,48 @@
     "placeholders": {
       "have": "int",
       "need": "int"
-    }
+    },
+    "hinglish": "{have}/{need} photos (kam se kam {need})"
   },
   "pjDescHint": {
     "en": "Describe the work: what is broken, how big, where",
-    "hi": "काम बताएँ: क्या खराब है, कितना बड़ा है, कहाँ है"
+    "hi": "काम बताएँ: क्या खराब है, कितना बड़ा है, कहाँ है",
+    "hinglish": "Kaam batao: kya toota hai, kitna bada, kahan"
   },
   "pjDescHelper": {
     "en": "Workers can give a fair price only if they understand the work. Minimum 50 characters. A voice note is optional.",
-    "hi": "काम समझ आएगा तभी मज़दूर सही दाम बताएँगे। कम से कम 50 अक्षर। वॉइस नोट चाहें तो जोड़ें।"
+    "hi": "काम समझ आएगा तभी मज़दूर सही दाम बताएँगे। कम से कम 50 अक्षर। वॉइस नोट चाहें तो जोड़ें।",
+    "hinglish": "Workers tabhi sahi rate de paate hain jab kaam samajh aaye. Kam se kam 50 akshar. Voice note zaroori nahi."
   },
   "errPhotosRequired": {
     "en": "Add at least 2 photos of each work.",
-    "hi": "हर काम की कम से कम 2 फ़ोटो जोड़ें।"
+    "hi": "हर काम की कम से कम 2 फ़ोटो जोड़ें।",
+    "hinglish": "Har kaam ki kam se kam 2 photos daalo."
   },
   "errDescriptionShort": {
     "en": "Describe each work in at least 50 characters.",
-    "hi": "हर काम के बारे में कम से कम 50 अक्षर लिखें।"
+    "hi": "हर काम के बारे में कम से कम 50 अक्षर लिखें।",
+    "hinglish": "Har kaam kam se kam 50 akshar mein batao."
   },
   "errSchedulePast": {
     "en": "The day or time you picked has already passed.",
-    "hi": "आपका चुना हुआ दिन या समय निकल चुका है।"
+    "hi": "आपका चुना हुआ दिन या समय निकल चुका है।",
+    "hinglish": "Jo din ya time chuna woh nikal chuka hai."
   },
   "errTeamFull": {
     "en": "All places for this trade are already filled.",
-    "hi": "इस काम के सभी पद भर चुके हैं।"
+    "hi": "इस काम के सभी पद भर चुके हैं।",
+    "hinglish": "Is kaam ki saari jagah bhar chuki hain."
   },
   "errWageBelowMin": {
     "en": "The daily wage is below the legal minimum wage. Please offer at least the minimum.",
-    "hi": "दैनिक मज़दूरी कानूनी न्यूनतम मज़दूरी से कम है। कृपया कम से कम न्यूनतम दें।"
+    "hi": "दैनिक मज़दूरी कानूनी न्यूनतम मज़दूरी से कम है। कृपया कम से कम न्यूनतम दें।",
+    "hinglish": "Daily wage legal minimum wage se kam hai. Kam se kam minimum wage do."
   },
   "errContractorOnly": {
     "en": "Only contractor accounts can hire a team.",
-    "hi": "टीम केवल ठेकेदार खाता रख सकता है।"
+    "hi": "टीम केवल ठेकेदार खाता रख सकता है।",
+    "hinglish": "Sirf contractor account hi team hire kar sakte hain."
   },
   "postTeamJob": {
     "en": "Hire a team",
@@ -130,7 +145,8 @@
   },
   "teamPostIntro": {
     "en": "Pick each trade and set how many workers and how many days. You offer a daily wage on the last step.",
-    "hi": "हर काम चुनें, कितने मज़दूर और कितने दिन तय करें। आख़िरी कदम पर दैनिक मज़दूरी तय करें।"
+    "hi": "हर काम चुनें, कितने मज़दूर और कितने दिन तय करें। आख़िरी कदम पर दैनिक मज़दूरी तय करें।",
+    "hinglish": "Har kaam chuno aur kitne workers aur kitne din tay karo. Aakhri step mein daily wage offer karo."
   },
   "teamWorkers": {
     "en": "Workers",
@@ -158,18 +174,21 @@
     "placeholders": {
       "range": "String",
       "min": "String"
-    }
+    },
+    "hinglish": "Sahi wage {range} per day. Minimum wage {min} per day."
   },
   "teamWageBelowMin": {
     "en": "Below the minimum wage of {min} per day. Fair Wage Shield does not allow this offer.",
     "hi": "न्यूनतम मज़दूरी {min} प्रति दिन से कम है। फ़ेयर वेज शील्ड इस ऑफ़र की अनुमति नहीं देती।",
     "placeholders": {
       "min": "String"
-    }
+    },
+    "hinglish": "{min} per day ke minimum wage se kam. Fair Wage Shield yeh offer nahi hone deta."
   },
   "teamWageShield": {
     "en": "Fair Wage Shield: a daily wage offer can never be below the legal minimum wage.",
-    "hi": "फ़ेयर वेज शील्ड: दैनिक मज़दूरी का ऑफ़र कभी कानूनी न्यूनतम मज़दूरी से कम नहीं हो सकता।"
+    "hi": "फ़ेयर वेज शील्ड: दैनिक मज़दूरी का ऑफ़र कभी कानूनी न्यूनतम मज़दूरी से कम नहीं हो सकता।",
+    "hinglish": "Fair Wage Shield: daily wage offer kabhi legal minimum wage se kam nahi ho sakta."
   },
   "teamLineTotal": {
     "en": "{n, plural, =1{1 worker} other{{n} workers}} × {days, plural, =1{1 day} other{{days} days}} = {total}",
@@ -191,11 +210,13 @@
     "placeholders": {
       "wages": "String",
       "fees": "String"
-    }
+    },
+    "hinglish": "Wages {wages} + platform fee {fees}"
   },
   "teamRefundNote": {
     "en": "You pay only for days actually worked. Days nobody worked are refunded to you.",
-    "hi": "आप सिर्फ़ काम किए गए दिनों का पैसा देते हैं। जिन दिनों काम नहीं हुआ, उनका पैसा आपको वापस मिलता है।"
+    "hi": "आप सिर्फ़ काम किए गए दिनों का पैसा देते हैं। जिन दिनों काम नहीं हुआ, उनका पैसा आपको वापस मिलता है।",
+    "hinglish": "Aap sirf kaam hue dinon ka paisa dete hain. Jis din koi nahi aaya uska paisa wapas milta hai."
   },
   "navTeam": {
     "en": "Team",
@@ -225,7 +246,8 @@
   },
   "bizNameBanner": {
     "en": "Add your business name so workers know who is hiring.",
-    "hi": "अपने कारोबार का नाम जोड़ें ताकि मज़दूर जानें कि कौन रख रहा है।"
+    "hi": "अपने कारोबार का नाम जोड़ें ताकि मज़दूर जानें कि कौन रख रहा है।",
+    "hinglish": "Apna business name daalo taaki workers jaanein kaun hire kar raha hai."
   },
   "bizNameAdd": {
     "en": "Add",
@@ -335,7 +357,8 @@
   },
   "teamOwnRate": {
     "en": "Own rate",
-    "hi": "अपना रेट"
+    "hi": "अपनी दिहाड़ी",
+    "hinglish": "Apni daily wage"
   },
   "teamAccept": {
     "en": "Accept",
@@ -399,22 +422,26 @@
       "name": "String",
       "payout": "String",
       "refund": "String"
-    }
+    },
+    "hinglish": "{name} ko {payout} mile. {refund} bina kaam wale dinon ke liye aapko wapas gaye."
   },
   "teamNoShowRefund": {
     "en": "Nobody checked in: the full amount is refunded to you.",
-    "hi": "कोई हाज़िर नहीं हुआ: पूरी रकम आपको वापस मिलेगी।"
+    "hi": "कोई हाज़िर नहीं हुआ: पूरी रकम आपको वापस मिलेगी।",
+    "hinglish": "Koi check-in nahi hua: poora paisa aapko wapas."
   },
   "teamUnworkedRefund": {
     "en": "Days not worked: {amount} is refunded to you.",
     "hi": "जिन दिनों काम नहीं हुआ: {amount} आपको वापस मिलेंगे।",
     "placeholders": {
       "amount": "String"
-    }
+    },
+    "hinglish": "Jin dinon kaam nahi hua: {amount} aapko wapas."
   },
   "teamRatingRequired": {
     "en": "Rating is required. It releases the pay for the days worked.",
-    "hi": "रेटिंग ज़रूरी है। इससे काम किए गए दिनों का पैसा मिलता है।"
+    "hi": "रेटिंग ज़रूरी है। इससे काम किए गए दिनों का पैसा मिलता है।",
+    "hinglish": "Rating zaroori hai. Isse kaam hue dinon ka paisa release hota hai."
   },
   "teamBadge": {
     "en": "TEAM JOB · {filled}/{total} hired",
@@ -457,10 +484,12 @@
   },
   "teamYourDaily": {
     "en": "Your daily rate",
-    "hi": "आपका दैनिक रेट"
+    "hi": "आपकी दिहाड़ी",
+    "hinglish": "Aapki daily wage"
   },
   "teamQuoteSub": {
     "en": "Want a different wage? Send your own rate per day.",
-    "hi": "अलग मज़दूरी चाहिए? अपना प्रति दिन का रेट भेजें।"
+    "hi": "अलग मज़दूरी चाहिए? अपनी प्रति दिन की दिहाड़ी भेजें।",
+    "hinglish": "Alag wage chahiye? Apna per day rate bhejo."
   }
 }

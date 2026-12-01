@@ -112,7 +112,7 @@ class _UpdatedAgoState extends State<UpdatedAgo> {
         const SizedBox(width: 4),
         Flexible(
           child: Text(age.inSeconds < 60 ? l.imp1UpdatedNow : l.imp1UpdatedAgo(timeAgo(l, at)),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: stale ? BC.pendingInk : BC.inkFaint)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: stale ? BC.pendingInk : BC.inkMuted)),
         ),
       ]),
     );

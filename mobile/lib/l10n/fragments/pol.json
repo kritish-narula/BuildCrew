@@ -1,0 +1,37 @@
+{
+  "rateNow": {
+    "en": "Rate now",
+    "hi": "अभी रेटिंग दें",
+    "hinglish": "Abhi rating do"
+  },
+  "quotePrice": {
+    "en": "Send price",
+    "hi": "दाम भेजें",
+    "hinglish": "Rate bhejo"
+  },
+  "tabBids": {
+    "en": "My quotes",
+    "hi": "मेरे दाम",
+    "hinglish": "Mere quotes"
+  },
+  "polDiscardTitle": {
+    "en": "Leave this page?",
+    "hi": "यह पेज छोड़ें?",
+    "hinglish": "Yeh page chhodein?"
+  },
+  "polDiscardBody": {
+    "en": "What you entered will be lost.",
+    "hi": "आपने जो भरा है वह मिट जाएगा।",
+    "hinglish": "Jo aapne bhara hai woh mit jayega."
+  },
+  "polDiscardKeep": {
+    "en": "Stay",
+    "hi": "रुकें",
+    "hinglish": "Ruko"
+  },
+  "polDiscardLeave": {
+    "en": "Leave",
+    "hi": "छोड़ें",
+    "hinglish": "Chhodo"
+  }
+}

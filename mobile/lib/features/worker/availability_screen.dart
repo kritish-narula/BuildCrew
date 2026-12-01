@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/api.dart';
 import '../../core/app_state.dart';
@@ -10,6 +9,7 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/feat2_widgets.dart';
+import '../../widgets/schedule.dart';
 
 /// Worker Profile -> "My availability": the next 14 days as a calendar. Tap a day to cycle
 /// available -> half day (morning) -> half day (evening) -> busy. Customers see "Free tomorrow" on the worker's card,
@@ -100,7 +100,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     final booked = d['source'] == 'job';
     return Semantics(
       button: !booked,
-      label: '${DateFormat('EEE d MMM').format(day)}: $label',
+      label: '${fmtDate('EEE d MMM', day)}: $label',
       child: Material(
         color: bg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BC.rSm), side: BorderSide(color: isToday ? BC.brand : edge.withValues(alpha: 0.5), width: isToday ? 2.2 : 1)),
@@ -199,7 +199,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     while (cells.length % 7 != 0) {
       cells.add(null);
     }
-    final head = [for (var i = 0; i < 7; i++) DateFormat('EEE').format(DateTime(2024, 1, 1 + i))]; // 2024-01-01 is a Monday
+    final head = [for (var i = 0; i < 7; i++) fmtDate('EEE', DateTime(2024, 1, 1 + i))]; // 2024-01-01 is a Monday
     return Column(children: [
       Row(children: [
         for (final h in head)

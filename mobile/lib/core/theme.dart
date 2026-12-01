@@ -9,14 +9,15 @@ import 'package:flutter/material.dart';
 /// and tabular numerals for money only.
 class BC {
   // Brand — used sparingly: primary button, selected states, small accents.
-  static const brand = Color(0xFFEA580C); // safety-vest orange
+  static const brand = Color(0xFFCF4A0B); // safety-vest orange, darkened so white text on it passes WCAG AA (4.5:1)
   static const brandDark = Color(0xFFC2410C);
   static const brandSoft = Color(0xFFFFEDD5);
 
   // Neutrals (warm, like paper and cement rather than cold blue-grey)
   static const ink = Color(0xFF1C1917);
   static const inkSoft = Color(0xFF57534E);
-  static const inkFaint = Color(0xFFA8A29E);
+  static const inkFaint = Color(0xFFA8A29E); // decorative only (icons, dividers) — NOT for text
+  static const inkMuted = Color(0xFF6B645F); // smallest readable grey text (timestamps, hints): ~5.8:1 on white
   static const line = Color(0xFFE7E5E4);
   static const bg = Color(0xFFFAF8F5);
   static const card = Colors.white;
@@ -131,7 +132,7 @@ ThemeData buildTheme() {
         backgroundColor: BC.brand,
         foregroundColor: Colors.white,
         disabledBackgroundColor: BC.line,
-        disabledForegroundColor: BC.inkFaint,
+        disabledForegroundColor: BC.closed,
         minimumSize: const Size.fromHeight(BC.btn),
         padding: btnPad,
         textStyle: buttonLabel,
@@ -170,7 +171,7 @@ ThemeData buildTheme() {
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       labelStyle: const TextStyle(fontFamily: BC.fontFamily, color: BC.inkSoft, fontSize: 15),
-      hintStyle: const TextStyle(fontFamily: BC.fontFamily, color: BC.inkFaint),
+      hintStyle: const TextStyle(fontFamily: BC.fontFamily, color: BC.closed),
       border: border(BC.line),
       enabledBorder: border(BC.line),
       focusedBorder: border(BC.brand, 1.8),

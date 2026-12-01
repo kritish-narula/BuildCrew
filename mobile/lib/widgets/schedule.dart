@@ -22,17 +22,30 @@ bool slotStillOpen(String slot, DateTime day, DateTime now) {
   return DateTime(day.year, day.month, day.day, end).isAfter(now);
 }
 
+/// Locale used for every date the app prints (set from the app's language in `main.dart`), so Hindi screens
+/// say "गुरु 3 दिस" and not "Thu 3 Dec".
+String bcDateLocale = 'en';
+
+/// `DateFormat(pattern)` in the app language; falls back to English when the language has no date data.
+String fmtDate(String pattern, DateTime d) {
+  try {
+    return DateFormat(pattern, bcDateLocale).format(d);
+  } catch (_) {
+    return DateFormat(pattern, 'en').format(d);
+  }
+}
+
 /// "Today" / "Tomorrow" / "Sat 30 Nov" (the year is added only when it is not this year).
 String dayText(L l, DateTime at) {
   final now = DateTime.now();
   final diff = DateTime(at.year, at.month, at.day).difference(DateTime(now.year, now.month, now.day)).inDays;
   if (diff == 0) return l.today;
   if (diff == 1) return l.tomorrow;
-  return DateFormat(at.year == now.year ? 'EEE d MMM' : 'EEE d MMM yyyy').format(at);
+  return fmtDate(at.year == now.year ? 'EEE d MMM' : 'EEE d MMM yyyy', at);
 }
 
 /// "9 AM" / "9:30 AM": the minutes only when there are some.
-String clockText(DateTime at) => DateFormat(at.minute == 0 ? 'h a' : 'h:mm a').format(at);
+String clockText(DateTime at) => fmtDate(at.minute == 0 ? 'h a' : 'h:mm a', at);
 
 /// "Today, 9 AM" / "Tomorrow, Morning 8-11" / "Sat 30 Nov, 4:30 PM". Null when the job has no schedule.
 String? scheduleText(L l, String? iso, String? slot) {
@@ -54,7 +67,7 @@ String? humanDate(L l, String? iso) {
 String? monthYear(String? iso) {
   if (iso == null || iso.isEmpty) return null;
   final at = DateTime.tryParse(iso)?.toLocal();
-  return at == null ? null : DateFormat('MMM yyyy').format(at);
+  return at == null ? null : fmtDate('MMM yyyy', at);
 }
 
 /// A timestamp as "Today, 9 AM" (job times, "paid on", "will be released on").

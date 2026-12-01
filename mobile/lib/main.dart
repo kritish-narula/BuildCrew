@@ -17,6 +17,7 @@ import 'features/worker/worker_shell.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'widgets/common.dart';
 import 'widgets/imp1_widgets.dart';
+import 'widgets/schedule.dart' show bcDateLocale;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -133,10 +134,13 @@ class _BuildCrewAppState extends State<BuildCrewApp> {
         routerConfig: _router,
         // Android 15 draws apps edge-to-edge: keep every screen (and its bottom buttons) above the
         // phone's back / home / recents bar instead of underneath it.
-        builder: (context, child) => ColoredBox(
+        builder: (context, child) {
+          bcDateLocale = Localizations.localeOf(context).toString();
+          return ColoredBox(
           color: Colors.white,
           child: SafeArea(top: false, left: false, right: false, child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.5, child: ConnectivityBanner(child: child ?? const SizedBox.shrink()))),
-        ),
+        );
+        },
       ),
     );
   }

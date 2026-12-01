@@ -163,28 +163,33 @@ class BookingCard extends StatelessWidget {
               const Icon(Icons.chevron_right_rounded, color: BC.inkFaint),
             ]),
             const SizedBox(height: 10),
-            Row(children: [
-              if (job['refix'] == true) ...[
-                Flexible(child: StatusPill(label: l.refixBadge, color: BC.info, bg: BC.infoSoft, icon: Icons.build_circle_rounded)),
-                const SizedBox(width: 6),
-              ],
-              Flexible(child: StatusPill(label: label, color: fg, bg: bg, icon: icon)),
-              if (summary.isNotEmpty) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            // Status pills left, "who + price" right; on a narrow card (or big text) the second group drops to its own line
+            // instead of squeezing the worker's name into two short lines.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 6,
+              spacing: 10,
+              children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (job['refix'] == true) ...[
+                    Flexible(child: StatusPill(label: l.refixBadge, color: BC.info, bg: BC.infoSoft, icon: Icons.build_circle_rounded)),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(child: StatusPill(label: label, color: fg, bg: bg, icon: icon)),
+                ]),
+                if (summary.isNotEmpty)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
                       child: Text(summary,
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isOpen && bids == 0 ? BC.inkSoft : BC.ink)),
                     ),
                     if (showPrice) ...[const SizedBox(width: 6), MoneyText(price, size: MoneySize.s)],
                   ]),
-                ),
               ],
-            ]),
+            ),
             if (progress != null) ...[const SizedBox(height: 10), JobProgressBar(info: progress)],
             if (next != null) ...[
               const SizedBox(height: 10),

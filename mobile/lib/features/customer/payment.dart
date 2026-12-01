@@ -97,7 +97,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         'name': 'BuildCrew',
         'description': co['description'] ?? 'Work payment',
         'prefill': {'contact': _contact()},
-        'theme': {'color': '#EA580C'},
+        'theme': {'color': '#CF4A0B'},
         'timeout': 600,
         'retry': {'enabled': true, 'max_count': 2},
         // UPI first (most workers/customers pay by UPI); cards and netbanking stay available under "Other".

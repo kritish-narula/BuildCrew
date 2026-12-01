@@ -54,10 +54,19 @@ class BtnLabel extends StatelessWidget {
       FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, softWrap: false, textAlign: TextAlign.center));
 }
 
+/// Runs [cb]; when it returns a Future (an `async` handler) tells the caller when it finishes, so a button can
+/// ignore a second tap while the first one is still working. Errors stay with the handler (they surface via its own
+/// try/catch / showError); here they only release the guard.
+Future<void>? _runGuarded(VoidCallback cb) {
+  final Object? r = (cb as Function)();
+  if (r is Future) return r.then<void>((_) {}, onError: (Object _) {});
+  return null;
+}
+
 /// Primary action: 52dp (56dp when [big] — worker-critical actions like "Check in").
-/// While [busy] it keeps its colour and shows a spinner (a disabled grey button with a white
-/// spinner is invisible).
-class PrimaryButton extends StatelessWidget {
+/// While [busy] it keeps its colour and shows a spinner (a disabled grey button with a white spinner is invisible).
+/// While its own `async` [onPressed] is still running it also ignores further taps, so nothing can be sent twice.
+class PrimaryButton extends StatefulWidget {
   const PrimaryButton({
     super.key,
     required this.label,
@@ -75,31 +84,50 @@ class PrimaryButton extends StatelessWidget {
   final Color? color;
 
   @override
+  State<PrimaryButton> createState() => _PrimaryButtonState();
+}
+
+class _PrimaryButtonState extends State<PrimaryButton> {
+  bool _running = false;
+
+  void _tap() {
+    if (_running) return;
+    final f = _runGuarded(widget.onPressed!);
+    if (f == null) return;
+    setState(() => _running = true);
+    f.whenComplete(() {
+      if (mounted) setState(() => _running = false);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final h = big ? BC.tap : BC.btn;
-    final bg = color ?? BC.brand;
+    final busy = widget.busy; // spinner only for an explicit busy flag; a running handler just ignores extra taps
+    final locked = busy || _running;
+    final h = widget.big ? BC.tap : BC.btn;
+    final bg = widget.color ?? BC.brand;
     return FilledButton(
-      onPressed: busy ? null : onPressed,
+      onPressed: (locked || widget.onPressed == null) ? null : _tap,
       style: FilledButton.styleFrom(
-        backgroundColor: color,
-        minimumSize: Size(expand ? double.infinity : 0, h),
-        disabledBackgroundColor: busy ? bg : null,
-        disabledForegroundColor: busy ? Colors.white : null,
+        backgroundColor: widget.color,
+        minimumSize: Size(widget.expand ? double.infinity : 0, h),
+        disabledBackgroundColor: locked ? bg : null,
+        disabledForegroundColor: locked ? Colors.white : null,
       ),
       child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
         if (busy)
           const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-        else if (icon != null)
-          Icon(icon, size: 22),
-        if (busy || icon != null) const SizedBox(width: 8),
-        Flexible(child: BtnLabel(label)),
+        else if (widget.icon != null)
+          Icon(widget.icon, size: 22),
+        if (busy || widget.icon != null) const SizedBox(width: 8),
+        Flexible(child: BtnLabel(widget.label)),
       ]),
     );
   }
 }
 
-/// Secondary / outlined action: 48dp, or 40dp when [compact].
-class SecondaryButton extends StatelessWidget {
+/// Secondary / outlined action: 48dp, or 40dp when [compact]. An `async` [onPressed] disables it until it finishes.
+class SecondaryButton extends StatefulWidget {
   const SecondaryButton({
     super.key,
     required this.label,
@@ -116,19 +144,36 @@ class SecondaryButton extends StatelessWidget {
   final Color? color;
 
   @override
+  State<SecondaryButton> createState() => _SecondaryButtonState();
+}
+
+class _SecondaryButtonState extends State<SecondaryButton> {
+  bool _running = false;
+
+  void _tap() {
+    if (_running) return;
+    final f = _runGuarded(widget.onPressed!);
+    if (f == null) return;
+    setState(() => _running = true);
+    f.whenComplete(() {
+      if (mounted) setState(() => _running = false);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final h = compact ? BC.btnXs : BC.btnSm;
+    final h = widget.compact ? BC.btnXs : BC.btnSm;
     return OutlinedButton(
-      onPressed: onPressed,
+      onPressed: (_running || widget.onPressed == null) ? null : _tap,
       style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        disabledForegroundColor: BC.inkFaint,
-        minimumSize: Size(expand ? double.infinity : 0, h),
-        padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20),
+        foregroundColor: widget.color,
+        disabledForegroundColor: _running ? (widget.color ?? BC.ink) : BC.closed,
+        minimumSize: Size(widget.expand ? double.infinity : 0, h),
+        padding: EdgeInsets.symmetric(horizontal: widget.compact ? 14 : 20),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (icon != null) ...[Icon(icon, size: compact ? 20 : 22), const SizedBox(width: 8)],
-        Flexible(child: BtnLabel(label)),
+        if (widget.icon != null) ...[Icon(widget.icon, size: widget.compact ? 20 : 22), const SizedBox(width: 8)],
+        Flexible(child: BtnLabel(widget.label)),
       ]),
     );
   }
@@ -363,6 +408,27 @@ void showError(BuildContext context, Object e) {
       content: Text(msg, style: const TextStyle(fontSize: 15, height: 1.4, color: Colors.white)),
       backgroundColor: BC.ink,
     ));
+}
+
+/// "Leave without saving?" — asked before Back throws away something the person typed or recorded.
+Future<bool> confirmDiscard(BuildContext context) async {
+  final l = L.of(context);
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(l.polDiscardTitle),
+      content: Text(l.polDiscardBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.polDiscardKeep)),
+        FilledButton(
+          onPressed: () => Navigator.pop(c, true),
+          style: FilledButton.styleFrom(backgroundColor: BC.danger, minimumSize: const Size(0, BC.btnSm)),
+          child: Text(l.polDiscardLeave),
+        ),
+      ],
+    ),
+  );
+  return leave == true;
 }
 
 class DemoChip extends StatelessWidget {

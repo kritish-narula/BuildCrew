@@ -92,6 +92,9 @@ class _CustomerShellState extends State<CustomerShell> {
         return j;
       }));
       if (!mounted || uid != _uid) return;
+      // Same data as on screen and refreshed < 20 s ago: skip the rebuild (the "updated" label and "x min ago" texts still tick over).
+      final fresh = _updatedAt != null && DateTime.now().difference(_updatedAt!) < const Duration(seconds: 20);
+      if (!_failed && fresh && sameData(full, _jobs)) return;
       setState(() {
         _jobs = full;
         _failed = false;

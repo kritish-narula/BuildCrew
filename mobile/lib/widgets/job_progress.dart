@@ -120,7 +120,7 @@ class JobProgressHeader extends StatelessWidget {
                   child: Text(steps[i].$1,
                       maxLines: 1,
                       softWrap: false,
-                      style: TextStyle(fontSize: 12, fontWeight: i == info.step ? FontWeight.w800 : FontWeight.w600, color: i <= info.step ? BC.ink : BC.inkFaint)),
+                      style: TextStyle(fontSize: 12, fontWeight: i == info.step ? FontWeight.w800 : FontWeight.w600, color: i <= info.step ? BC.ink : BC.inkMuted)),
                 ),
               ]),
             ),

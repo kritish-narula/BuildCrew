@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/api.dart';
 import '../../core/app_state.dart';
@@ -7,6 +6,7 @@ import '../../core/poller.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/schedule.dart' show fmtDate;
 import '../customer/customer_home.dart' show bookingStatus;
 import '../customer/customer_job.dart' show CustomerJobScreen;
 import '../worker/job_detail.dart' show JobDetailScreen;
@@ -22,8 +22,8 @@ String _stamp(DateTime t, {bool withDate = false}) {
   final local = t.toLocal();
   final now = DateTime.now();
   final today = local.year == now.year && local.month == now.month && local.day == now.day;
-  if (today) return DateFormat('HH:mm').format(local);
-  return withDate ? DateFormat('d MMM, HH:mm').format(local) : DateFormat('d MMM').format(local);
+  if (today) return fmtDate('HH:mm', local);
+  return withDate ? fmtDate('d MMM, HH:mm', local) : fmtDate('d MMM', local);
 }
 
 DateTime? _parse(Object? v) => v is String ? DateTime.tryParse(v) : null;
@@ -176,7 +176,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _bubble(L l, {required bool mine, required String body, required DateTime? at, _Pending? pending}) {
     final fg = mine ? Colors.white : BC.ink;
-    final sub = mine ? Colors.white70 : BC.inkFaint;
+    final sub = mine ? const Color(0xE6FFFFFF) : BC.inkMuted;
     final bubble = Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
@@ -440,7 +440,7 @@ class _ChatInboxViewState extends State<ChatInboxView> {
                           child: Text(name,
                               maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600)),
                         ),
-                        if (at != null) Text(_stamp(at), style: TextStyle(fontSize: 12, color: unread > 0 ? BC.brandDark : BC.inkFaint)),
+                        if (at != null) Text(_stamp(at), style: TextStyle(fontSize: 12, color: unread > 0 ? BC.brandDark : BC.inkMuted)),
                       ]),
                       Text('$trades · ${t['locality'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: BC.inkSoft)),
                       const SizedBox(height: 2),

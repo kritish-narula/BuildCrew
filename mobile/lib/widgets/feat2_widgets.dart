@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
@@ -8,6 +7,7 @@ import '../core/feat2_logic.dart';
 import '../core/theme.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'common.dart';
+import 'schedule.dart' show fmtDate;
 
 /// Friendly text for the errors of availability, referrals and bills (server messages are already localised;
 /// demo mode raises bare codes). Everything else falls back to [errorText].
@@ -59,7 +59,7 @@ class AvailabilityChip extends StatelessWidget {
     final c = freeChip((availability as Map).cast<String, dynamic>(), today ?? DateTime.now());
     if (c == null) return const SizedBox.shrink();
     final l = L.of(context);
-    final day = DateFormat('EEE').format(c.day);
+    final day = fmtDate('EEE', c.day);
     final label = c.tomorrow ? (c.half ? l.f2HalfTomorrow : l.f2FreeTomorrow) : (c.half ? l.f2HalfOn(day) : l.f2FreeOn(day));
     return StatusPill(
       key: const ValueKey('freeChip'),

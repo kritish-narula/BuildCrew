@@ -19,7 +19,8 @@
     "placeholders": {
       "days": "String",
       "amount": "String"
-    }
+    },
+    "hinglish": "Aapka rate ~{days} din ke kaam ke minimum wage ({amount}) se kam hai. Khud ko kam mat aanko."
   },
   "fairYourPriceOk": {
     "en": "Your price is in the fair range.",
@@ -28,7 +29,7 @@
   },
   "fairYourPriceHigh": {
     "en": "Your price is higher than usual. The customer may pick a cheaper quote.",
-    "hi": "आपका दाम सामान्य से ज़्यादा है। ग्राहक सस्ता कोट चुन सकता है।",
+    "hi": "आपका दाम सामान्य से ज़्यादा है। ग्राहक सस्ता दाम चुन सकता है।",
     "hinglish": "Aapka rate aam se zyada hai. Customer sasta quote chun sakta hai."
   },
   "fairBadgeFair": {
@@ -47,6 +48,7 @@
   },
   "fairBelowNote": {
     "en": "This quote is below the legal minimum wage — consider paying fairly.",
-    "hi": "यह कोट कानूनी न्यूनतम मज़दूरी से कम है — कृपया उचित दाम देने पर विचार करें।"
+    "hi": "यह दाम कानूनी न्यूनतम मज़दूरी से कम है — कृपया उचित दाम देने पर विचार करें।",
+    "hinglish": "Yeh quote legal minimum wage se kam hai — kripya sahi paisa dene par vichaar karein."
   }
 }

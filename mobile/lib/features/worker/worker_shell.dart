@@ -825,7 +825,7 @@ class EarningsTab extends StatelessWidget {
                 Row(children: [
                   const Icon(Icons.lock_clock_rounded, color: BC.pending, size: 18),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(l.heldInEscrow(inr(e['held_inr'] as num)), maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.labelLarge!.copyWith(color: BC.pending))),
+                  Expanded(child: Text(l.heldInEscrow(inr(e['held_inr'] as num)), maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.labelLarge!.copyWith(color: BC.pendingInk))),
                 ]),
               ],
               const SizedBox(height: 20),

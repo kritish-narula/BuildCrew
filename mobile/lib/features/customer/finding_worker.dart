@@ -139,6 +139,7 @@ class _FindingWorkerScreenState extends State<FindingWorkerScreen> with SingleTi
       _seen.addAll(bids.map((b) => '${b['id']}'));
       final first = _firstLoad;
       _firstLoad = false;
+      if (!first && sameData(j, _job)) return; // poll brought nothing new
       setState(() => _job = j);
       if (_expected == null && !_askedExpected) _loadExpected(j);
       if (!first && fresh.isNotEmpty) _onNewQuote(fresh.first);

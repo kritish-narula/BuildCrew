@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/api.dart';
 import '../../core/app_state.dart';
@@ -54,7 +53,7 @@ class _BrowseWorkersScreenState extends State<BrowseWorkersScreen> {
                 key: const ValueKey('freeOnFilter'),
                 selected: _freeOn != null,
                 avatar: const Icon(Icons.event_available_rounded, size: 18, color: BC.money),
-                label: Text(_freeOn == null ? l.f2FreeOnFilter : l.f2FreeOnDate(DateFormat('EEE d MMM').format(_freeOn!))),
+                label: Text(_freeOn == null ? l.f2FreeOnFilter : l.f2FreeOnDate(fmtDate('EEE d MMM', _freeOn!))),
                 onSelected: (on) => on ? _pickDay() : setState(() => _freeOn = null),
               ),
             ),
