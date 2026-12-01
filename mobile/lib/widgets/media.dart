@@ -68,7 +68,11 @@ class _PhotoGalleryState extends State<PhotoGallery> {
           PageView.builder(
             itemCount: widget.photos.length,
             onPageChanged: (p) => setState(() => _page = p),
-            itemBuilder: (ctx, i) => GestureDetector(
+            itemBuilder: (ctx, i) => Semantics(
+              button: true,
+              label: L.of(ctx).i2OpenPhoto(i + 1, widget.photos.length),
+              excludeSemantics: true,
+              child: GestureDetector(
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => Scaffold(
                   backgroundColor: Colors.black,
@@ -77,6 +81,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
                 ),
               )),
               child: AppImage(widget.photos[i], width: double.infinity),
+            ),
             ),
           ),
           if (widget.photos.length > 1) ...[
@@ -216,12 +221,18 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
               child: Material(
                 color: BC.brand,
                 shape: const CircleBorder(),
-                child: InkWell(
+                child: Semantics(
+                  button: true,
+                  label: playing ? L.of(ctx).i2Pause : L.of(ctx).i2Play,
+                  excludeSemantics: true,
+                  onTap: _toggle,
+                  child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: _toggle,
                   child: _loading
                       ? const Padding(padding: EdgeInsets.all(15), child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
                       : Icon(_failed ? Icons.refresh_rounded : (playing ? Icons.pause_rounded : Icons.play_arrow_rounded), color: Colors.white, size: 32),
+                  ),
                 ),
               ),
             ),
@@ -580,15 +591,22 @@ class StarInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         for (var i = 1; i <= 5; i++)
-          InkResponse(
-            radius: size * 0.6,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onChanged(i);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Icon(i <= value ? Icons.star_rounded : Icons.star_outline_rounded, size: size, color: i <= value ? BC.pending : const Color(0xFFD6D3D1)),
+          Semantics(
+            button: true,
+            selected: i <= value,
+            label: L.of(context).i2StarsN(i),
+            excludeSemantics: true,
+            onTap: () => onChanged(i),
+            child: InkResponse(
+              radius: size * 0.6,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onChanged(i);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Icon(i <= value ? Icons.star_rounded : Icons.star_outline_rounded, size: size, color: i <= value ? BC.pending : const Color(0xFFD6D3D1)),
+              ),
             ),
           ),
       ]);

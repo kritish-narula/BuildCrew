@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
 import '../../core/app_state.dart';
+import '../../core/imp2_logic.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
@@ -191,7 +192,7 @@ class _PoliceStepState extends State<PoliceStep> {
           CircleAvatar(
             radius: 18,
             backgroundColor: status == 'verified' ? BC.money : BC.closedSoft,
-            child: Icon(Icons.shield_rounded, size: 20, color: status == 'verified' ? Colors.white : BC.inkFaint),
+            child: Icon(Icons.shield_rounded, size: 20, color: status == 'verified' ? Colors.white : kInkMuted),
           ),
           const SizedBox(width: 14),
           Expanded(

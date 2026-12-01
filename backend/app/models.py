@@ -506,3 +506,16 @@ class Bill(Base):
     job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
     assignment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"))
     issued_at: Mapped[datetime] = _created()
+
+
+class WorkerJobMark(Base):
+    """A worker's private mark on a job: `hidden` ("not interested", optional reason: too_far | low_pay | not_my_work;
+    the job leaves his feed) or `saved` ("save for later", shown in his To-do). One row per (worker, job, kind)."""
+    __tablename__ = "worker_job_marks"
+    __table_args__ = (UniqueConstraint("worker_id", "job_id", "kind", name="uq_worker_job_mark"),)
+    id: Mapped[uuid.UUID] = _pk()
+    worker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8))  # hidden | saved
+    reason: Mapped[str | None] = mapped_column(String(16))
+    created_at: Mapped[datetime] = _created()

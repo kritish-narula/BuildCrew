@@ -84,7 +84,10 @@ class _PhoneScreenState extends State<PhoneScreen> {
                     Text('+91', style: _bigDigits.copyWith(color: BC.inkSoft)),
                     Container(width: 1.5, height: 32, color: BC.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
                     Expanded(
-                      child: TextField(
+                      child: Semantics(
+                        label: l.i2PhoneField,
+                        textField: true,
+                        child: TextField(
                         controller: _c,
                         autofocus: true,
                         keyboardType: TextInputType.phone,
@@ -97,17 +100,18 @@ class _PhoneScreenState extends State<PhoneScreen> {
                         onChanged: (_) => setState(() => _err = null),
                         onSubmitted: (_) => _valid && !_busy ? _send() : null,
                       ),
+                      ),
                     ),
-                    if (_valid) const Icon(Icons.check_circle_rounded, color: BC.money, size: 28),
+                    if (_valid) const ExcludeSemantics(child: Icon(Icons.check_circle_rounded, color: BC.money, size: 28)),
                   ]),
                 ),
                 ),
                 if (_err != null) ...[
                   const SizedBox(height: 8),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.error_outline_rounded, color: BC.danger, size: 22),
+                    const ExcludeSemantics(child: Icon(Icons.error_outline_rounded, color: BC.danger, size: 22)),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(_err!, style: context.tt.bodyLarge!.copyWith(color: BC.danger))),
+                    Expanded(child: Semantics(liveRegion: true, child: Text(_err!, style: context.tt.bodyLarge!.copyWith(color: BC.danger)))),
                   ]),
                 ],
                 const SizedBox(height: 16),
@@ -260,7 +264,11 @@ class _OtpScreenState extends State<OtpScreen> {
                     // Invisible input that owns the keyboard + SMS autofill.
                     Opacity(
                       opacity: 0,
-                      child: TextField(
+                      alwaysIncludeSemantics: true, // a screen-reader user must still find (and type into) the field
+                      child: Semantics(
+                        label: l.i2OtpField,
+                        textField: true,
+                        child: TextField(
                         controller: _c,
                         focusNode: _focus,
                         autofocus: true,
@@ -272,25 +280,29 @@ class _OtpScreenState extends State<OtpScreen> {
                           if (v.length == 6 && !_busy) _verify();
                         },
                       ),
+                      ),
                     ),
                     // Six flexible boxes: they shrink on narrow phones instead of overflowing.
-                    MediaQuery.withClampedTextScaling(
-                      maxScaleFactor: 1.15,
-                      child: Row(children: [
-                        for (var i = 0; i < 6; i++) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          Expanded(child: _box(i)),
-                        ],
-                      ]),
+                    ExcludeSemantics(
+                      // the field above speaks for the boxes
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.15,
+                        child: Row(children: [
+                          for (var i = 0; i < 6; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Expanded(child: _box(i)),
+                          ],
+                        ]),
+                      ),
                     ),
                   ]),
                 ),
                 if (_errText != null) ...[
                   const SizedBox(height: 10),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.error_outline_rounded, color: BC.danger, size: 22),
+                    const ExcludeSemantics(child: Icon(Icons.error_outline_rounded, color: BC.danger, size: 22)),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(_errText!, style: context.tt.bodyLarge!.copyWith(color: BC.danger))),
+                    Expanded(child: Semantics(liveRegion: true, child: Text(_errText!, style: context.tt.bodyLarge!.copyWith(color: BC.danger)))),
                   ]),
                 ],
                 const SizedBox(height: 12),

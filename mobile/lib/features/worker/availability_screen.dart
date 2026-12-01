@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/feat2_logic.dart';
+import '../../core/imp2_logic.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
@@ -88,7 +89,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       'available' => (l.f2AvailFreeShort, BC.money, BC.moneySoft, BC.money),
       'half_am' => (l.f2AvailAmShort, BC.pendingInk, BC.pendingSoft, BC.pending),
       'half_pm' => (l.f2AvailPmShort, BC.pendingInk, BC.pendingSoft, BC.pending),
-      _ => (l.f2AvailBusyShort, BC.closed, BC.closedSoft, BC.inkFaint),
+      _ => (l.f2AvailBusyShort, BC.closed, BC.closedSoft, kInkMuted),
     };
   }
 
@@ -151,7 +152,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                 _legend(l.f2AvailAvailable, BC.moneySoft, BC.money),
                 _legend(l.f2AvailHalfAm, BC.pendingSoft, BC.pending),
                 _legend(l.f2AvailHalfPm, BC.pendingSoft, BC.pending),
-                _legend(l.f2AvailBusy, BC.closedSoft, BC.inkFaint),
+                _legend(l.f2AvailBusy, BC.closedSoft, kInkMuted),
                 _legend(l.f2AvailBooked, BC.infoSoft, BC.info),
               ]),
               const SizedBox(height: 12),

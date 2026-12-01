@@ -12,6 +12,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/media.dart' show ReadAloud, tapFeedback;
 import '../onboarding/onboarding.dart';
+import '../onboarding/walkthrough.dart';
 import '../../core/feat2_logic.dart';
 import '../customer/business_details.dart';
 import '../worker/availability_screen.dart';
@@ -58,6 +59,10 @@ List<Widget> settingsTiles(BuildContext context, AppState state) {
     tile(Icons.card_giftcard_rounded, BC.brand, l.f2InviteTitle,
         sub: role == 'worker' ? l.f2InviteTileWorker('${rr.referrerInr}') : l.f2InviteTileCustomer('${rr.referrerInr}'), onTap: () => open(InviteScreen(state: state))),
     section(l.wkSecHelp),
+    tile(Icons.slideshow_rounded, BC.info, l.i2HowItWorks, sub: l.i2HowItWorksSub, onTap: () {
+      final kind = state.introKind;
+      if (kind != null) open(WalkthroughScreen(state: state, kind: kind, reopen: true));
+    }),
     tile(Icons.support_agent_rounded, BC.money, l.wkHelpTitle, sub: l.wkHelpTitleSub, onTap: () => openHelp(context, state)),
     tile(Icons.record_voice_over_rounded, BC.brand, l.askByVoice, sub: l.askByVoiceSub, onTap: () => showVoiceHelp(context, state)),
     tile(Icons.call_rounded, BC.money, l.profileSupport, sub: kSupportPhone, onTap: () {

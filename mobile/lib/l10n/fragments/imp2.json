@@ -1,0 +1,457 @@
+{
+  "i2NearMe": {
+    "en": "Near me",
+    "hi": "मेरे पास",
+    "hinglish": "Mere paas"
+  },
+  "i2WithinKm": {
+    "en": "Within {n} km",
+    "hi": "{n} किमी के अंदर",
+    "hinglish": "{n} km ke andar",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "i2AnyDistance": {
+    "en": "Any distance",
+    "hi": "कितनी भी दूरी",
+    "hinglish": "Kitni bhi doori"
+  },
+  "i2UrgentOnly": {
+    "en": "Urgent only",
+    "hi": "सिर्फ़ अर्जेंट",
+    "hinglish": "Sirf urgent"
+  },
+  "i2WhenChip": {
+    "en": "When",
+    "hi": "कब",
+    "hinglish": "Kab"
+  },
+  "i2WhenAny": {
+    "en": "Any day",
+    "hi": "कोई भी दिन",
+    "hinglish": "Koi bhi din"
+  },
+  "i2Today": {
+    "en": "Today",
+    "hi": "आज",
+    "hinglish": "Aaj"
+  },
+  "i2Tomorrow": {
+    "en": "Tomorrow",
+    "hi": "कल",
+    "hinglish": "Kal"
+  },
+  "i2ThisWeek": {
+    "en": "This week",
+    "hi": "इस हफ़्ते",
+    "hinglish": "Is hafte"
+  },
+  "i2AllTrades": {
+    "en": "All my work",
+    "hi": "मेरे सब काम",
+    "hinglish": "Mere sab kaam"
+  },
+  "i2SortBest": {
+    "en": "Best for you",
+    "hi": "आपके लिए सबसे अच्छे",
+    "hinglish": "Aapke liye best"
+  },
+  "i2SortNearest": {
+    "en": "Nearest",
+    "hi": "सबसे पास",
+    "hinglish": "Sabse paas"
+  },
+  "i2SortPay": {
+    "en": "Highest pay",
+    "hi": "सबसे ज़्यादा पैसा",
+    "hinglish": "Sabse zyada paisa"
+  },
+  "i2SortNewest": {
+    "en": "Newest",
+    "hi": "सबसे नए",
+    "hinglish": "Sabse naye"
+  },
+  "i2SheetDistance": {
+    "en": "How far?",
+    "hi": "कितनी दूर?",
+    "hinglish": "Kitni door?"
+  },
+  "i2SheetWhen": {
+    "en": "When is the work?",
+    "hi": "काम कब का है?",
+    "hinglish": "Kaam kab ka hai?"
+  },
+  "i2SheetTrade": {
+    "en": "Which work?",
+    "hi": "कौन सा काम?",
+    "hinglish": "Kaun sa kaam?"
+  },
+  "i2SheetSort": {
+    "en": "Sort jobs by",
+    "hi": "काम ऐसे लगाएँ",
+    "hinglish": "Kaam aise lagayein"
+  },
+  "i2ClearFilters": {
+    "en": "Clear filters",
+    "hi": "फ़िल्टर हटाएँ",
+    "hinglish": "Filter hatayein"
+  },
+  "i2NoMatchTitle": {
+    "en": "No jobs match",
+    "hi": "कोई काम नहीं मिला",
+    "hinglish": "Koi kaam nahi mila"
+  },
+  "i2NoMatchBody": {
+    "en": "Your filters are hiding every job. Clear them to see all jobs near you.",
+    "hi": "आपके फ़िल्टर से सारे काम छिप गए हैं। पास के सब काम देखने के लिए फ़िल्टर हटाएँ।",
+    "hinglish": "Aapke filter se saare kaam chhip gaye hain. Paas ke sab kaam dekhne ke liye filter hatayein."
+  },
+  "i2NotInterested": {
+    "en": "Not interested",
+    "hi": "दिलचस्पी नहीं",
+    "hinglish": "Interest nahi hai"
+  },
+  "i2SaveLater": {
+    "en": "Save for later",
+    "hi": "बाद के लिए रखें",
+    "hinglish": "Baad ke liye rakhein"
+  },
+  "i2RemoveSaved": {
+    "en": "Remove from saved",
+    "hi": "सेव से हटाएँ",
+    "hinglish": "Saved se hatayein"
+  },
+  "i2HideWhy": {
+    "en": "Why not interested?",
+    "hi": "क्यों नहीं करना?",
+    "hinglish": "Kyun nahi karna?"
+  },
+  "i2ReasonTooFar": {
+    "en": "Too far",
+    "hi": "बहुत दूर",
+    "hinglish": "Bahut door"
+  },
+  "i2ReasonLowPay": {
+    "en": "Low pay",
+    "hi": "कम पैसा",
+    "hinglish": "Kam paisa"
+  },
+  "i2ReasonNotMine": {
+    "en": "Not my work",
+    "hi": "मेरा काम नहीं",
+    "hinglish": "Mera kaam nahi"
+  },
+  "i2ReasonNone": {
+    "en": "Just hide it",
+    "hi": "बस छिपा दें",
+    "hinglish": "Bas chhipa dein"
+  },
+  "i2JobHidden": {
+    "en": "Job hidden",
+    "hi": "काम छिपा दिया",
+    "hinglish": "Kaam chhipa diya"
+  },
+  "i2Undo": {
+    "en": "Undo",
+    "hi": "वापस करें",
+    "hinglish": "Wapas karein"
+  },
+  "i2JobSaved": {
+    "en": "Saved for later. Find it in To do.",
+    "hi": "बाद के लिए रखा। 'करने के काम' में मिलेगा।",
+    "hinglish": "Baad ke liye rakha. 'Karne ke kaam' mein milega."
+  },
+  "i2TodoSaved": {
+    "en": "{n} saved",
+    "hi": "{n} सेव",
+    "hinglish": "{n} saved",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "i2SavedTitle": {
+    "en": "Saved jobs",
+    "hi": "सेव किए काम",
+    "hinglish": "Saved kaam"
+  },
+  "i2InsightsTitle": {
+    "en": "How you earn",
+    "hi": "आपकी कमाई कैसे हुई",
+    "hinglish": "Aapki kamai kaise hui"
+  },
+  "i2LastWeek": {
+    "en": "Last week {amount}",
+    "hi": "पिछले हफ़्ते {amount}",
+    "hinglish": "Pichhle hafte {amount}",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "i2UpPct": {
+    "en": "{n}% more",
+    "hi": "{n}% ज़्यादा",
+    "hinglish": "{n}% zyada",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "i2DownPct": {
+    "en": "{n}% less",
+    "hi": "{n}% कम",
+    "hinglish": "{n}% kam",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "i2SameAsLast": {
+    "en": "Same as last week",
+    "hi": "पिछले हफ़्ते जितना",
+    "hinglish": "Pichhle hafte jitna"
+  },
+  "i2Last8": {
+    "en": "Last 8 weeks (week start date)",
+    "hi": "पिछले 8 हफ़्ते (हफ़्ते की शुरुआत)",
+    "hinglish": "Pichhle 8 hafte (hafte ki shuruaat)"
+  },
+  "i2AvgPerDay": {
+    "en": "Average per day worked",
+    "hi": "काम वाले दिन का औसत",
+    "hinglish": "Kaam wale din ka average"
+  },
+  "i2DaysWorked": {
+    "en": "{n, plural, =1{1 day worked} other{{n} days worked}}",
+    "hi": "{n, plural, =1{1 दिन काम किया} other{{n} दिन काम किया}}",
+    "hinglish": "{n, plural, =1{1 din kaam kiya} other{{n} din kaam kiya}}",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "i2BestTrade": {
+    "en": "Best paying work",
+    "hi": "सबसे ज़्यादा कमाई वाला काम",
+    "hinglish": "Sabse zyada kamai wala kaam"
+  },
+  "i2BestPlace": {
+    "en": "Best paying area",
+    "hi": "सबसे ज़्यादा कमाई वाला इलाका",
+    "hinglish": "Sabse zyada kamai wala ilaka"
+  },
+  "i2InsightsEmpty": {
+    "en": "Your weekly earnings will show here after your first paid job.",
+    "hi": "आपका पहला पेमेंट मिलने के बाद यहाँ हफ़्ते की कमाई दिखेगी।",
+    "hinglish": "Aapka pehla payment milne ke baad yahan hafte ki kamai dikhegi."
+  },
+  "i2InsightsSpeech": {
+    "en": "This week you earned {a}. Last week {b}. On days you worked, about {c} a day.",
+    "hi": "इस हफ़्ते आपने {a} कमाए। पिछले हफ़्ते {b}। काम वाले दिन औसतन {c} रोज़।",
+    "hinglish": "Is hafte aapne {a} kamaye. Pichhle hafte {b}. Kaam wale din average {c} roz.",
+    "placeholders": {
+      "a": "String",
+      "b": "String",
+      "c": "String"
+    }
+  },
+  "i2WorkHistory": {
+    "en": "Work history",
+    "hi": "किए हुए काम",
+    "hinglish": "Kiye hue kaam"
+  },
+  "i2ShowMore": {
+    "en": "Show more",
+    "hi": "और दिखाएँ",
+    "hinglish": "Aur dikhayein"
+  },
+  "i2Customer": {
+    "en": "Customer",
+    "hi": "ग्राहक",
+    "hinglish": "Customer"
+  },
+  "i2HistorySpeech": {
+    "en": "{who}. {date}. You earned {amount}.",
+    "hi": "{who}. {date}. आपने {amount} कमाए।",
+    "hinglish": "{who}. {date}. Aapne {amount} kamaye.",
+    "placeholders": {
+      "who": "String",
+      "date": "String",
+      "amount": "String"
+    }
+  },
+  "i2PriceUp": {
+    "en": "Increase price by ₹{n}",
+    "hi": "रेट ₹{n} बढ़ाएँ",
+    "hinglish": "Rate ₹{n} badhayein",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "i2PriceDown": {
+    "en": "Decrease price by ₹{n}",
+    "hi": "रेट ₹{n} घटाएँ",
+    "hinglish": "Rate ₹{n} ghatayein",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "i2PhoneField": {
+    "en": "Mobile number",
+    "hi": "मोबाइल नंबर",
+    "hinglish": "Mobile number"
+  },
+  "i2OtpField": {
+    "en": "6-digit code",
+    "hi": "6 अंकों का कोड",
+    "hinglish": "6 ank ka code"
+  },
+  "i2Play": {
+    "en": "Play voice note",
+    "hi": "आवाज़ सुनें",
+    "hinglish": "Awaaz sunein"
+  },
+  "i2Pause": {
+    "en": "Pause",
+    "hi": "रोकें",
+    "hinglish": "Roko"
+  },
+  "i2OpenPhoto": {
+    "en": "Open photo {n} of {total}",
+    "hi": "फ़ोटो {n}/{total} खोलें",
+    "hinglish": "Photo {n}/{total} kholein",
+    "placeholders": {
+      "n": "int",
+      "total": "int"
+    }
+  },
+  "i2StarsN": {
+    "en": "{n, plural, =1{1 star} other{{n} stars}}",
+    "hi": "{n, plural, =1{1 स्टार} other{{n} स्टार}}",
+    "hinglish": "{n, plural, =1{1 star} other{{n} star}}",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "i2WalkSkip": {
+    "en": "Skip",
+    "hi": "छोड़ें",
+    "hinglish": "Skip"
+  },
+  "i2WalkNext": {
+    "en": "Next",
+    "hi": "आगे",
+    "hinglish": "Aage"
+  },
+  "i2WalkStart": {
+    "en": "Let's start",
+    "hi": "शुरू करें",
+    "hinglish": "Shuru karein"
+  },
+  "i2WalkStep": {
+    "en": "Step {n} of {total}",
+    "hi": "स्टेप {n}/{total}",
+    "hinglish": "Step {n}/{total}",
+    "placeholders": {
+      "n": "int",
+      "total": "int"
+    }
+  },
+  "i2HowItWorks": {
+    "en": "How the app works",
+    "hi": "ऐप कैसे चलता है",
+    "hinglish": "App kaise chalta hai"
+  },
+  "i2HowItWorksSub": {
+    "en": "3 quick steps, with pictures and voice",
+    "hi": "3 आसान स्टेप, तस्वीरों और आवाज़ के साथ",
+    "hinglish": "3 aasan step, tasveer aur awaaz ke saath"
+  },
+  "i2WalkCustomer1T": {
+    "en": "Post your work with photos and voice",
+    "hi": "फ़ोटो और आवाज़ से अपना काम डालें",
+    "hinglish": "Photo aur awaaz se apna kaam daalein"
+  },
+  "i2WalkCustomer1B": {
+    "en": "Take photos and say what you need. Workers understand you best from your voice.",
+    "hi": "फ़ोटो खींचें और बोलकर बताएँ कि क्या चाहिए। कारीगर आपकी आवाज़ से सबसे अच्छा समझते हैं।",
+    "hinglish": "Photo khinchein aur bolkar batayein kya chahiye. Kaarigar aapki awaaz se sabse achha samajhte hain."
+  },
+  "i2WalkCustomer2T": {
+    "en": "Compare quotes and choose",
+    "hi": "रेट देखें और चुनें",
+    "hinglish": "Rate dekhein aur chunein"
+  },
+  "i2WalkCustomer2B": {
+    "en": "Verified workers send their price. Compare rating, price and distance, then pick one.",
+    "hi": "जाँचे हुए कारीगर अपना रेट भेजते हैं। रेटिंग, रेट और दूरी देखकर एक चुनें।",
+    "hinglish": "Jaanche hue kaarigar apna rate bhejte hain. Rating, rate aur doori dekhkar ek chunein."
+  },
+  "i2WalkCustomer3T": {
+    "en": "Pay safely and rate",
+    "hi": "सुरक्षित पेमेंट करें और रेटिंग दें",
+    "hinglish": "Surakshit payment karein aur rating dein"
+  },
+  "i2WalkCustomer3B": {
+    "en": "Your money stays safe until the work is done. Rate the worker to release the payment.",
+    "hi": "काम पूरा होने तक आपका पैसा सुरक्षित रहता है। कारीगर को रेटिंग देने पर पेमेंट जारी होता है।",
+    "hinglish": "Kaam poora hone tak aapka paisa surakshit rehta hai. Kaarigar ko rating dene par payment jaari hota hai."
+  },
+  "i2WalkWorker1T": {
+    "en": "See jobs near you",
+    "hi": "अपने पास के काम देखें",
+    "hinglish": "Apne paas ke kaam dekhein"
+  },
+  "i2WalkWorker1B": {
+    "en": "New jobs show with photos and voice. Tap the speaker to hear any job.",
+    "hi": "नए काम फ़ोटो और आवाज़ के साथ दिखते हैं। कोई भी काम सुनने के लिए स्पीकर दबाएँ।",
+    "hinglish": "Naye kaam photo aur awaaz ke saath dikhte hain. Koi bhi kaam sunne ke liye speaker dabayein."
+  },
+  "i2WalkWorker2T": {
+    "en": "Send your price",
+    "hi": "अपना रेट भेजें",
+    "hinglish": "Apna rate bhejein"
+  },
+  "i2WalkWorker2B": {
+    "en": "Type your price or say it out loud. The fair price guide helps you quote right.",
+    "hi": "अपना रेट लिखें या बोलकर बताएँ। सही रेट की सलाह आपकी मदद करती है।",
+    "hinglish": "Apna rate likhein ya bolkar batayein. Sahi rate ki salah aapki madad karti hai."
+  },
+  "i2WalkWorker3T": {
+    "en": "Get paid the same day",
+    "hi": "उसी दिन पैसा पाएँ",
+    "hinglish": "Usi din paisa payein"
+  },
+  "i2WalkWorker3B": {
+    "en": "When the customer rates your work, the money goes straight to your UPI.",
+    "hi": "ग्राहक के रेटिंग देते ही पैसा सीधे आपके UPI में आ जाता है।",
+    "hinglish": "Customer ke rating dete hi paisa seedha aapke UPI mein aa jaata hai."
+  },
+  "i2WalkContractor1T": {
+    "en": "Post your team need",
+    "hi": "अपनी टीम की ज़रूरत डालें",
+    "hinglish": "Apni team ki zaroorat daalein"
+  },
+  "i2WalkContractor1B": {
+    "en": "Say how many masons, helpers and others you need, for which days and at what daily wage.",
+    "hi": "बताएँ कितने राजमिस्त्री, हेल्पर और बाकी चाहिए, किन दिनों के लिए और कितनी दिहाड़ी पर।",
+    "hinglish": "Batayein kitne rajmistri, helper aur baaki chahiye, kin dinon ke liye aur kitni dihaadi par."
+  },
+  "i2WalkContractor2T": {
+    "en": "Roster and attendance",
+    "hi": "रोस्टर और हाज़िरी",
+    "hinglish": "Roster aur haazri"
+  },
+  "i2WalkContractor2B": {
+    "en": "See who is on site each day. Check-ins with selfie and location are recorded for you.",
+    "hi": "रोज़ देखें कौन साइट पर है। सेल्फ़ी और लोकेशन के साथ हाज़िरी अपने आप दर्ज होती है।",
+    "hinglish": "Roz dekhein kaun site par hai. Selfie aur location ke saath haazri apne aap darj hoti hai."
+  },
+  "i2WalkContractor3T": {
+    "en": "One bill, safe payment",
+    "hi": "एक बिल, सुरक्षित पेमेंट",
+    "hinglish": "Ek bill, surakshit payment"
+  },
+  "i2WalkContractor3B": {
+    "en": "Get one bill for the whole site, with GST details. Each worker is paid safely.",
+    "hi": "पूरी साइट का एक बिल पाएँ, GST की जानकारी के साथ। हर कारीगर को सुरक्षित पेमेंट मिलता है।",
+    "hinglish": "Poori site ka ek bill payein, GST ki jaankari ke saath. Har kaarigar ko surakshit payment milta hai."
+  }
+}

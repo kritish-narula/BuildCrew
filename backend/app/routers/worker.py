@@ -11,7 +11,7 @@ from ..audit import audit
 from ..config import get_settings
 from ..crypto import mask_upi
 from ..db import get_db
-from ..domain import flows, levels, pricing, reputation, team, trust, urgent
+from ..domain import flows, levels, pricing, reputation, team, trust, urgent, worker_extras
 from ..domain.policies import can_access_job_media
 from ..enums import JobStatus, Role, Trade
 from ..errors import AppError
@@ -39,38 +39,49 @@ def _my_assignment(db: Session, user: User, assignment_id: uuid.UUID) -> Assignm
     return a
 
 
-@router.get("/feed")
-def feed(user: User = Depends(W), db: Session = Depends(get_db)):
-    """S4. NO audio URLs here — only the 🔊 badge (duration + KB). Audio is fetched on the
-    detail screen when the worker taps play: tiny feed on 2G/3G and never auto-plays."""
+def _feed_rows(db: Session, user: User, only: set[uuid.UUID] | None = None) -> list[dict]:
+    """Feed cards. `only` = the saved list: those jobs even when hidden-radius/trade rules would drop them (still must be open)."""
     wp = user.worker_profile
     origin = (wp.home_lat, wp.home_lng) if wp.home_lat else None
-    if urgent.sweep(db):
-        db.commit()
+    radius = get_settings().worker_feed_radius_km
     scores: dict = {}
-    jobs = db.scalars(select(Job).where(or_(Job.status.in_([JobStatus.open, JobStatus.bidding]),
-                                            and_(Job.kind == "team", Job.status.in_([JobStatus.assigned, JobStatus.in_progress]))))
-                      .options(selectinload(Job.work_items).selectinload(WorkItem.photos))
-                      .order_by(Job.created_at.desc())).all()
+    hidden = set() if only is not None else set(worker_extras.marks(db, user.id, "hidden"))
+    saved = set(worker_extras.marks(db, user.id, "saved"))
+    lvl = levels.level_for(wp.completed_jobs, wp.overall_rating if wp.rating_count else 0.0, wp.refix_count)
+    q = select(Job).where(or_(Job.status.in_([JobStatus.open, JobStatus.bidding]),
+                              and_(Job.kind == "team", Job.status.in_([JobStatus.assigned, JobStatus.in_progress]))))
+    if only is not None:
+        q = q.where(Job.id.in_(only or {uuid.uuid4()}))
+    jobs = db.scalars(q.options(selectinload(Job.work_items).selectinload(WorkItem.photos)).order_by(Job.created_at.desc())).all()
     my_bids = {b.job_id: b for b in db.scalars(select(Bid).where(Bid.worker_id == user.id))}
     out = []
     for job in jobs:
+        if job.id in hidden:
+            continue
         ex = trust.exclusive_to(job)
         if ex is not None and ex != user.id:
             continue  # a "hire again" offer is for ONE worker until he declines or the 2 hours pass
         trades = [wi.trade.value for wi in job.work_items]
-        if wp.trades and not set(trades) & set(wp.trades):
+        if only is None and wp.trades and not set(trades) & set(wp.trades):
             continue
         tsum = team.summary(db, job)
-        if tsum and not any(i["filled"] < i["headcount"] and (not wp.trades or i["trade"] in wp.trades) for i in tsum["items"]):
+        if only is None and tsum and not any(i["filled"] < i["headcount"] and (not wp.trades or i["trade"] in wp.trades) for i in tsum["items"]):
             continue  # every line this worker could fill is already full
         dist = services.maps().distance_km(origin, (job.location_lat, job.location_lng)) if origin else None
-        if dist is not None and dist > get_settings().worker_feed_radius_km:
+        if only is None and dist is not None and dist > radius:
             continue
         audio = [wi for wi in job.work_items if wi.audio_url and not wi.audio_muted]
         mine = my_bids.get(job.id)
         if job.customer_id not in scores:
             scores[job.customer_id] = reputation.customer_summary(db, job.customer_id)
+        # what the work should pay him (fair median for his trades, skill-ladder scaled) -> "Highest pay" + "Best for you"
+        if job.kind == "team":
+            item = next((wi for wi in job.work_items if not wp.trades or wi.trade.value in wp.trades), job.work_items[0])
+            dw = pricing.day_wage_range(item.trade.value, job.city)
+            est, floor = dw["median"] * lvl["fair_multiplier"] * (item.days or 1), dw["min_wage"] * (item.days or 1)
+        else:
+            fr = pricing.scale_range(pricing.fair_range(job, wp.trades), lvl["fair_multiplier"])
+            est, floor = fr["median"], fr["min_wage_total"]
         out.append({
             "urgent": bool(job.urgent), "urgent_until": job.urgent_until.isoformat() if job.urgent_until else None,
             "customer_summary": scores[job.customer_id],
@@ -86,8 +97,66 @@ def feed(user: User = Depends(W), db: Session = Depends(get_db)):
             "already_bid": mine is not None, "my_price_inr": mine.quoted_price_paise / 100 if mine else None,
             "direct": {"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat()}
             if ex == user.id else None,
+            "saved": job.id in saved, "est_pay_inr": int(est),
+            "match_score": worker_extras.match_score(distance_km=dist, radius_km=radius, urgent=bool(job.urgent), est_pay_inr=est,
+                                                     min_wage_inr=floor, cust=scores[job.customer_id]),
         })
+    return out
+
+
+@router.get("/feed")
+def feed(user: User = Depends(W), db: Session = Depends(get_db)):
+    """S4. NO audio URLs here — only the 🔊 badge (duration + KB). Audio is fetched on the
+    detail screen when the worker taps play: tiny feed on 2G/3G and never auto-plays.
+    Each card also carries `saved`, `est_pay_inr` (fair median for this worker) and `match_score` (0-100, "Best for you");
+    jobs the worker hid ("not interested") are left out. Filtering/sorting by the chips is done on the phone."""
+    if urgent.sweep(db):
+        db.commit()
+    out = _feed_rows(db, user)
     out.sort(key=lambda r: (0 if r["urgent"] else 1, 0 if r["direct"] else 1))  # stable: urgent pinned, then direct requests, newest first
+    return out
+
+
+class HideIn(BaseModel):
+    reason: str | None = Field(default=None, pattern="^(too_far|low_pay|not_my_work)$")
+
+
+@router.post("/jobs/{job_id}/hide")
+def hide_job(job_id: uuid.UUID, body: HideIn | None = None, user: User = Depends(W), db: Session = Depends(get_db)):
+    """"Not interested": the job leaves this worker's feed. Reason is optional (too_far | low_pay | not_my_work)."""
+    worker_extras.hide(db, user, _job(db, job_id), body.reason if body else None)
+    db.commit()
+    return {"ok": True}
+
+
+@router.delete("/jobs/{job_id}/hide")
+def unhide_job(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends(get_db)):
+    """Undo "not interested"."""
+    worker_extras.unhide(db, user, _job(db, job_id))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/jobs/{job_id}/save")
+def save_job(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends(get_db)):
+    worker_extras.save(db, user, _job(db, job_id))
+    db.commit()
+    return {"ok": True}
+
+
+@router.delete("/jobs/{job_id}/save")
+def unsave_job(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends(get_db)):
+    worker_extras.unsave(db, user, _job(db, job_id))
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/saved")
+def saved_jobs(user: User = Depends(W), db: Session = Depends(get_db)):
+    """The "Saved" section of the To-do screen: bookmarked jobs that are still open (same card shape as the feed)."""
+    ids = set(worker_extras.marks(db, user.id, "saved"))
+    out = _feed_rows(db, user, only=ids) if ids else []
+    db.commit()
     return out
 
 
@@ -114,6 +183,7 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
            "work_items": [work_item_view(db, wi, user.language_code, include_audio=allowed) for wi in job.work_items],
            "my_bid": {"id": str(mine.id), "price_inr": mine.quoted_price_paise / 100, "status": mine.status.value} if mine else None,
            "bid_count": len(job.bids),
+           "saved": job.id in worker_extras.marks(db, user.id, "saved"), "hidden": job.id in worker_extras.marks(db, user.id, "hidden"),
            "fair_range": pricing.scale_range(pricing.fair_range(job, wp.trades), mult),
            "level": lvl["code"], "level_multiplier": mult,
            "direct": ({"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat(),
@@ -318,6 +388,13 @@ def earnings(user: User = Depends(W), db: Session = Depends(get_db)):
             "upi": mask_upi(wp.upi_id), "kyc": flows.kyc_state(user), "history": rows,
             "paid_today": {"total_inr": sum(x["amount_inr"] for x in todays), "items": todays},
             "nudge_add_upi": bool(bal["available_paise"] > 0 and not wp.upi_id)}
+
+
+@router.get("/earnings/insights")
+def earnings_insights(user: User = Depends(W), db: Session = Depends(get_db)):
+    """Earnings tab: last 8 weeks (Mon-Sun, IST) as bars, this vs last week, average per day worked, best trade / locality,
+    and the work history (completed + paid jobs, newest first; the app groups them by `month`)."""
+    return worker_extras.insights(db, user)
 
 
 @router.get("/notices")

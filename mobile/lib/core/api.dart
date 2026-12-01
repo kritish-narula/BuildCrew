@@ -99,6 +99,17 @@ abstract class Api {
   Future<void> declineDirect(String jobId);
   Future<Json> workerProfile();
   Future<Json> labourCard();
+  /// "Not interested": the job leaves this worker's feed. [reason] (optional): `too_far` | `low_pay` | `not_my_work`.
+  Future<void> hideJob(String jobId, {String? reason});
+  Future<void> unhideJob(String jobId);
+  /// "Save for later" (bookmark). Saved jobs that are still open come back from [savedJobs] (same card shape as the feed).
+  Future<void> saveJob(String jobId);
+  Future<void> unsaveJob(String jobId);
+  Future<List<Json>> savedJobs();
+  /// Earnings tab: `{weeks: [{start, total_inr}] (8, oldest first), this_week_inr, last_week_inr, change_pct?, days_worked, total_8w_inr,
+  /// avg_per_day_inr, best_trade?: {code, total_inr}, best_locality?: {name, total_inr}, history: [{assignment_id, job_id, customer_name,
+  /// date, month (yyyy-MM), amount_inr, rating?, locality, trades}]}`.
+  Future<Json> earningsInsights();
   Future<void> kycLevel1({required String name, required String upi, String? selfieKey, List<String>? trades});
   Future<void> kycLevel2(String docType, String docKey);
   Future<void> setOnline(bool online);
@@ -314,6 +325,19 @@ class HttpApi implements Api {
   Future<Json> workerProfile() async => _map(await _get('/worker/profile'));
   @override
   Future<Json> labourCard() async => _map(await _get('/worker/labour-card'));
+
+  @override
+  Future<void> hideJob(String jobId, {String? reason}) => _post('/worker/jobs/$jobId/hide', {if (reason != null) 'reason': reason});
+  @override
+  Future<void> unhideJob(String jobId) => _wrap(() => _dio.delete('/worker/jobs/$jobId/hide', options: _o));
+  @override
+  Future<void> saveJob(String jobId) => _post('/worker/jobs/$jobId/save');
+  @override
+  Future<void> unsaveJob(String jobId) => _wrap(() => _dio.delete('/worker/jobs/$jobId/save', options: _o));
+  @override
+  Future<List<Json>> savedJobs() async => _list(await _get('/worker/saved'));
+  @override
+  Future<Json> earningsInsights() async => _map(await _get('/worker/earnings/insights'));
   @override
   Future<void> kycLevel1({required String name, required String upi, String? selfieKey, List<String>? trades}) =>
       _post('/worker/kyc/level1', {'name': name, 'upi_id': upi, 'selfie_key': selfieKey, 'trades': trades});
