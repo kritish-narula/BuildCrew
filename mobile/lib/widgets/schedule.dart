@@ -31,7 +31,7 @@ String fmtDate(String pattern, DateTime d) {
   try {
     return DateFormat(pattern, bcDateLocale).format(d);
   } catch (_) {
-    return DateFormat(pattern, 'en').format(d);
+    return DateFormat(pattern, 'en_US') // built into intl: always available.format(d);
   }
 }
 
