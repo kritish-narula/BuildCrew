@@ -357,3 +357,9 @@ def test_feature_flag_off():
         assert c.get(f"/worker/jobs/{jid}", headers=w).json()["work_items"][0]["ai"] is None
     finally:
         s.ai_summary_enabled = True
+
+
+def test_amp_ratings_not_counted_as_points():
+    assert ai.extract_quantities("add 4 new 16A sockets")["points"] == 4
+    assert ai.extract_quantities("4 नए 16A सॉकेट")["points"] == 4
+    assert ai.extract_quantities("one 32 amp MCB")["points"] is None

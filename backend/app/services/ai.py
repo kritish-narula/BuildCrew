@@ -232,6 +232,8 @@ def _num_of(tok: str) -> float | None:
 
 def extract_quantities(text: str) -> dict:
     t = (text or "").translate(_DEV_DIGITS).lower()
+    # electrical ratings ("16A socket", "6 amp") are not counts: drop them before looking for quantities
+    t = re.sub(r"\b\d+(?:\.\d+)?\s*(?:a|amps?|ampere|एम्पियर)(?![a-z])", " ", t)
     out: dict = {k: None for k in QTY_KEYS}
     for k in QTY_KEYS:
         m = _Q[k].search(t)

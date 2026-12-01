@@ -74,6 +74,12 @@ class _NoAiApi extends DemoApi {
 }
 
 void main() {
+  test('amp ratings are not counted as points', () {
+    expect(AiSummary.extractQuantities('add 4 new 16A sockets')['points'], 4);
+    expect(AiSummary.extractQuantities('4 नए 16A सॉकेट')['points'], 4);
+    expect(AiSummary.extractQuantities('one 32 amp MCB')['points'], isNull);
+  });
+
   DemoApi.requireVoice = false;
   TestWidgetsFlutterBinding.ensureInitialized();
 

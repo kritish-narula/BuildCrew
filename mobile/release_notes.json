@@ -1,8 +1,8 @@
 {
   "minSupportedBuild": 0,
   "notes": {
-    "en": "Audio fixed: read-aloud and voice notes stop when you go back, change screen or tab, or close the app — only one plays at a time, tap the speaker again to stop. Live tracking now follows the real road route with distance and time by road.",
-    "hi": "आवाज़ ठीक की: वापस जाने, स्क्रीन या टैब बदलने या ऐप बंद करने पर सुनाना और आवाज़ संदेश रुक जाते हैं — एक बार में एक ही चलता है, रोकने के लिए स्पीकर फिर दबाएँ। लाइव ट्रैकिंग अब असली सड़क के रास्ते पर, सड़क से दूरी और समय के साथ।",
-    "en_IN": "Audio theek kiya: wapas jaane, screen ya tab badalne ya app band karne par sunana aur voice note ruk jaate hain — ek baar mein ek hi chalta hai, rokne ke liye speaker phir dabao. Live tracking ab asli sadak ke raaste par, sadak se doori aur time ke saath."
+    "en": "New: AI job summary — your voice note, photos and words become a clear job card (work, quantity, materials) that you can check and edit before posting. Workers see it in their own language. Also: clearer colours, smoother screens and better Hindi wording.",
+    "hi": "नया: AI काम का सारांश — आपका आवाज़ संदेश, फ़ोटो और शब्द एक साफ़ काम के कार्ड में बदल जाते हैं (काम, मात्रा, सामान), जिसे डालने से पहले आप देख और बदल सकते हैं। कारीगर इसे अपनी भाषा में देखते हैं। साथ में: साफ़ रंग, आसान स्क्रीन और बेहतर हिंदी शब्द।",
+    "en_IN": "Naya: AI kaam ka summary — aapka voice note, photo aur shabd ek saaf job card ban jaate hain (kaam, quantity, saamaan), jise post karne se pehle aap dekh aur badal sakte ho. Workers ise apni bhasha mein dekhte hain. Saath mein: saaf rang, smooth screens aur behtar Hindi shabd."
   }
 }

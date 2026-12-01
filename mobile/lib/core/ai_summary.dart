@@ -188,7 +188,8 @@ class AiSummary {
   }
 
   static Map<String, num?> extractQuantities(String text) {
-    final t = _ascii(text).toLowerCase();
+    // electrical ratings ("16A socket", "6 amp") are not counts: drop them before looking for quantities
+    final t = _ascii(text).toLowerCase().replaceAll(RegExp(r'\b\d+(?:\.\d+)?\s*(?:a|amps?|ampere|एम्पियर)(?![a-z])'), ' ');
     final out = <String, num?>{for (final k in qtyKeys) k: null};
     for (final k in qtyKeys) {
       final m = _q[k]!.firstMatch(t);
