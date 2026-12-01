@@ -277,7 +277,7 @@ void main() {
 
   group('bookings search + filters', () {
     testWidgets('search narrows every tab, chips filter by trade / status, "no match" offers Clear', (t) async {
-      t.view.physicalSize = const Size(720, 1600);
+      t.view.physicalSize = const Size(720, 3200);
       t.view.devicePixelRatio = 2;
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
@@ -356,7 +356,10 @@ void main() {
       final firstPicked = bids.where((b) => b['id'] != bids.last['id']).toList();
       expect(find.byKey(ValueKey('cmpAccept${firstPicked.first['id']}')), findsOneWidget);
       expect(find.byKey(ValueKey('cmpAccept${firstPicked.last['id']}')), findsOneWidget);
-      await t.tap(find.byKey(ValueKey('cmpAccept${firstPicked.last['id']}')));
+      final accept = find.byKey(ValueKey('cmpAccept${firstPicked.last['id']}'));
+      await t.ensureVisible(accept); // below the fold on a 320 x 640 phone
+      await t.pumpAndSettle();
+      await t.tap(accept);
       await t.pumpAndSettle();
       expect(picked?['id'], firstPicked.last['id']);
     });

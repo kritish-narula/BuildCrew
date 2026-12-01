@@ -246,7 +246,7 @@ void main() {
     });
 
     test('a "hire again" request cannot be hidden (it is declined instead)', () async {
-      await signIn(_imran);
+      await signIn(_ramesh); // Priya's seeded "hire again" request (job jd) is for Ramesh
       final direct = (await api.workerFeed()).where((j) => j['direct'] != null).toList();
       expect(direct, isNotEmpty);
       await expectLater(api.hideJob(direct.first['id'] as String), _apiError('err.validation'));
@@ -442,7 +442,7 @@ void main() {
       expect(find.byKey(const ValueKey('chipSort')), findsOneWidget);
 
       final hide = find.byKey(const ValueKey('markHide')).first;
-      await t.ensureVisible(hide);
+      await t.scrollUntilVisible(hide, 250, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
       await t.tap(hide);
       await t.pumpAndSettle();
       expect(find.text('Too far'), findsOneWidget);
