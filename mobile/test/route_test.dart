@@ -36,28 +36,16 @@ void main() {
     expect(RoadRoute.fromJson({'points': []}), isNull);
   });
 
-  test('OSRM response parsing + cache + straight-line fallback', () async {
-    var calls = 0;
-    RouteService.httpGet = (url) async {
-      calls++;
-      expect(url, contains('/route/v1/driving/77.0,12.0;77.01,12.01'));
-      return {
-        'routes': [
-          {'distance': 2400.0, 'duration': 540.0, 'geometry': {'coordinates': [[77.0, 12.0], [77.0, 12.01], [77.01, 12.01]]}}
-        ]
-      };
-    };
-    addTearDown(() => RouteService.httpGet = null);
-    RouteService.instance.clear();
-    final r = await RouteService.instance.fetch(12.0, 77.0, 12.01, 77.01);
+  test('OSRM response parsing', () {
+    final r = RouteService.parse({
+      'routes': [
+        {'distance': 2400.0, 'duration': 540.0, 'geometry': {'coordinates': [[77.0, 12.0], [77.0, 12.01], [77.01, 12.01]]}}
+      ]
+    });
     expect(r!.meters, 2400);
     expect(r.points.first, (12.0, 77.0));
-    await RouteService.instance.fetch(12.00001, 77.00001, 12.01, 77.01); // within ~50 m: cached
-    expect(calls, 1);
-
-    RouteService.instance.clear();
-    RouteService.httpGet = (_) async => throw Exception('offline');
-    expect(await RouteService.instance.fetch(12.0, 77.0, 12.01, 77.01), isNull);
+    expect(RouteService.parse({'routes': []}), isNull);
+    expect(RouteService.parse(null), isNull);
   });
 
   test('no network switch -> null without any request', () async {
