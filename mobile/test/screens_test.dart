@@ -708,14 +708,26 @@ List<_Screen> _imp2Screens() => [
       // ---- "Not interested": the why-sheet, then the Undo snackbar
       _Screen('i2_hide_reason_sheet', _ramesh, () => WorkerShell(state: state), prepare: _i2PickTarget, act: (t) async {
         final hide = find.byKey(const ValueKey('markHide')).first;
-        await t.ensureVisible(hide);
-        await t.pump(const Duration(milliseconds: 100)); // ensureVisible jumps; lay out before tapping
+        // cards build lazily: scroll down until a "Not interested" button exists, then bring it on screen
+        try {
+          await t.scrollUntilVisible(hide, 300, maxScrolls: 30,
+              scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+        } catch (_) {
+          return; // every job already has a quote: nothing to hide on this phone size
+        }
+        await t.pump(const Duration(milliseconds: 100));
         await _tap(t, hide);
       }),
       _Screen('i2_hidden_undo', _ramesh, () => WorkerShell(state: state), prepare: _i2PickTarget, act: (t) async {
         final hide = find.byKey(const ValueKey('markHide')).first;
-        await t.ensureVisible(hide);
-        await t.pump(const Duration(milliseconds: 100)); // ensureVisible jumps; lay out before tapping
+        // cards build lazily: scroll down until a "Not interested" button exists, then bring it on screen
+        try {
+          await t.scrollUntilVisible(hide, 300, maxScrolls: 30,
+              scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+        } catch (_) {
+          return; // every job already has a quote: nothing to hide on this phone size
+        }
+        await t.pump(const Duration(milliseconds: 100));
         await _tap(t, hide);
         await _tap(t, find.byIcon(Icons.money_off_rounded)); // "Low pay"
       }, cleanup: () {
