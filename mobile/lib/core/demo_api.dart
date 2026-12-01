@@ -2821,10 +2821,8 @@ class DemoApi implements Api {
     // Seed quotes come from the pricing model (what that worker's trades would fairly charge), x factor.
     int quote(String job, String w, double f) {
       final jj = jobs[job] as Map;
-      final pairs = <(String, String?)>[
-        for (final it in (jj['items'] as List).cast<Map>())
-          (it['trade'] as String, (it['text'] as Map)['en'] as String? ?? (it['text'] as Map).values.first as String?)
-      ];
+      // same pricing text the live fair check uses (AI quantities + description), so seeded verdicts stay true
+      final pairs = _pricingItems(jj.cast<String, dynamic>());
       final median = DemoPricing.fairRange(pairs, 'Pune', (users[w] as Map)['trades'] as List)['median'] as num;
       return (median * f / 50).round() * 50;
     }
