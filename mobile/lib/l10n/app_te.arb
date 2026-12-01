@@ -1204,5 +1204,19 @@
   "polDiscardTitle": "Leave this page?",
   "polDiscardBody": "What you entered will be lost.",
   "polDiscardKeep": "Stay",
-  "polDiscardLeave": "Leave"
+  "polDiscardLeave": "Leave",
+  "aiJobSummary": "Job summary",
+  "aiCaption": "AI summary — check the photos & voice note",
+  "aiCaptionCustomer": "Written by the customer",
+  "aiWorkersWillSee": "Workers will see",
+  "aiPreviewNote": "AI wrote this from your photos, voice and words. Check it, and correct it if needed.",
+  "aiEdit": "Edit",
+  "aiEditSummary": "Edit summary",
+  "aiEditHint": "Write what the worker has to do",
+  "aiUseAiAgain": "Use the AI summary again",
+  "aiLoading": "Writing the summary…",
+  "aiMaterials": "Materials: {items}",
+  "aiUrgentChip": "Urgent",
+  "aiSoonChip": "Soon",
+  "aiEditedByYou": "Edited by you"
 }

@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import services
+from ..services import ai
 from ..config import get_settings
 from ..crypto import mask_phone
 from ..enums import RatingDirection
@@ -45,6 +46,7 @@ def work_item_view(db: Session, wi: WorkItem, lang: str, *, include_audio: bool,
         "id": str(wi.id), "index": wi.sort_order + 1, "trade": wi.trade.value,
         "trade_label": t(f"trade.{wi.trade.value}", lang),
         "photos": [signed(p.photo_url) for p in wi.photos], "photo_ids": [str(p.id) for p in wi.photos], **loc,
+        "ai": ai.view(wi, lang, translate=not admin),  # {text, lang, langs, source, edited, details, at} | None (summary not made yet)
         "audio": {"url": signed(wi.audio_url), "duration_sec": wi.audio_duration_sec,
                   "size_kb": round((wi.audio_size_bytes or 0) / 1024), "flagged": wi.audio_flagged,
                   "muted": wi.audio_muted} if audio_visible else None,

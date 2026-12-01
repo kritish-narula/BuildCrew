@@ -475,6 +475,10 @@ def run(do_reset: bool = False):
         db.add(Referral(referrer_id=workers[0].id, referee_id=referee.id, code=workers[0].referral_code, role="worker",
                         status=status, referrer_reward_paise=paid, created_at=NOW - timedelta(days=6)))
     db.commit()
+    from .services import ai  # AI job summaries for the sample jobs (rules only: the seed never calls the network)
+    for wi in db.scalars(select(WorkItem)):
+        ai.process(db, wi, prov=ai.RuleBasedProvider(), force=True)
+    db.commit()
     print(f"Seeded: 1 admin, {len(customers)} customers, {len(workers)} workers, {len(jobs)} jobs (+ team sites and trust demo data).")
 
 

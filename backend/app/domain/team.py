@@ -31,7 +31,9 @@ SETTLED = (EscrowState.released, EscrowState.refunded, EscrowState.split)
 
 
 def _assignments(db: Session, job: Job) -> list[Assignment]:
-    return list(db.scalars(select(Assignment).where(Assignment.job_id == job.id).order_by(Assignment.id)))
+    # stable order: trade lines as posted ("Work 1, Work 2…"), then by id within a line (UUIDs alone shuffle bills)
+    return list(db.scalars(select(Assignment).outerjoin(WorkItem, WorkItem.id == Assignment.work_item_id)
+                           .where(Assignment.job_id == job.id).order_by(WorkItem.sort_order, Assignment.id)))
 
 
 def filled(db: Session, item: WorkItem) -> int:

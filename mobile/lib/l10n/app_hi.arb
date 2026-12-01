@@ -1204,5 +1204,19 @@
   "polDiscardTitle": "यह पेज छोड़ें?",
   "polDiscardBody": "आपने जो भरा है वह मिट जाएगा।",
   "polDiscardKeep": "रुकें",
-  "polDiscardLeave": "छोड़ें"
+  "polDiscardLeave": "छोड़ें",
+  "aiJobSummary": "काम का सारांश",
+  "aiCaption": "AI सारांश — फ़ोटो और आवाज़ वाला संदेश ज़रूर देखें",
+  "aiCaptionCustomer": "ग्राहक ने खुद लिखा है",
+  "aiWorkersWillSee": "कारीगर यह देखेंगे",
+  "aiPreviewNote": "यह AI ने आपकी फ़ोटो, आवाज़ और लिखे हुए से बनाया है। जांच लें, ज़रूरत हो तो बदलें।",
+  "aiEdit": "बदलें",
+  "aiEditSummary": "सारांश बदलें",
+  "aiEditHint": "कारीगर को क्या करना है, लिखें",
+  "aiUseAiAgain": "AI वाला सारांश वापस लाएं",
+  "aiLoading": "सारांश लिखा जा रहा है…",
+  "aiMaterials": "सामान: {items}",
+  "aiUrgentChip": "जरूरी",
+  "aiSoonChip": "जल्दी",
+  "aiEditedByYou": "आपने बदला है"
 }

@@ -3585,5 +3585,39 @@
   "polDiscardKeep": "Stay",
   "@polDiscardKeep": {},
   "polDiscardLeave": "Leave",
-  "@polDiscardLeave": {}
+  "@polDiscardLeave": {},
+  "aiJobSummary": "Job summary",
+  "@aiJobSummary": {},
+  "aiCaption": "AI summary — check the photos & voice note",
+  "@aiCaption": {},
+  "aiCaptionCustomer": "Written by the customer",
+  "@aiCaptionCustomer": {},
+  "aiWorkersWillSee": "Workers will see",
+  "@aiWorkersWillSee": {},
+  "aiPreviewNote": "AI wrote this from your photos, voice and words. Check it, and correct it if needed.",
+  "@aiPreviewNote": {},
+  "aiEdit": "Edit",
+  "@aiEdit": {},
+  "aiEditSummary": "Edit summary",
+  "@aiEditSummary": {},
+  "aiEditHint": "Write what the worker has to do",
+  "@aiEditHint": {},
+  "aiUseAiAgain": "Use the AI summary again",
+  "@aiUseAiAgain": {},
+  "aiLoading": "Writing the summary…",
+  "@aiLoading": {},
+  "aiMaterials": "Materials: {items}",
+  "@aiMaterials": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiUrgentChip": "Urgent",
+  "@aiUrgentChip": {},
+  "aiSoonChip": "Soon",
+  "@aiSoonChip": {},
+  "aiEditedByYou": "Edited by you",
+  "@aiEditedByYou": {}
 }

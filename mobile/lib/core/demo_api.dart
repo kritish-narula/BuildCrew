@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ai_summary.dart';
 import 'api.dart';
 import 'connectivity.dart';
 import 'feat2_logic.dart';
@@ -243,6 +244,29 @@ class DemoApi implements Api {
   @override
   Future<Json> editJob(String jobId, Json body) => _i1EditJob(jobId, body);
   @override
+  Future<Json> aiSummarize({required String trade, required String text, String? lang, String? audioKey, String? transcript, List<String> photoKeys = const []}) async {
+    await _lag();
+    return AiSummary.preview(trade: trade, text: text, transcript: transcript ?? '', lang: lang ?? _lang);
+  }
+
+  @override
+  Future<Json> setJobSummary(String jobId, String itemId, String text, {String? lang}) async {
+    await _lag();
+    final d = await _d;
+    final j = _own(d, jobId);
+    final it = (j['items'] as List).cast<Map>().where((x) => x['id'] == itemId).firstOrNull;
+    if (it == null) _err('err.not_found');
+    if (!_i1CanEdit(d, j)) _err('err.job_not_editable');
+    final clean = AiSummary.redact(text);
+    if (clean.isEmpty) {
+      it.remove('ai_override');
+    } else {
+      it['ai_override'] = {'lang': lang ?? _lang, 'text': clean.length > 400 ? clean.substring(0, 400) : clean};
+    }
+    await _save();
+    return {'ai': AiSummary.forItem(it.cast<String, dynamic>(), _lang)};
+  }
+  @override
   Future<Json> repostDraft(String jobId) => _i1Repost(jobId);
   @override
   Future<Json> notificationPrefs() => _i1Prefs();
@@ -264,6 +288,7 @@ class DemoApi implements Api {
       'text': _text(it, lang), 'translated': translated, 'original_language': it['lang'],
       'transcript': tr == null ? null : (tr[lang] ?? tr[it['lang']] ?? tr.values.first),
       'audio': audio && it['audio'] != null && it['muted'] != true ? it['audio'] : null,
+      'ai': AiSummary.forItem(it, lang), // rule-based job summary (same JSON as backend `ai`)
     };
   }
 
@@ -520,10 +545,15 @@ class DemoApi implements Api {
 
   // ---------------------------------------------------------------- pricing helpers (see DemoPricing)
   String? _pricingText(Json it) {
-    final t = _text(it, 'en');
-    if (t != null && t.isNotEmpty) return t;
-    final tr = (it['transcript'] as Map?)?.cast<String, dynamic>();
-    return tr == null || tr.isEmpty ? null : (tr['en'] ?? tr.values.first) as String?;
+    var base = _text(it, 'en');
+    if (base == null || base.isEmpty) {
+      final tr = (it['transcript'] as Map?)?.cast<String, dynamic>();
+      base = tr == null || tr.isEmpty ? null : (tr['en'] ?? tr.values.first) as String?;
+    }
+    // the AI summary's quantities (3 points, 900 sq ft, 2 days ...) go in front, so they win over numbers parsed from the text
+    final hint = AiSummary.pricingHint((AiSummary.forItem(it, 'en')['details'] as Map).cast<String, dynamic>());
+    final out = '$hint ${base ?? ''}'.trim();
+    return out.isEmpty ? null : out;
   }
 
   List<(String, String?)> _pricingItems(Json j) => [
@@ -1463,6 +1493,7 @@ class DemoApi implements Api {
         'thumbnails': [for (final it in j['items'] as List) ...((it as Map)['photos'] as List)].take(4).toList(),
         'audio': audio.isEmpty ? null : {'count': audio.length, 'total_seconds': audio.fold<int>(0, (s, a) => s + (a['duration_sec'] as int)),
           'total_kb': audio.fold<int>(0, (s, a) => s + (a['size_kb'] as int))},
+        'ai': (j['items'] as List).isEmpty ? null : AiSummary.forItem(((j['items'] as List).first as Map).cast<String, dynamic>(), _lang),
         'work_count': (j['items'] as List).length, 'distance_km': double.parse(_dist(me, j).toStringAsFixed(1)),
         'posted_at': j['created_at'], 'start_date': j['start_date'], 'already_bid': mine != null, 'my_price_inr': mine?['price'],
         'kind': j['kind'] ?? 'single', 'team': tsum, 'scheduled_for': j['scheduled_for'], 'time_slot': j['time_slot'],
@@ -2074,6 +2105,8 @@ class DemoApi implements Api {
             'text': {if (w['text_description'] != null) w['description_language']: w['text_description']},
             'transcript': w['transcript'] == null ? null : {w['description_language']: w['transcript']},
             'photos': w['photo_keys'],
+            if (((w['ai_summary_text'] as String?) ?? '').trim().isNotEmpty)
+              'ai_override': {'lang': w['ai_summary_lang'] ?? _lang, 'text': AiSummary.redact(w['ai_summary_text'] as String)},
             'audio': w['audio_key'] == null ? null : {'url': w['audio_key'], 'duration_sec': w['audio_duration_sec'], 'size_kb': ((w['audio_size_bytes'] ?? 0) as int) ~/ 1024},
           }
       ],
@@ -3186,6 +3219,7 @@ class DemoPricing {
     return words.any(s.contains);
   }
 
+  static const _leakish = ['leak', 'tap', 'टपक', 'नल', 'लीक', 'drip', 'seep', 'tapak', 'nal '];
   static List<num> _scale(List<num> r, num q) => [for (final x in r) x * q];
 
   /// -> [rates(low, median, high), days, basis]
@@ -3203,7 +3237,7 @@ class DemoPricing {
     }
     if (trade == 'mason') {
       final ft = _ftRe.firstMatch(text);
-      if (ft != null && _has(text, ['wall', 'दीवार']) && days == null) {
+      if (ft != null && _has(text, ['wall', 'दीवार', 'deewar', 'diwar']) && days == null) {
         final length = _num(ft);
         return (_scale(_wallSqft, length * 5), max(1.0, (length / 9).ceilToDouble()), '${length.toInt()} ft wall');
       }
@@ -3225,12 +3259,12 @@ class DemoPricing {
       return (_elecVisit, 0.4, '1 visit');
     }
     if (trade == 'plumber') {
-      if (pts != null && !_has(text, ['leak', 'tap'])) return (_scale(_plumbPoint, pts), max(0.5, pts * 0.25), '$pts points');
+      if (pts != null && !_has(text, _leakish)) return (_scale(_plumbPoint, pts), max(0.5, pts * 0.25), '$pts points');
       if (_has(text, ['pipeline', 'पाइपलाइन', 'full flat', 'repip'])) {
         final d = days ?? 3.0;
         return (_scale(_dayRate['plumber']!, d), d, '$d day');
       }
-      if (_has(text, ['tap', 'leak', 'टपक', 'नल', 'लीक', 'drip', 'seep'])) return (_plumbSmall, 0.4, 'small fix');
+      if (_has(text, _leakish)) return (_plumbSmall, 0.4, 'small fix');
       if (days != null) return (_scale(_dayRate['plumber']!, days), days, '$days day');
       return (_plumbVisit, 0.4, '1 visit');
     }

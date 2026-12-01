@@ -1204,5 +1204,19 @@
   "polDiscardTitle": "Yeh page chhodein?",
   "polDiscardBody": "Jo aapne bhara hai woh mit jayega.",
   "polDiscardKeep": "Ruko",
-  "polDiscardLeave": "Chhodo"
+  "polDiscardLeave": "Chhodo",
+  "aiJobSummary": "Kaam ka saaraansh",
+  "aiCaption": "AI summary — photo aur voice note zaroor dekhein",
+  "aiCaptionCustomer": "Customer ne khud likha hai",
+  "aiWorkersWillSee": "Workers ye dekhenge",
+  "aiPreviewNote": "Ye AI ne aapki photo, awaaz aur likhe hue se banaya hai. Jaanch lein, zaroorat ho to badlein.",
+  "aiEdit": "Badlein",
+  "aiEditSummary": "Saaraansh badlein",
+  "aiEditHint": "Worker ko kya karna hai, likhein",
+  "aiUseAiAgain": "AI wala summary wapas lao",
+  "aiLoading": "Summary likhi ja rahi hai…",
+  "aiMaterials": "Saaman: {items}",
+  "aiUrgentChip": "Zaroori",
+  "aiSoonChip": "Jaldi",
+  "aiEditedByYou": "Aapne badla hai"
 }

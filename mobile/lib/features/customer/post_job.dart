@@ -10,6 +10,7 @@ import '../../core/app_state.dart';
 import '../../core/demo_api.dart' show DemoApi, DemoPricing;
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../widgets/ai_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
 import '../../widgets/feat1_widgets.dart';
@@ -45,6 +46,7 @@ class WorkDraft {
   bool get rulesMet => photos.length >= minPhotos && descLength >= minDescription;
   int? get wageInr => int.tryParse(wage.text.replaceAll(RegExp(r'[^0-9]'), ''));
   String? audioKey; // set once uploaded
+  String? aiOverride; // the customer's own wording of the "Workers will see" summary (posted as ai_summary_text)
   String tplId = otherJobId; // the job option picked on step 1 (a job_templates id, or [otherJobId])
   String? starter, starterLang; // text (and its language) put in by a job template, while the customer has not changed it
   /// What the instant price estimate reads for this work: the text plus the picked job's usual size (e.g. 350 sq ft).
@@ -106,6 +108,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
   String _sig() =>
       '${_tradeSel.join(",")}|${[for (final w in _works) '${w.trade}:${w.text.text}:${w.photos.length}:${w.audio != null}'].join(";")}|${_area.text}|${_address.text}';
   bool get _dirty => _baseline != null && _sig() != _baseline;
+
+  /// Language the work's text is in: the template's own language while the starter text is untouched, else the customer's.
+  String _descLang(WorkDraft w) => (w.starter != null && w.text.text.trim() == w.starter!.trim()) ? (w.starterLang ?? _lang) : _lang;
 
   /// The API's date field (yyyy-MM-dd). Never shown to anyone.
   static String _ymd(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -498,7 +503,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
           'trade': w.trade,
           'text_description': w.text.text.trim().isEmpty ? null : w.text.text.trim(),
           'transcript': null,
-          'description_language': (w.starter != null && w.text.text.trim() == w.starter!.trim()) ? w.starterLang : _lang,
+          'description_language': _descLang(w),
+          if (w.aiOverride != null && !widget.team) ...{'ai_summary_text': w.aiOverride, 'ai_summary_lang': _lang},
           'audio_key': w.audioKey,
           'audio_duration_sec': w.audio?.seconds,
           'audio_size_bytes': w.audio?.bytes,
@@ -890,6 +896,27 @@ class _PostJobScreenState extends State<PostJobScreen> {
         InfoBanner(icon: Icons.bolt_rounded, color: BC.danger, text: l.f1UrgentOnReview(inr(_urgentFee))),
         const SizedBox(height: 4),
         Padding(padding: const EdgeInsets.only(left: 4), child: Text(l.f1UrgentRefundNote, style: BC.caption)),
+      ],
+      if (!widget.team) ...[
+        // "Workers will see ...": the AI job summary from the text / voice note, which the customer can correct
+        const SizedBox(height: 16),
+        for (final (i, w) in _works.indexed) ...[
+          AiReviewCard(
+            key: ValueKey('aiReview$i'),
+            api: widget.state.api,
+            trade: w.trade,
+            text: w.text.text.trim(),
+            lang: _descLang(w),
+            uiLang: _lang,
+            audioKey: w.audioKey,
+            transcript: w.transcript.text.trim().isEmpty ? null : w.transcript.text.trim(),
+            photoKeys: [for (final p in w.photos) if (w.keyOf[p] != null) w.keyOf[p]!],
+            override: w.aiOverride,
+            index: _works.length > 1 ? i + 1 : null,
+            onOverride: (t) => w.aiOverride = t,
+          ),
+          const SizedBox(height: 12),
+        ],
       ],
       const SizedBox(height: 16),
       for (final it in items)
