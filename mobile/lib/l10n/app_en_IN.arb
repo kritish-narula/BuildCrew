@@ -1199,5 +1199,6 @@
   "i2WalkContractor2T": "Roster aur haazri",
   "i2WalkContractor2B": "Roz dekhein kaun site par hai. Selfie aur location ke saath haazri apne aap darj hoti hai.",
   "i2WalkContractor3T": "Ek bill, surakshit payment",
-  "i2WalkContractor3B": "Poori site ka ek bill payein, GST ki jaankari ke saath. Har kaarigar ko surakshit payment milta hai."
+  "i2WalkContractor3B": "Poori site ka ek bill payein, GST ki jaankari ke saath. Har kaarigar ko surakshit payment milta hai.",
+  "routeByRoad": "Road se {km} km · {min} min"
 }

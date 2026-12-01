@@ -1199,5 +1199,6 @@
   "i2WalkContractor2T": "Roster and attendance",
   "i2WalkContractor2B": "See who is on site each day. Check-ins with selfie and location are recorded for you.",
   "i2WalkContractor3T": "One bill, safe payment",
-  "i2WalkContractor3B": "Get one bill for the whole site, with GST details. Each worker is paid safely."
+  "i2WalkContractor3B": "Get one bill for the whole site, with GST details. Each worker is paid safely.",
+  "routeByRoad": "{km} km by road · {min} min"
 }

@@ -3563,5 +3563,16 @@
   "i2WalkContractor3T": "One bill, safe payment",
   "@i2WalkContractor3T": {},
   "i2WalkContractor3B": "Get one bill for the whole site, with GST details. Each worker is paid safely.",
-  "@i2WalkContractor3B": {}
+  "@i2WalkContractor3B": {},
+  "routeByRoad": "{km} km by road · {min} min",
+  "@routeByRoad": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  }
 }
