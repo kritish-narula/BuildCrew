@@ -9,6 +9,7 @@ import '../../core/outbox.dart';
 import '../../core/imp2_logic.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../widgets/ai_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
 import '../../widgets/imp1_widgets.dart' show JobChangedNote;
@@ -299,6 +300,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         CustomerChip(summary: (job['customer_summary'] as Map).cast<String, dynamic>()),
         const SizedBox(height: 12),
       ],
+      // AI job summary, in the worker's language, with a speaker button (the customer's voice note stays in the work card below)
+      for (final it in items)
+        if (it['ai'] is Map) ...[
+          AiSummaryCard(ai: (it['ai'] as Map).cast<String, dynamic>(), uiLang: lang, index: items.length > 1 ? it['index'] as int : null),
+          const SizedBox(height: 12),
+        ],
       AppCard(
         padding: const EdgeInsets.fromLTRB(BC.pad, 12, 8, BC.pad),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

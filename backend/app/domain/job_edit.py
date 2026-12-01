@@ -17,6 +17,7 @@ from ..config import get_settings
 from ..enums import AudioUploadState, BidStatus, JobStatus
 from ..errors import AppError
 from ..models import Bid, Job, User, WorkItem, WorkItemPhoto
+from ..services import ai
 from . import flows, trust, urgent
 from .notify import notify, notify_nearby_workers
 
@@ -71,6 +72,7 @@ def edit_job(db: Session, user: User, job: Job, body, validate_schedule) -> dict
                 wi.text_description = text
                 wi.transcript = e.transcript if e.transcript is not None else wi.transcript
                 wi.translations = {}  # machine translations are re-made from the new text
+                ai.clear(wi)          # the AI summary / details / correction described the old text (re-made in the background)
                 changed.add("description")
             if e.description_language:
                 wi.description_language = e.description_language
@@ -85,6 +87,7 @@ def edit_job(db: Session, user: User, job: Job, body, validate_schedule) -> dict
             if e.transcript is None:
                 wi.transcript = None  # the old transcript described the old recording
             wi.translations = {}
+            ai.clear(wi)
             changed.add("voice")
         if s.require_voice_note and not (wi.audio_url or "").strip():
             raise AppError("err.voice_required", 422)

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/ai_summary.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/poller.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../widgets/ai_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
 import '../../widgets/feat1_widgets.dart';
@@ -90,6 +92,23 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
         return;
       }
       if (!silent && _job == null) setState(() => _error = e);
+    }
+  }
+
+  /// "Edit summary": the customer's own wording wins over the AI's for every worker.
+  Future<void> _editSummary(Json job, Json it) async {
+    final ai = (it['ai'] as Map).cast<String, dynamic>();
+    final t = await showAiEditDialog(context, AiSummary.textFor(ai, state.language ?? 'hi'));
+    if (t == null || !mounted) return;
+    await _saveSummary(job, it, t);
+  }
+
+  Future<void> _saveSummary(Json job, Json it, String text) async {
+    try {
+      await state.api.setJobSummary(job['id'] as String, it['id'] as String, text, lang: state.language ?? 'hi');
+      await _load();
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
@@ -360,7 +379,21 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
       const SizedBox(height: 8),
       JobMap(lat: (job['lat'] as num).toDouble(), lng: (job['lng'] as num).toDouble(), exact: true, height: 130),
       const SizedBox(height: 12),
-      for (final it in items) ...[WorkItemView(item: it, lang: state.language ?? 'hi'), const SizedBox(height: 12)],
+      for (final it in items) ...[
+        if (it['ai'] is Map) ...[
+          AiSummaryCard(
+            ai: (it['ai'] as Map).cast<String, dynamic>(),
+            uiLang: state.language ?? 'hi',
+            customerView: true,
+            index: items.length > 1 ? it['index'] as int : null,
+            onEdit: job['can_edit'] == true ? () => _editSummary(job, it) : null,
+            onReset: job['can_edit'] == true ? () => _saveSummary(job, it, '') : null,
+          ),
+          const SizedBox(height: 12),
+        ],
+        WorkItemView(item: it, lang: state.language ?? 'hi'),
+        const SizedBox(height: 12),
+      ],
     ]);
   }
 }

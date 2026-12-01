@@ -71,12 +71,14 @@ extension _DemoImp1 on DemoApi {
         final lang = (e['description_language'] as String?) ?? it['lang'] as String;
         it['lang'] = lang;
         it['text'] = {lang: text};
+        it.remove('ai_override'); // the correction described the old text (backend: ai.clear)
         if (e['transcript'] != null) it['transcript'] = {lang: e['transcript']};
         changed.add('description');
       }
       if (newVoice) {
         it['audio'] = {'url': e['audio_key'], 'duration_sec': e['audio_duration_sec'], 'size_kb': ((e['audio_size_bytes'] as num?) ?? 0).toInt() ~/ 1024};
         it['muted'] = false;
+        it.remove('ai_override');
         if (e['transcript'] == null) it['transcript'] = null;
         changed.add('voice');
       }

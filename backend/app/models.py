@@ -167,6 +167,14 @@ class WorkItem(Base):
     audio_upload_state: Mapped[AudioUploadState | None] = mapped_column(_enum(AudioUploadState))
     audio_flagged: Mapped[bool] = mapped_column(Boolean, default=False)  # addition: moderation
     audio_muted: Mapped[bool] = mapped_column(Boolean, default=False)    # hidden from worker feed
+    # AI job summary (services/ai.py): {"en","hi","en_IN": text (+ cached translations)}, structured details, who made it,
+    # the customer's own correction ({"lang","text"}; wins everywhere) and a hash of the inputs (idempotent re-runs).
+    ai_summary: Mapped[dict | None] = mapped_column(JSONB)
+    ai_details: Mapped[dict | None] = mapped_column(JSONB)
+    ai_source: Mapped[str | None] = mapped_column(String(10))  # claude | rules
+    ai_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ai_summary_override: Mapped[dict | None] = mapped_column(JSONB)
+    ai_input_hash: Mapped[str | None] = mapped_column(String(64))
 
     job: Mapped[Job] = relationship(back_populates="work_items")
     photos: Mapped[list["WorkItemPhoto"]] = relationship(order_by="WorkItemPhoto.sort_order",

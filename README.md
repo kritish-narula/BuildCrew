@@ -94,6 +94,35 @@ Every integration sits behind an interface in `backend/app/services/`. Switch on
 | SMS (DLT-registered template) | `SMS_PROVIDER=msg91` | `MSG91_AUTH_KEY` |
 | Storage (private bucket) | `STORAGE_PROVIDER=s3` | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` |
 
+### AI job summaries
+
+Every work item gets a short summary of what the customer wrote / said / photographed, in the **worker's** language, plus structured details that sharpen the price estimate. Workers see it first on the job card and at the top of the job (with a speaker button), customers see it as "Workers will see ..." on the review step and can correct it.
+
+```
+ai = {text, lang, langs:{en, hi, en_IN}, source: claude|rules|customer, edited, at,
+      details:{trade, tasks:[en], quantities:{points, sqft, ft, days, rooms}, materials_hint:[], urgency:normal|soon|urgent, safety:[], confidence}}
+```
+
+- **Where**: `ai` is on every `work_items[]` entry (worker / customer / admin job detail) and, for the first work item, on each worker feed card. `POST /customer/ai/summarize {text, trade, lang?, audio_key?, transcript?, photo_keys[]}` previews it before posting (nothing stored; `{available:false}` when the feature is off). `PUT /customer/jobs/{id}/work-items/{item}/summary {text, lang?}` stores the customer's own wording (`ai_summary_override`, wins in every language; empty text goes back to the AI's). A job can also be posted with `ai_summary_text` / `ai_summary_lang` on a work item.
+- **When**: after the create / edit request is committed, in a FastAPI background task (`ai.run_for_items`), never in the request. It is idempotent: a hash of text + transcript + voice key + photo keys + language is stored (`work_items.ai_input_hash`), so the same inputs are summarised once. An edit that changes the text or the voice note clears the old summary, details and correction; a photo-only edit re-summarises but keeps the customer's wording. Migration `0013` adds `ai_summary`, `ai_details`, `ai_source`, `ai_at`, `ai_summary_override`, `ai_input_hash`.
+- **Providers** (`backend/app/services/ai.py`):
+  - `RuleBasedProvider` (default, no network, instant): keyword / regex extraction in English, Hindi and Hinglish (quantities in sq ft, ft, points, days, rooms, number words and Devanagari digits; tasks per trade; place; urgency; safety notes; materials) and a template summary in `en`, `hi` and `en_IN`. Mirrored on the phone in `mobile/lib/core/ai_summary.dart` so the demo app shows the same summaries instantly.
+  - `ClaudeProvider`: Anthropic Messages API over httpx (`POST {AI_BASE_URL}/v1/messages`), text + transcript + up to `AI_MAX_PHOTOS` photos as base64, strict JSON in the system prompt, parsed defensively (code fences, extra prose, partial replies are completed from the rules, enums and numbers are clamped), 20 s timeout. **Any error (HTTP, timeout, bad JSON) is logged and the rule-based result is used**, so posting and viewing never depend on the API.
+- **Voice note**: with a real `SPEECH_PROVIDER` (bhashini / google) the voice note is transcribed server-side when there is no transcript yet and the text is used for the summary (stored in `work_items.transcript`; the apps do not show raw transcripts to customers). With the mock speech provider nothing is transcribed (its canned sentence is not what the customer said).
+- **Languages**: `en`, `hi` and Hinglish (`en_IN`) are stored. Other languages: translated once through `TranslationService` when `TRANSLATION_PROVIDER` is real (cached in `ai_summary`), else Hindi (mr, gu, pa, bn, or, as) or English (ta, te, kn, ml). Materials and safety notes are localised for en / hi / Hinglish.
+- **Price**: `ai_details.quantities` (and the task phrases) feed `pricing.estimate_item`, winning over numbers regex-parsed from the text, so `fair_range`, the quote checks and `GET /customer/price-estimate?job_id=` all use them. Painter `rooms` count as 350 sq ft each.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AI_SUMMARY_ENABLED` | `true` | `false` = no summaries, no preview (`ai: null`) |
+| `AI_PROVIDER` | `auto` | `auto` = Claude when `ANTHROPIC_API_KEY` is set, else rules; `rules` / `claude` to force |
+| `ANTHROPIC_API_KEY` | empty | Anthropic API key (server only, never sent to the phone) |
+| `AI_MODEL` | `claude-sonnet-5-5` | Messages API model id (must accept images) |
+| `AI_BASE_URL` | `https://api.anthropic.com` | API host (proxy / gateway) |
+| `AI_TIMEOUT_SECONDS` / `AI_MAX_TOKENS` / `AI_MAX_PHOTOS` | `20` / `700` / `3` | Request timeout, output cap, photos per item |
+
+**Privacy.** The provider only receives the trade, the written description, the transcript and up to 3 photos of the work. Phone numbers, the address and the customer's name are never put in the request, and `redact()` strips digit runs of 6+ digits (also written with spaces / dashes / Devanagari digits), e-mails and the literal address text from the text and transcript first (the same function cleans the customer's correction). Photos are fetched from private storage by the server; do not enable the Claude provider if you cannot share site photos with Anthropic. Provider errors are logged (`app.ai`) without the customer's text.
+
 ### Real payments (Razorpay) and payouts (RazorpayX)
 
 1. In the Razorpay dashboard use **Test mode** first (`rzp_test_...` keys). Put `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` in the backend env. **Never** put the secret in the app: only the public key id is sent to the phone, in the `/customer/jobs/{id}/pay` response.

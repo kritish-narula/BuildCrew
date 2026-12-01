@@ -10,6 +10,7 @@ import '../../core/poller.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../widgets/ai_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/feat1_widgets.dart';
@@ -609,6 +610,10 @@ class JobCard extends StatelessWidget {
                   text: '${trades.map((t) => tradeLabel(l, t)).join(', ')}. $where. ${job['work_count'] == null ? '' : l.workCount(job['work_count'] as int)}',
                   lang: lang),
             ]),
+            if (job['ai'] is Map) ...[
+              const SizedBox(height: 10),
+              AiCardSummary(ai: (job['ai'] as Map).cast<String, dynamic>(), uiLang: lang),
+            ],
             if (job['scheduled_for'] != null) ...[
               const SizedBox(height: 4),
               ScheduleLine(iso: job['scheduled_for'] as String?, slot: job['time_slot'] as String?),

@@ -118,23 +118,38 @@ def _has(text: str, *words: str) -> bool:
     return any(w in t for w in words)
 
 
-def _base(trade: str, text: str) -> tuple[tuple[int, int, int], float, str]:
-    """-> (low, median, high) tier-1 rupees, estimated days, basis label."""
+def _qty(q: dict | None, key: str) -> float | None:
+    """A positive number from the AI summary's `quantities` (None when missing / junk)."""
+    v = (q or {}).get(key)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+
+
+LEAKISH = ("leak", "tap", "टपक", "नल", "लीक", "drip", "seep", "tapak", "nal ")
+PAINT_SQFT_PER_ROOM = 350                # "wall painting (1 room)" ~ 350 sq ft (same hint as the app's job templates)
+
+
+def _base(trade: str, text: str, q: dict | None = None) -> tuple[tuple[int, int, int], float, str]:
+    """-> (low, median, high) tier-1 rupees, estimated days, basis label.
+    [q] = AI `quantities` {points, sqft, ft, days, rooms}: when present they win over numbers regex-parsed from the text."""
     t = text or ""
     days_m = _DAYS.search(t)
-    days = min(_num(days_m), 60) if days_m else None
+    days = _qty(q, "days") or (_num(days_m) if days_m else None)
+    days = min(days, 60) if days else None
     sq = _SQFT.search(t)
-    sqft = _num(sq) if sq else None
+    sqft = _qty(q, "sqft") or (_num(sq) if sq else None)
     pts_m = _POINTS.search(t)
-    pts = int(pts_m.group(1)) if pts_m else None
+    pts_q = _qty(q, "points")
+    pts = int(pts_q) if pts_q else (int(pts_m.group(1)) if pts_m else None)
+    ft_q = _qty(q, "ft")
+    rooms = _qty(q, "rooms")
 
     if trade == "painter":
-        area = sqft or PAINT_DEFAULT_SQFT
+        area = sqft or (rooms * PAINT_SQFT_PER_ROOM if rooms else PAINT_DEFAULT_SQFT)
         return tuple(r * area for r in PAINT_PER_SQFT), max(1.0, math.ceil(area / PAINT_SQFT_PER_DAY)), f"{int(area)} sq ft"
     if trade == "mason":
         ft = _FT.search(t)
-        if ft and _has(t, "wall", "दीवार") and not days:
-            length = _num(ft)
+        if (ft or ft_q) and _has(t, "wall", "दीवार", "deewar", "diwar") and not days:
+            length = ft_q or _num(ft)
             area = length * 5
             return tuple(r * area for r in WALL_PER_SQFT), max(1.0, math.ceil(length / WALL_FT_PER_DAY)), f"{int(length)} ft wall"
         if sqft and _has(t, "til", "टाइल"):
@@ -156,12 +171,12 @@ def _base(trade: str, text: str) -> tuple[tuple[int, int, int], float, str]:
             return tuple(r * days for r in DAY_RATE["electrician"]), days, f"{days:g} day"
         return ELEC_VISIT, 0.4, "1 visit"
     if trade == "plumber":
-        if pts and not _has(t, "leak", "tap"):
+        if pts and not _has(t, *LEAKISH):
             return tuple(r * pts for r in PLUMB_POINT), max(0.5, pts * 0.25), f"{pts} points"
         if _has(t, "pipeline", "पाइपलाइन", "full flat", "repip"):
             d = days or 3.0
             return tuple(r * d for r in DAY_RATE["plumber"]), d, f"{d:g} day"
-        if _has(t, "tap", "leak", "टपक", "नल", "लीक", "drip", "seep"):
+        if _has(t, *LEAKISH):
             return PLUMB_SMALL_FIX, 0.4, "small fix"
         if days:
             return tuple(r * days for r in DAY_RATE["plumber"]), days, f"{days:g} day"
@@ -171,10 +186,18 @@ def _base(trade: str, text: str) -> tuple[tuple[int, int, int], float, str]:
     return tuple(r * d for r in rate), d, f"{d:g} day"
 
 
-def estimate_item(trade: str, text: str | None, city: str | None) -> dict:
-    """Model estimate for one work item. Low is floored at the minimum wage for the estimated days."""
+def _with_tasks(text: str | None, details: dict | None) -> str:
+    """Description + the AI's English task phrases (so Hindi / Hinglish work gets the same keywords as English)."""
+    tasks = [str(x) for x in ((details or {}).get("tasks") or []) if isinstance(x, str)]
+    return ((text or "") + (" " + "; ".join(tasks) if tasks else "")).strip()
+
+
+def estimate_item(trade: str, text: str | None, city: str | None, details: dict | None = None) -> dict:
+    """Model estimate for one work item. Low is floored at the minimum wage for the estimated days.
+    [details] = the work item's `ai_details` (quantities + tasks), when a summary exists."""
     trade = getattr(trade, "value", trade)
-    (lo, med, hi), days, basis = _base(trade, text or "")
+    q = (details or {}).get("quantities") if isinstance((details or {}).get("quantities"), dict) else None
+    (lo, med, hi), days, basis = _base(trade, _with_tasks(text, details), q)
     m = city_multiplier(city)
     mw = min_wage_per_day(trade) * days
     step = _step(max(lo * m, mw))
@@ -184,8 +207,9 @@ def estimate_item(trade: str, text: str | None, city: str | None) -> dict:
             "min_wage_total": int(round(mw)), "basis": basis}
 
 
-def estimate_items(items: Iterable[tuple[str, str | None]], city: str | None) -> dict:
-    out = [estimate_item(tr, tx, city) for tr, tx in items]
+def estimate_items(items: Iterable[tuple], city: str | None) -> dict:
+    """[items]: (trade, text) or (trade, text, ai_details)."""
+    out = [estimate_item(i[0], i[1], city, i[2] if len(i) > 2 else None) for i in items]
     return {"items": out, "total_low_inr": sum(i["low_inr"] for i in out), "total_median_inr": sum(i["median_inr"] for i in out),
             "total_high_inr": sum(i["high_inr"] for i in out)}
 
@@ -217,8 +241,9 @@ def blend_with_history(item: dict, prices_inr: list[float], weight: float = 0.3)
 
 
 # ------------------------------------------------------------------ job level + Fair Wage Shield
-def _job_items(job, trades: Iterable[str] | None = None) -> list[tuple[str, str | None]]:
-    items = [(getattr(wi.trade, "value", wi.trade), wi.text_description or wi.transcript) for wi in job.work_items]
+def _job_items(job, trades: Iterable[str] | None = None) -> list[tuple]:
+    items = [(getattr(wi.trade, "value", wi.trade), wi.text_description or wi.transcript, getattr(wi, "ai_details", None))
+             for wi in job.work_items]
     if trades:
         keep = {getattr(t, "value", t) for t in trades}
         sub = [i for i in items if i[0] in keep]

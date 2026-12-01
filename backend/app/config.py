@@ -96,6 +96,16 @@ class Settings(BaseSettings):
     signed_url_ttl_seconds: int = 600
     worker_feed_radius_km: float = 15.0
 
+    # --- AI job summaries (services/ai.py) --------------------------------------------------
+    ai_summary_enabled: bool = True        # AI_SUMMARY_ENABLED: false = no summaries at all
+    ai_provider: str = "auto"              # AI_PROVIDER: auto (claude when ANTHROPIC_API_KEY is set, else rules) | rules | claude
+    anthropic_api_key: str = ""            # ANTHROPIC_API_KEY
+    ai_model: str = "claude-sonnet-5-5"    # AI_MODEL: any Anthropic Messages API model id that accepts images
+    ai_base_url: str = "https://api.anthropic.com"
+    ai_timeout_seconds: float = 20.0
+    ai_max_tokens: int = 700               # output cap per summary
+    ai_max_photos: int = 3                 # photos sent per work item (base64)
+
     # --- Adapters (swap "mock" for real providers; see README) -------------------------
     payment_provider: str = "auto"        # auto (razorpay if RAZORPAY_KEY_ID+SECRET set, else mock) | mock | razorpay
     translation_provider: str = "mock"    # mock | bhashini | google

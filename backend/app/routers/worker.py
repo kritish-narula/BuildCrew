@@ -18,6 +18,7 @@ from ..errors import AppError
 from ..i18n import t
 from ..models import Assignment, Bid, Job, Payment, Payout, User, WalletCredit, WorkItem
 from ..security import require
+from ..services import ai
 from .views import assignment_view, job_card, rating_breakdown, signed, work_item_view, worker_history, worker_summary
 
 router = APIRouter(prefix="/worker", tags=["worker"])
@@ -90,6 +91,7 @@ def _feed_rows(db: Session, user: User, only: set[uuid.UUID] | None = None) -> l
             "thumbnails": [signed(p.photo_url) for wi in job.work_items for p in wi.photos][:4],
             "audio": {"count": len(audio), "total_seconds": sum(wi.audio_duration_sec or 0 for wi in audio),
                       "total_kb": round(sum(wi.audio_size_bytes or 0 for wi in audio) / 1024)} if audio else None,
+            "ai": ai.card_view(job.work_items[0], user.language_code) if job.work_items else None,  # first work item's summary
             "work_count": len(job.work_items), "distance_km": round(dist, 1) if dist is not None else None,
             "posted_at": job.created_at.isoformat(), "start_date": job.start_date.isoformat(),
             "kind": job.kind, "team": tsum, "scheduled_for": job.scheduled_for.isoformat() if job.scheduled_for else None,

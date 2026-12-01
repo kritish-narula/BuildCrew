@@ -227,6 +227,13 @@ abstract class Api {
   /// Partial update (same shape as [notificationPrefs]); returns the full prefs.
   Future<Json> setNotificationPrefs({Map<String, bool>? categories, Json? quiet});
 
+  // ---- AI job summary (see core/ai_summary.dart for the JSON of `ai`)
+  /// Review step: "Workers will see ...". Nothing is stored. `{available, text, lang, langs, source, edited, details}`;
+  /// `available: false` (or an error) = just hide the card. [photoKeys] / [audioKey] are keys of files already uploaded.
+  Future<Json> aiSummarize({required String trade, required String text, String? lang, String? audioKey, String? transcript, List<String> photoKeys = const []});
+  /// "Edit summary": the customer's own wording wins for every worker (empty [text] = back to the AI summary). Returns `{ai}`.
+  Future<Json> setJobSummary(String jobId, String itemId, String text, {String? lang});
+
   static Api create() => AppConfig.isDemo ? DemoApi() : HttpApi(AppConfig.apiBaseUrl);
 }
 
@@ -268,6 +275,7 @@ class HttpApi implements Api {
 
   Future<dynamic> _get(String p, [Map<String, dynamic>? q]) => _wrap(() => _dio.get(p, queryParameters: q, options: _o));
   Future<dynamic> _post(String p, [Object? body]) => _wrap(() => _dio.post(p, data: body, options: _o));
+  Future<dynamic> _put(String p, Object body) => _wrap(() => _dio.put(p, data: body, options: _o));
   Future<dynamic> _patch(String p, Object body) => _wrap(() => _dio.patch(p, data: body, options: _o));
   List<Json> _list(dynamic d) => [for (final x in d as List) Map<String, dynamic>.from(x as Map)];
   Json _map(dynamic d) => Map<String, dynamic>.from(d as Map);
@@ -474,6 +482,14 @@ class HttpApi implements Api {
   Future<int> unreadNotifications() async => ((_map(await _get('/notifications/unread-count')))['unread'] as num).toInt();
   @override
   Future<void> markNotificationsRead([List<String>? ids]) => _post('/notifications/read', {'ids': ids});
+  @override
+  Future<Json> aiSummarize({required String trade, required String text, String? lang, String? audioKey, String? transcript, List<String> photoKeys = const []}) async =>
+      _map(await _post('/customer/ai/summarize', {
+        'trade': trade, 'text': text, 'lang': lang == null ? null : wireLang(lang), 'audio_key': audioKey, 'transcript': transcript, 'photo_keys': photoKeys,
+      }));
+  @override
+  Future<Json> setJobSummary(String jobId, String itemId, String text, {String? lang}) async =>
+      _map(await _put('/customer/jobs/$jobId/work-items/$itemId/summary', {'text': text, 'lang': lang == null ? null : wireLang(lang)}));
   @override
   Future<Json> editJob(String jobId, Json body) async => _map(await _patch('/customer/jobs/$jobId', body));
   @override

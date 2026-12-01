@@ -35,6 +35,7 @@ import 'package:buildcrew/features/worker/job_detail.dart';
 import 'package:buildcrew/features/worker/kyc_screens.dart';
 import 'package:buildcrew/features/worker/worker_shell.dart';
 import 'package:buildcrew/l10n/gen/app_localizations.dart';
+import 'package:buildcrew/widgets/ai_widgets.dart';
 import 'package:buildcrew/widgets/imp1_widgets.dart';
 import 'package:buildcrew/widgets/media.dart';
 import 'package:buildcrew/widgets/trust_widgets.dart';
@@ -631,6 +632,31 @@ List<_Screen> _feat1Screens() => [
       _Screen('f1_payment_urgent', _priya, () => PaymentScreen(state: state, jobId: 'j6', workerName: 'Imran Shaikh', price: 3500, fee: 30, urgentFee: 49), scrollBottom: true),
     ];
 
+// ------------------------------------------------------------------ AI job summary
+/// Review step card ("Workers will see" + Edit), the worker's summary card (job detail + feed card), the customer's card with "Edit summary".
+List<_Screen> _aiScreens() => [
+      _Screen('ai_review_card', _priya, () => _reviewHost(), scrollBottom: true),
+      _Screen('ai_review_card_edit', _priya, () => _reviewHost(), act: (t) => _tap(t, find.byKey(const ValueKey('aiEditBtn'))), scrollBottom: true),
+      _Screen('ai_worker_job_detail', _ramesh, () => JobDetailScreen(state: state, jobId: 'j1')),
+      _Screen('ai_worker_job_detail_two_works', _venkat, () => JobDetailScreen(state: state, jobId: 'j2')),
+      _Screen('ai_worker_feed_card', _imran, () => WorkerShell(state: state)),
+      _Screen('ai_customer_job_summary', _priya, () => CustomerJobScreen(state: state, jobId: 'j1')),
+    ];
+
+Widget _reviewHost() => Scaffold(
+      appBar: AppBar(title: const Text('Review')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        AiReviewCard(
+          api: state.api,
+          trade: 'plumber',
+          text: 'bathroom ka nal tapak raha hai, neeche wala pipe bhi badalna hai. Ek point ka kaam hai, do din mein ho jayega.',
+          lang: 'hi',
+          uiLang: state.language ?? 'hi',
+          onOverride: (_) {},
+        ),
+      ]),
+    );
+
 // ------------------------------------------------------------------ availability calendar, invite & earn, GST bills
 // ------------------------------------------------------------------ imp1: edit job, offline banner, prefs, bookings search, compare
 Json? _editJob, _cmpJob;
@@ -847,5 +873,17 @@ void main() {
     testWidgets('imp2 screens large font 1.3x: $lang 360x800', (t) async {
       await _runScreens(t, _imp2Screens(), lang, 360, 800, 2, textScale: 1.3);
     }, timeout: const Timeout(Duration(minutes: 8)));
+  }
+
+  // ---- AI job summaries: review card, worker detail + feed card, customer card
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('ai summary screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _aiScreens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 6)));
+    }
+    testWidgets('ai summary screens large font 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _aiScreens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 6)));
   }
 }

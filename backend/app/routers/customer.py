@@ -2,7 +2,7 @@ import statistics
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -18,6 +18,7 @@ from ..enums import AudioUploadState, BidStatus, EscrowState, JobStatus, Role, T
 from ..errors import AppError
 from ..models import Assignment, Bid, Job, Payment, PriceHistory, User, WorkerProfile, WorkItem, WorkItemPhoto
 from ..security import require
+from ..services import ai
 from .views import assignment_view, job_card, payment_view, rating_breakdown, work_item_view, worker_history, worker_summary
 
 router = APIRouter(prefix="/customer", tags=["customer"])
@@ -92,6 +93,9 @@ class WorkItemIn(BaseModel):
     audio_duration_sec: int | None = Field(default=None, ge=1)
     audio_size_bytes: int | None = None
     photo_keys: list[str] = []
+    # the customer's corrected "Workers will see" summary (post-job review step); wins over the AI's
+    ai_summary_text: str | None = Field(default=None, max_length=400)
+    ai_summary_lang: str | None = None
     # team jobs only: `headcount` workers x `days` days at `daily_wage_inr` each
     headcount: int = Field(default=1, ge=1, le=100)
     days: int = Field(default=1, ge=1, le=120)
@@ -140,7 +144,7 @@ def _validate_schedule(body: "JobIn") -> datetime | None:
 
 
 @router.post("/jobs")
-def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_db)):
+def create_job(body: JobIn, background: BackgroundTasks, user: User = Depends(C), db: Session = Depends(get_db)):
     """C2. One job, many work cards; each may have photos AND text AND a voice note."""
     s = get_settings()
     if not body.work_items:
@@ -178,6 +182,7 @@ def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_d
     if is_team and len({wi.trade for wi in body.work_items}) != len(body.work_items):
         raise AppError("err.validation", 422)  # one line per trade
     locality = body.locality or services.maps().reverse_locality(body.location_lat, body.location_lng) or body.city
+    item_ids = []
     job = Job(customer_id=user.id, location_lat=body.location_lat, location_lng=body.location_lng,
               address_text=body.address_text, city=body.city, locality=locality, start_date=body.start_date,
               scheduled_for=when, time_slot=body.time_slot, kind=body.kind)
@@ -192,8 +197,11 @@ def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_d
                         daily_wage_paise=w.daily_wage_inr * 100 if is_team else None,
                         audio_url=w.audio_key, audio_duration_sec=w.audio_duration_sec, audio_size_bytes=w.audio_size_bytes,
                         audio_upload_state=AudioUploadState.uploaded if w.audio_key else None)
+        if (w.ai_summary_text or "").strip():
+            item.ai_summary_override = {"lang": w.ai_summary_lang or user.language_code, "text": ai.redact(w.ai_summary_text)[:400]}
         db.add(item)
         db.flush()
+        item_ids.append(item.id)
         for k, key in enumerate(w.photo_keys):
             db.add(WorkItemPhoto(work_item_id=item.id, photo_url=key, sort_order=k))
     if body.direct_worker_id:
@@ -201,6 +209,7 @@ def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_d
     audit(db, actor_id=user.id, action="job.posted", entity="job", entity_id=job.id, items=len(body.work_items), kind=body.kind)
     notified = notify_nearby_workers(db, job)
     db.commit()
+    background.add_task(ai.run_for_items, item_ids)  # AI job summary: after the response, never blocks posting
     return {"id": str(job.id), "status": job.status.value, "locality": locality, "notified_workers": notified,
             "direct_until": job.direct_until.isoformat() if job.direct_until else None,
             "urgent": job.urgent, "urgent_until": job.urgent_until.isoformat() if job.urgent_until else None,
@@ -228,12 +237,85 @@ class JobEditIn(BaseModel):
 
 
 @router.patch("/jobs/{job_id}")
-def edit_job(job_id: uuid.UUID, body: JobEditIn, user: User = Depends(C), db: Session = Depends(get_db)):
+def edit_job(job_id: uuid.UUID, body: JobEditIn, background: BackgroundTasks, user: User = Depends(C), db: Session = Depends(get_db)):
     """Edit a posted job before anyone is hired. Same rules as posting; workers who already quoted are told."""
     job = _own(db, user, job_id)
     out = job_edit.edit_job(db, user, job, body, _validate_schedule)
     db.commit()
+    if out.get("changed"):
+        background.add_task(ai.run_for_items, [wi.id for wi in job.work_items])  # idempotent: only changed items are re-summarised
     return out
+
+
+# ------------------------------------------------------------------ AI job summary (preview + correction)
+class AiSummarizeIn(BaseModel):
+    text: str = Field(default="", max_length=1000)
+    trade: Trade
+    lang: str | None = None                    # language the customer wrote / spoke in (default: their app language)
+    audio_key: str | None = None               # an uploaded voice note (key from /media/upload) -> transcribed when STT is configured
+    transcript: str | None = Field(default=None, max_length=4000)
+    photo_keys: list[str] = Field(default=[], max_length=5)
+
+
+def _own_key(user: User, key: str) -> bool:
+    return key.startswith("http") or f"/{user.id.hex[:8]}/" in f"/{key}"
+
+
+@router.post("/ai/summarize")
+def ai_summarize(body: AiSummarizeIn, user: User = Depends(C)):
+    """Post-job review step: "Workers will see: ...". Nothing is stored. `{available, text, lang, langs, source, details}`;
+    `available: false` when AI_SUMMARY_ENABLED is off or nothing could be made (the app then just hides the card)."""
+    s = get_settings()
+    if not s.ai_summary_enabled:
+        return {"available": False}
+    keys = [k.strip() for k in [body.audio_key or "", *body.photo_keys] if k and k.strip()]
+    if any(not _own_key(user, k) for k in keys):
+        raise AppError("err.media_forbidden", 403)
+    lang = body.lang or user.language_code
+    prov = ai.provider()
+    transcript = body.transcript or ""
+    if not transcript and body.audio_key and s.speech_provider != "mock":
+        try:
+            transcript = services.speech().transcribe(services.storage().get(body.audio_key), lang)
+        except Exception:
+            ai.log.exception("AI preview: transcription failed")
+    photos = []
+    if prov.uses_images:
+        for k in body.photo_keys[: s.ai_max_photos]:
+            if k.startswith("http"):
+                continue
+            try:
+                raw = services.storage().get(k)
+            except Exception:
+                continue
+            ext = k.rsplit(".", 1)[-1].lower()
+            if len(raw) <= ai._MAX_IMG and ext in ai._MEDIA:
+                photos.append((ai._MEDIA[ext], raw))
+    res = ai.summarize(ai.AiRequest(trade=body.trade.value, text=body.text, transcript=transcript, lang=lang, photos=photos), prov)
+    wi = WorkItem(trade=body.trade, ai_summary=res["summary"], ai_details=res["details"], ai_source=res["source"])  # transient, never added to the session
+    v = ai.view(wi, lang, translate=False)
+    return {"available": True, **(v or {})}
+
+
+class AiSummaryOverrideIn(BaseModel):
+    text: str = Field(default="", max_length=400)   # empty = go back to the AI summary
+    lang: str | None = None                          # language the text is written in (default: the customer's app language)
+
+
+@router.put("/jobs/{job_id}/work-items/{item_id}/summary")
+def set_summary(job_id: uuid.UUID, item_id: uuid.UUID, body: AiSummaryOverrideIn, user: User = Depends(C), db: Session = Depends(get_db)):
+    """"Edit summary": the customer's own wording wins over the AI's, for every worker. Only while the job can still be edited."""
+    job = _own(db, user, job_id)
+    wi = next((x for x in job.work_items if x.id == item_id), None)
+    if wi is None:
+        raise AppError("err.not_found", 404)
+    if not job_edit.can_edit(db, job):
+        raise AppError("err.job_not_editable", 409)
+    text = ai.redact(body.text)[:400]
+    wi.ai_summary_override = {"lang": body.lang or user.language_code, "text": text} if text else None
+    audit(db, actor_id=user.id, action="job.summary_edited", entity="job", entity_id=job.id, work_item=str(wi.id), cleared=not text)
+    db.commit()
+    return {"ai": ai.view(wi, user.language_code)}
 
 
 @router.get("/jobs/{job_id}/repost")
@@ -249,12 +331,12 @@ def price_estimate(trades: str | None = None, locality: str | None = None, city:
     """C2 step 4: fair price = unit-rate model (domain/pricing.py: trade rate x quantity parsed from the
     text, x city-tier multiplier), blended with completed-job PriceHistory when it has >= 5 samples.
     The city comes from the job / request; nothing assumes a default city."""
-    pairs: list[tuple[str, str | None]] = []
+    pairs: list[tuple] = []
     if job_id:
         job = _own(db, user, job_id)
         city = city or job.city
         locality = locality or job.locality
-        pairs = [(wi.trade.value, wi.text_description or wi.transcript) for wi in job.work_items]
+        pairs = [(wi.trade.value, wi.text_description or wi.transcript, ai.effective_details(wi)) for wi in job.work_items]
     elif trades:
         codes = [c.strip() for c in trades.split(",") if c.strip()]
         tx = texts.split("|") if texts is not None else []
@@ -262,7 +344,7 @@ def price_estimate(trades: str | None = None, locality: str | None = None, city:
             codes = list(dict.fromkeys(codes))
         pairs = [(c, (tx[i].strip() or None) if i < len(tx) else None) for i, c in enumerate(codes)]
     out, low_sum, med_sum, high_sum = [], 0, 0, 0
-    est = pricing.estimate_items([(c, t) for c, t in pairs if c in Trade._value2member_map_], city)
+    est = pricing.estimate_items([p for p in pairs if p[0] in Trade._value2member_map_], city)
     for item in est["items"]:
         trade = Trade(item["trade"])
         q = select(PriceHistory.price_paise).where(PriceHistory.trade == trade)

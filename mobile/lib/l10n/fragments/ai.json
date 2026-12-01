@@ -1,0 +1,75 @@
+{
+  "aiJobSummary": {
+    "en": "Job summary",
+    "hi": "काम का सारांश",
+    "hinglish": "Kaam ka saaraansh"
+  },
+  "aiCaption": {
+    "en": "AI summary — check the photos & voice note",
+    "hi": "AI सारांश — फ़ोटो और आवाज़ वाला संदेश ज़रूर देखें",
+    "hinglish": "AI summary — photo aur voice note zaroor dekhein"
+  },
+  "aiCaptionCustomer": {
+    "en": "Written by the customer",
+    "hi": "ग्राहक ने खुद लिखा है",
+    "hinglish": "Customer ne khud likha hai"
+  },
+  "aiWorkersWillSee": {
+    "en": "Workers will see",
+    "hi": "कारीगर यह देखेंगे",
+    "hinglish": "Workers ye dekhenge"
+  },
+  "aiPreviewNote": {
+    "en": "AI wrote this from your photos, voice and words. Check it, and correct it if needed.",
+    "hi": "यह AI ने आपकी फ़ोटो, आवाज़ और लिखे हुए से बनाया है। जांच लें, ज़रूरत हो तो बदलें।",
+    "hinglish": "Ye AI ne aapki photo, awaaz aur likhe hue se banaya hai. Jaanch lein, zaroorat ho to badlein."
+  },
+  "aiEdit": {
+    "en": "Edit",
+    "hi": "बदलें",
+    "hinglish": "Badlein"
+  },
+  "aiEditSummary": {
+    "en": "Edit summary",
+    "hi": "सारांश बदलें",
+    "hinglish": "Saaraansh badlein"
+  },
+  "aiEditHint": {
+    "en": "Write what the worker has to do",
+    "hi": "कारीगर को क्या करना है, लिखें",
+    "hinglish": "Worker ko kya karna hai, likhein"
+  },
+  "aiUseAiAgain": {
+    "en": "Use the AI summary again",
+    "hi": "AI वाला सारांश वापस लाएं",
+    "hinglish": "AI wala summary wapas lao"
+  },
+  "aiLoading": {
+    "en": "Writing the summary…",
+    "hi": "सारांश लिखा जा रहा है…",
+    "hinglish": "Summary likhi ja rahi hai…"
+  },
+  "aiMaterials": {
+    "en": "Materials: {items}",
+    "hi": "सामान: {items}",
+    "hinglish": "Saaman: {items}",
+    "placeholders": {
+      "items": "String"
+    }
+  },
+  "aiUrgentChip": {
+    "en": "Urgent",
+    "hi": "जरूरी",
+    "hinglish": "Zaroori"
+  },
+  "aiSoonChip": {
+    "en": "Soon",
+    "hi": "जल्दी",
+    "hinglish": "Jaldi"
+  },
+  "aiEditedByYou": {
+    "en": "Edited by you",
+    "hi": "आपने बदला है",
+    "hinglish": "Aapne badla hai"
+  }
+}
