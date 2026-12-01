@@ -314,9 +314,6 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       // trade chip
       final trade = ((open.first['trades'] as List).first) as String;
-      // the chip row is a lazy horizontal list: scroll it until this trade's chip is built
-      await t.scrollUntilVisible(find.byKey(ValueKey('fTrade$trade')), 200,
-          scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right).first);
       await t.ensureVisible(find.byKey(ValueKey('fTrade$trade')));
       await t.pump();
       await t.tap(find.byKey(ValueKey('fTrade$trade')));

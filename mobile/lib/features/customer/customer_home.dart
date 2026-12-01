@@ -722,13 +722,14 @@ class _CustomerBookingsTabState extends State<CustomerBookingsTab> {
       ),
       SizedBox(
         height: 44 * scale,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+        // not lazy: every chip exists for screen readers and tests
+        child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
           chip('fAction', l.imp1FilterAction, _status == 'action', () => setState(() => _status = _status == 'action' ? null : 'action')),
           chip('fPaid', l.statusPaid, _status == 'paid', () => setState(() => _status = _status == 'paid' ? null : 'paid')),
           chip('fCancelled', l.statusCancelled, _status == 'cancelled', () => setState(() => _status = _status == 'cancelled' ? null : 'cancelled')),
           chip('fDisputed', l.statusDisputed, _status == 'disputed', () => setState(() => _status = _status == 'disputed' ? null : 'disputed')),
           for (final t in tradesIn.take(8)) chip('fTrade$t', tradeLabel(l, t), _trade == t, () => setState(() => _trade = _trade == t ? null : t)),
-        ]),
+        ])),
       ),
     ]);
   }
