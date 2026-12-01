@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:buildcrew/core/api.dart';
 import 'package:buildcrew/core/app_state.dart';
+import 'package:buildcrew/core/connectivity.dart';
 import 'package:buildcrew/core/outbox.dart';
 import 'package:buildcrew/core/sync.dart';
 import 'package:buildcrew/core/theme.dart';
@@ -14,7 +15,10 @@ import 'package:buildcrew/features/common/chat.dart';
 import 'package:buildcrew/features/common/help.dart';
 import 'package:buildcrew/features/common/update_ui.dart';
 import 'package:buildcrew/features/common/invite_screen.dart';
+import 'package:buildcrew/features/common/notification_prefs.dart';
 import 'package:buildcrew/features/customer/business_details.dart';
+import 'package:buildcrew/features/customer/compare_quotes.dart';
+import 'package:buildcrew/features/customer/edit_job.dart';
 import 'package:buildcrew/features/customer/customer_job.dart';
 import 'package:buildcrew/features/customer/customer_shell.dart';
 import 'package:buildcrew/features/customer/finding_worker.dart';
@@ -29,6 +33,7 @@ import 'package:buildcrew/features/worker/job_detail.dart';
 import 'package:buildcrew/features/worker/kyc_screens.dart';
 import 'package:buildcrew/features/worker/worker_shell.dart';
 import 'package:buildcrew/l10n/gen/app_localizations.dart';
+import 'package:buildcrew/widgets/imp1_widgets.dart';
 import 'package:buildcrew/widgets/media.dart';
 import 'package:buildcrew/widgets/trust_widgets.dart';
 import 'package:flutter/material.dart';
@@ -350,7 +355,7 @@ List<_Screen> _coreScreens() => [
       }),
       // ---- worker (Ramesh, mason)
       _Screen('worker_jobs', _ramesh, () => WorkerShell(state: state)),
-      _Screen('worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.receipt_long_outlined))),
+      _Screen('worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.assignment_outlined))),
       _Screen('worker_earnings', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.currency_rupee_rounded))),
       _Screen('worker_profile', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.person_outline_rounded))),
       _Screen('worker_job_detail', _ramesh, () => JobDetailScreen(state: state, jobId: 'j1'),
@@ -526,7 +531,7 @@ List<_Screen> _largeFontWorkerScreens() => [
       }),
       _Screen('worker_jobs', _ramesh, () => WorkerShell(state: state), scrollBottom: true),
       _Screen('worker_todo', _ramesh, () => WorkerTodoScreen(state: state)),
-      _Screen('worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.receipt_long_outlined)), scrollBottom: true),
+      _Screen('worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.assignment_outlined)), scrollBottom: true),
       _Screen('worker_earnings', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.currency_rupee_rounded)), scrollBottom: true),
       _Screen('worker_profile', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.person_outline_rounded)), scrollBottom: true),
       _Screen('worker_job_detail', _ramesh, () => JobDetailScreen(state: state, jobId: 'j1'), scrollBottom: true),
@@ -625,6 +630,37 @@ List<_Screen> _feat1Screens() => [
     ];
 
 // ------------------------------------------------------------------ availability calendar, invite & earn, GST bills
+// ------------------------------------------------------------------ imp1: edit job, offline banner, prefs, bookings search, compare
+Json? _editJob, _cmpJob;
+
+List<_Screen> _imp1Screens() => [
+      _Screen('i1_edit_job', _priya, () => EditJobScreen(state: state, job: _editJob!), prepare: () async {
+        final id = await _freshJob(quoted: true);
+        _editJob = await state.api.customerJob(id);
+      }, scrollBottom: true),
+      _Screen('i1_offline_banner', _priya, () => ConnectivityBanner(child: CustomerShell(state: state)), prepare: () async {
+        ConnectivityMonitor.instance.autoProbe = false;
+        ConnectivityMonitor.instance.reset();
+      }, act: (t) async {
+        ConnectivityMonitor.instance.reportFailure(strong: true);
+        await _pumpFor(t, 500);
+      }, cleanup: () {
+        ConnectivityMonitor.instance.reset();
+        ConnectivityMonitor.instance.autoProbe = true;
+      }),
+      _Screen('i1_notification_prefs', _priya, () => NotificationPrefsScreen(state: state), scrollBottom: true),
+      _Screen('i1_bookings_search', _priya, () => CustomerShell(state: state), act: (t) async {
+        await _tap(t, _navIcon(Icons.assignment_outlined));
+        final f = find.byKey(const ValueKey('bookingSearch'));
+        if (f.evaluate().isNotEmpty) await t.enterText(f, 'wall');
+        await _pumpFor(t, 500);
+      }),
+      _Screen('i1_compare_quotes', _neha, () => CompareQuotesScreen(bids: [for (final b in (_cmpJob!['bids'] as List).cast<Json>()) b]), prepare: () async {
+        await state.switchAccount(_neha);
+        _cmpJob = await state.api.customerJob('j2');
+      }, scrollBottom: true),
+    ];
+
 Json? _f2Payment;
 
 List<_Screen> _feat2Screens() => [
@@ -714,6 +750,18 @@ void main() {
     }
     testWidgets('feat1 screens large font 1.3x: $lang 360x800', (t) async {
       await _runScreens(t, _feat1Screens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 6)));
+  }
+
+  // ---- imp1 screens: edit job, offline banner, notification prefs, bookings search, compare quotes
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('imp1 screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _imp1Screens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 6)));
+    }
+    testWidgets('imp1 screens large font 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _imp1Screens(), lang, 360, 800, 2, textScale: 1.3);
     }, timeout: const Timeout(Duration(minutes: 6)));
   }
 }

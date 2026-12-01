@@ -12,6 +12,7 @@ import '../customer/customer_job.dart';
 import '../worker/assignment_screen.dart';
 import '../worker/job_detail.dart';
 import 'chat.dart';
+import 'notification_prefs.dart';
 
 /// Bell with an unread badge for an app bar:  `actions: [NotificationBell(state: state)]`.
 /// The count comes from the [SyncService] (no extra polling); tapping opens [NotificationsScreen].
@@ -40,6 +41,7 @@ IconData _icon(String kind) => switch (kind) {
       'new_job' || 'direct_request' => Icons.work_outline_rounded,
       'urgent_job' || 'urgent_lapsed' => Icons.bolt_rounded,
       'new_quote' || 'quote_accepted' => Icons.request_quote_outlined,
+      'job_edited' => Icons.edit_note_rounded,
       'payment_held' || 'payment_released' || 'payout_paid' || 'refund_done' => Icons.account_balance_wallet_outlined,
       'payment_failed' => Icons.error_outline_rounded,
       'worker_on_way' => Icons.directions_bike_rounded,
@@ -133,6 +135,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l.notifTitle), actions: [
         if (anyUnread) TextButton(onPressed: _markAll, child: Text(l.notifMarkAll)),
+        IconButton(
+            key: const ValueKey('notifSettings'),
+            tooltip: l.imp1NotifPrefs,
+            icon: const Icon(Icons.tune_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NotificationPrefsScreen(state: widget.state)))),
       ]),
       body: items == null
           ? (_failed

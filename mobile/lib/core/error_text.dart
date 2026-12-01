@@ -34,6 +34,8 @@ String? errorMessageFor(L l, String code, [String param = '']) => switch (code) 
       'err.refix_limit' => l.errRefixLimit(param.isEmpty ? '2' : param),
       'err.kyc_required' => l.errKycRequired,
       'err.direct_only' => l.errDirectOnly,
+      'err.job_not_editable' => l.imp1ErrNotEditable,
+      'err.urgent_not_allowed' => l.imp1ErrUrgentNotAllowed,
       _ => null,
     };
 

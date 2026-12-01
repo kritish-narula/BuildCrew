@@ -11,7 +11,7 @@ from .. import services
 from ..audit import audit
 from ..config import get_settings
 from ..db import get_db
-from ..domain import availability, flows, levels, matching, pricing, team, trust, urgent
+from ..domain import availability, flows, job_edit, levels, matching, pricing, team, trust, urgent
 from ..domain.notify import notify_nearby_workers
 from ..domain.state import transition
 from ..enums import AudioUploadState, BidStatus, EscrowState, JobStatus, Role, Trade
@@ -207,6 +207,41 @@ def create_job(body: JobIn, user: User = Depends(C), db: Session = Depends(get_d
             "urgent_fee_inr": s.urgent_fee_inr if job.urgent else 0}
 
 
+class WorkItemEdit(BaseModel):
+    id: uuid.UUID
+    text_description: str | None = Field(default=None, max_length=1000)  # None = keep
+    transcript: str | None = Field(default=None, max_length=4000)
+    description_language: str | None = None
+    audio_key: str | None = None                                        # a NEW voice note replaces the old one
+    audio_duration_sec: int | None = Field(default=None, ge=1)
+    audio_size_bytes: int | None = None
+    remove_photo_ids: list[uuid.UUID] = []                              # ids from work_items[].photo_ids
+    add_photo_keys: list[str] = []
+
+
+class JobEditIn(BaseModel):
+    work_items: list[WorkItemEdit] = []
+    start_date: date | None = None
+    scheduled_for: datetime | None = None
+    time_slot: str | None = Field(default=None, pattern="^(morning|afternoon|evening|exact)$")
+    urgent: bool | None = None
+
+
+@router.patch("/jobs/{job_id}")
+def edit_job(job_id: uuid.UUID, body: JobEditIn, user: User = Depends(C), db: Session = Depends(get_db)):
+    """Edit a posted job before anyone is hired. Same rules as posting; workers who already quoted are told."""
+    job = _own(db, user, job_id)
+    out = job_edit.edit_job(db, user, job, body, _validate_schedule)
+    db.commit()
+    return out
+
+
+@router.get("/jobs/{job_id}/repost")
+def repost_job(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends(get_db)):
+    """Prefill for "Post again" (cancelled / lapsed job): works with photo keys + voice note, place and description."""
+    return job_edit.repost_draft(db, _own(db, user, job_id))
+
+
 @router.get("/price-estimate")
 def price_estimate(trades: str | None = None, locality: str | None = None, city: str | None = None,
                    texts: str | None = Query(None, description="work-card texts, '|'-separated, aligned with `trades`"),
@@ -304,7 +339,7 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends
                      "warranty_days": trust.warranty_for_quote(job, b.worker),
                      "fair": pricing.fair_check(b.quoted_price_paise / 100, job, b.worker.worker_profile.trades,
                                                 _level_mult(b.worker))} for b in bids],
-           "direct": trust.direct_view(db, job),
+           "direct": trust.direct_view(db, job), "can_edit": job_edit.can_edit(db, job),
            "assignment": assignment_view(db, a, user.language_code, viewer="customer") if job.kind != "team" else None,
            "fee_inr": get_settings().platform_fee_flat_inr}
     if job.kind != "team":

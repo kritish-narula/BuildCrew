@@ -51,19 +51,25 @@ class WorkDraft {
   String get estimateInput => estimateText(text.text, hint: templateEstimateHint(tplId));
   bool get isUntouchedStarter => starter != null && text.text == starter && photos.isEmpty && audio == null;
   bool uploading = false, transcribing = false, uploadFailed = false;
+  /// "Post again": photos that are already on the server, shown by URL -> their storage key (sent as is, never uploaded again).
+  final Map<String, String> keyOf = {};
   bool get hasContent => photos.isNotEmpty || text.text.trim().isNotEmpty || audio != null;
 }
 
 /// C2 — the core flow: 1 trades → 2 work cards → 3 place & date/time → 4 fair price → post.
 /// With [team] (contractors) step 1 also asks headcount + days per trade and step 4 sets the daily wage.
 class PostJobScreen extends StatefulWidget {
-  const PostJobScreen({super.key, required this.state, this.team = false, this.prefill, this.initialStep = 0});
+  const PostJobScreen({super.key, required this.state, this.team = false, this.prefill, this.repost, this.initialStep = 0});
   final AppState state;
   final bool team;
 
   /// "Hire again": `api.rebookDraft` result (worker, items, address). Trade, address and the last description are
   /// filled in and the job is offered to that worker first.
   final Json? prefill;
+
+  /// "Post again" (cancelled job): `api.repostDraft` result. Works (photos, voice note, text) and the place are filled in;
+  /// day and time are chosen fresh. Nothing is offered to one worker first.
+  final Json? repost;
 
   /// Tests only: open on this step (0-3).
   final int initialStep;
@@ -103,6 +109,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
   void initState() {
     super.initState();
     _step = widget.initialStep;
+    final rp = widget.repost;
+    if (rp != null) {
+      _applyRepost(rp);
+      return;
+    }
     final d = widget.prefill;
     if (d == null) return;
     final w = (d['worker'] as Map).cast<String, dynamic>();
@@ -123,6 +134,36 @@ class _PostJobScreenState extends State<PostJobScreen> {
     _city = (d['city'] as String?) ?? '';
     _address.text = (d['address_text'] as String?) ?? '';
     if (_works.isNotEmpty) _step = 1; // trade is known: straight to "describe + photos"
+  }
+
+  /// "Post again": the earlier job's works come back as they were (server photos and voice note are re-used, not re-uploaded).
+  void _applyRepost(Json d) {
+    for (final it in (d['items'] as List).cast<Json>()) {
+      final t = it['trade'] as String;
+      if (!trades.contains(t) || _works.any((x) => x.trade == t)) continue;
+      final w = WorkDraft(t)..text.text = (it['text_description'] as String?) ?? '';
+      for (final p in ((it['photos'] as List?) ?? const []).cast<Map>()) {
+        final url = (p['url'] as String?) ?? (p['key'] as String);
+        w.photos.add(url);
+        w.keyOf[url] = p['key'] as String;
+      }
+      final a = (it['audio'] as Map?)?.cast<String, dynamic>();
+      if (a != null && a['key'] != null) {
+        w.audio = RecordedNote((a['url'] as String?) ?? a['key'] as String, ((a['duration_sec'] as num?) ?? 1).toInt(), ((a['size_bytes'] as num?) ?? 0).toInt());
+        w.audioKey = a['key'] as String;
+      }
+      _works.add(w);
+    }
+    _syncSelFromWorks();
+    final lat = (d['lat'] as num?)?.toDouble(), lng = (d['lng'] as num?)?.toDouble();
+    if (lat != null && lng != null) {
+      _point = LatLng(lat, lng);
+      _askedGps = true;
+    }
+    _area.text = (d['locality'] as String?) ?? '';
+    _city = (d['city'] as String?) ?? '';
+    _address.text = (d['address_text'] as String?) ?? '';
+    if (_works.isNotEmpty) _step = 1; // review the works, then pick a new day
   }
 
   @override
@@ -441,7 +482,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         if (w.audio != null && w.audioKey == null) throw ApiException('network', '');
         final keys = <String>[];
         for (final p in w.photos) {
-          keys.add((await widget.state.api.upload('photo', p))['key'] as String);
+          keys.add(w.keyOf[p] ?? (await widget.state.api.upload('photo', p))['key'] as String);
         }
         items.add({
           'trade': w.trade,
@@ -1170,6 +1211,20 @@ Future<bool?> hireAgain(BuildContext context, AppState state, {String? jobId, St
     final draft = await state.api.rebookDraft(jobId: jobId, workerId: workerId);
     if (!context.mounted) return null;
     return await Navigator.of(context).push<bool>(customerRoute<bool>(builder: (_) => PostJobScreen(state: state, prefill: draft)));
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+    return null;
+  }
+}
+
+
+/// "Post again" on a cancelled booking: fetch the old job's works + place, open Post a Job with them filled in.
+/// Returns true when the new job was posted.
+Future<bool?> postAgain(BuildContext context, AppState state, String jobId) async {
+  try {
+    final draft = await state.api.repostDraft(jobId);
+    if (!context.mounted) return null;
+    return await Navigator.of(context).push<bool>(customerRoute<bool>(builder: (_) => PostJobScreen(state: state, repost: draft)));
   } catch (e) {
     if (context.mounted) showError(context, e);
     return null;

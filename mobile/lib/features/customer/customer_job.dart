@@ -23,7 +23,9 @@ import '../worker/assignment_screen.dart' show EscrowLine;
 import '../worker/job_detail.dart' show WorkItemView;
 import '../worker/worker_shell.dart' show badgeLabel, initials;
 import 'payment.dart';
-import 'post_job.dart' show hireAgain;
+import 'compare_quotes.dart';
+import 'edit_job.dart';
+import 'post_job.dart' show hireAgain, postAgain;
 import 'workers.dart';
 
 /// C3 bid comparison → C4 tracking stepper → C5 mandatory rating → C6 escrow status.
@@ -180,6 +182,29 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
     await Share.share(l.cxShareJobText(trades, '${job['locality'] ?? ''}'));
   }
 
+  Future<void> _edit(Json job) async {
+    // the quotes on screen may be a few seconds old: edit what the server has now
+    final fresh = await state.api.customerJob(job['id'] as String).catchError((_) => job);
+    if (!mounted) return;
+    if (fresh['can_edit'] != true) {
+      showError(context, ApiException('err.job_not_editable', ''));
+      await _load();
+      return;
+    }
+    final saved = await Navigator.of(context).push<bool>(customerRoute<bool>(builder: (_) => EditJobScreen(state: state, job: fresh)));
+    if (saved == true) await _load();
+  }
+
+  Future<void> _compare(Json job, List<Json> bids) async {
+    final picked = await Navigator.of(context).push<Json>(customerRoute<Json>(builder: (_) => CompareQuotesScreen(bids: bids)));
+    if (picked != null && mounted) await _accept(job, picked);
+  }
+
+  Future<void> _postAgain(Json job) async {
+    final posted = await postAgain(context, state, job['id'] as String);
+    if (posted == true && mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
   Future<void> _cancelOpen(Json job) async {
     final l = L.of(context);
     if (!await askConfirm(context, l.cancelJob, l.cxCancelOpenBody, l.cancelJob, danger: true) || !mounted) return;
@@ -219,6 +244,8 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
           return c != 0 ? c : byPrice(x, y);
         });
     }
+    // quotes that can still be accepted (compare view)
+    final openBids = [for (final b in bids) if (b['status'] == 'pending' && b['expired'] != true) b];
     num? minPrice;
     for (final b in bids) {
       if (minPrice == null || priceOf(b) < minPrice) minPrice = priceOf(b);
@@ -253,6 +280,14 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
           Expanded(child: Text(when, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontWeight: FontWeight.w600, fontSize: 15))),
         ]),
       ],
+      if (job['edited_at'] != null && (status == 'open' || status == 'bidding')) ...[
+        const SizedBox(height: 2),
+        Row(children: [
+          const Icon(Icons.edit_note_rounded, size: 18, color: BC.inkSoft),
+          const SizedBox(width: 4),
+          Expanded(child: Text(l.imp1EditedAgo(agoText(l, job['edited_at'] as String?) ?? ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontWeight: FontWeight.w600, fontSize: 14))),
+        ]),
+      ],
       const SizedBox(height: 14),
       if (refix) ...[
         InfoBanner(icon: Icons.build_circle_rounded, color: BC.info, text: l.refixCustomerSub((a!['worker'] as Json)['name'] as String)),
@@ -281,6 +316,15 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
           ),
           const SizedBox(height: 10),
         ],
+        if (job['can_edit'] == true || openBids.length > 1) ...[
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            if (job['can_edit'] == true)
+              SecondaryButton(key: const ValueKey('editJobBtn'), expand: false, compact: true, icon: Icons.edit_outlined, label: l.imp1EditJob, onPressed: () => _edit(job)),
+            if (openBids.length > 1)
+              SecondaryButton(key: const ValueKey('compareBtn'), expand: false, compact: true, icon: Icons.compare_arrows_rounded, label: l.imp1Compare, onPressed: () => _compare(job, openBids)),
+          ]),
+          const SizedBox(height: 10),
+        ],
         if (bids.length > 1)
           Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final (code, label) in [('best', l.cxBestMatch), ('price', l.sortPrice), ('rating', l.sortRating), ('verified', l.sortVerified)])
@@ -304,8 +348,13 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
           icon: const Icon(Icons.cancel_outlined, color: BC.danger),
           label: Text(l.cancelJob, style: const TextStyle(color: BC.danger)),
         ),
-      ] else
+      ] else ...[
         StatusPill(label: l.statusCancelled, color: BC.closed, bg: BC.closedSoft),
+        if (status == 'cancelled' && job['kind'] != 'team') ...[
+          const SizedBox(height: 12),
+          PrimaryButton(key: const ValueKey('postAgainBtn'), icon: Icons.replay_rounded, label: l.imp1PostAgain, onPressed: () => _postAgain(job)),
+        ],
+      ],
       const SizedBox(height: 20),
       Text(l.workDetails, style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 8),

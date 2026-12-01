@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'config.dart';
+import 'connectivity.dart';
 import 'demo_api.dart';
 import 'media_util.dart';
 
@@ -202,6 +203,19 @@ abstract class Api {
   Future<String> voiceQuery(String text);
   Future<String> supportTicket(String subject, String? transcript);
 
+  // ---- edit a posted job, post again, notification preferences
+  /// Edit a job before a hire (`err.job_not_editable` after). Body: `{work_items: [{id, text_description?, audio_key?, audio_duration_sec?,
+  /// audio_size_bytes?, remove_photo_ids: [], add_photo_keys: []}], start_date?, scheduled_for?, time_slot?, urgent?}`.
+  /// Returns `{id, changed: [photos|voice|description|schedule|urgent], notified_workers, edited_at}`.
+  Future<Json> editJob(String jobId, Json body);
+  /// Prefill for "Post again": `{items: [{trade, text_description, description_language, photos: [{key, url}], audio: {key, url, duration_sec, size_bytes}?}],
+  /// address_text, lat, lng, city, locality}`.
+  Future<Json> repostDraft(String jobId);
+  /// `{categories: {quotes, work, payments, messages, offers: bool}, quiet: {enabled, start: 'HH:mm', end: 'HH:mm'}}`.
+  Future<Json> notificationPrefs();
+  /// Partial update (same shape as [notificationPrefs]); returns the full prefs.
+  Future<Json> setNotificationPrefs({Map<String, bool>? categories, Json? quiet});
+
   static Api create() => AppConfig.isDemo ? DemoApi() : HttpApi(AppConfig.apiBaseUrl);
 }
 
@@ -224,8 +238,16 @@ class HttpApi implements Api {
 
   Future<dynamic> _wrap(Future<Response<dynamic>> Function() fn) async {
     try {
-      return (await fn()).data;
+      final data = (await fn()).data;
+      ConnectivityMonitor.instance.reportOk();
+      return data;
     } on DioException catch (e) {
+      // a reply from the server (even an error) proves we are online; only a call that never got one counts as offline
+      if (e.response != null) {
+        ConnectivityMonitor.instance.reportOk();
+      } else {
+        ConnectivityMonitor.instance.reportFailure();
+      }
       final data = e.response?.data;
       final err = data is Map ? data['error'] as Map? : null;
       if (err != null) throw ApiException(err['code'] as String, err['message'] as String);
@@ -428,6 +450,15 @@ class HttpApi implements Api {
   Future<int> unreadNotifications() async => ((_map(await _get('/notifications/unread-count')))['unread'] as num).toInt();
   @override
   Future<void> markNotificationsRead([List<String>? ids]) => _post('/notifications/read', {'ids': ids});
+  @override
+  Future<Json> editJob(String jobId, Json body) async => _map(await _patch('/customer/jobs/$jobId', body));
+  @override
+  Future<Json> repostDraft(String jobId) async => _map(await _get('/customer/jobs/$jobId/repost'));
+  @override
+  Future<Json> notificationPrefs() async => _map(await _get('/me/notification-prefs'));
+  @override
+  Future<Json> setNotificationPrefs({Map<String, bool>? categories, Json? quiet}) async =>
+      _map(await _wrap(() => _dio.put('/me/notification-prefs', data: {if (categories != null) 'categories': categories, if (quiet != null) 'quiet': quiet}, options: _o)));
   @override
   Future<void> registerPushToken(String token) => _post('/me/push-token', {'token': token, 'platform': 'android'});
 

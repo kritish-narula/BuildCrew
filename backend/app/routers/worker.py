@@ -11,7 +11,7 @@ from ..audit import audit
 from ..config import get_settings
 from ..crypto import mask_upi
 from ..db import get_db
-from ..domain import flows, levels, pricing, reputation, team, trust, urgent
+from ..domain import flows, job_edit, levels, pricing, reputation, team, trust, urgent
 from ..domain.policies import can_access_job_media
 from ..enums import JobStatus, Role, Trade
 from ..errors import AppError
@@ -112,7 +112,8 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
            "address": job.address_text if mine and mine.status.value == "accepted" else job.locality,  # exact address only once hired
            "distance_km": round(dist, 1) if dist is not None else None,
            "work_items": [work_item_view(db, wi, user.language_code, include_audio=allowed) for wi in job.work_items],
-           "my_bid": {"id": str(mine.id), "price_inr": mine.quoted_price_paise / 100, "status": mine.status.value} if mine else None,
+           "my_bid": {"id": str(mine.id), "price_inr": mine.quoted_price_paise / 100, "status": mine.status.value,
+                      "job_changed": job_edit.job_changed(job, mine)} if mine else None,
            "bid_count": len(job.bids),
            "fair_range": pricing.scale_range(pricing.fair_range(job, wp.trades), mult),
            "level": lvl["code"], "level_multiplier": mult,
@@ -153,7 +154,7 @@ def my_bids(user: User = Depends(W), db: Session = Depends(get_db)):
         a = db.scalar(select(Assignment).where(Assignment.accepted_bid_id == b.id, Assignment.released_at.is_(None)))
         out.append({"id": str(b.id), "price_inr": b.quoted_price_paise / 100, "status": b.status.value,
                     "created_at": b.created_at.isoformat(), "job": job_card(db, b.job, user.language_code),
-                    "assignment_id": str(a.id) if a else None,
+                    "assignment_id": str(a.id) if a else None, "job_changed": job_edit.job_changed(b.job, b),
                     "message": t("bid.not_selected", user.language_code) if b.status.value == "rejected" else None})
     return out
 

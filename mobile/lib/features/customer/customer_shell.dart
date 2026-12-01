@@ -32,6 +32,7 @@ class _CustomerShellState extends State<CustomerShell> {
   List<Json>? _jobs;
   bool _failed = false;
   bool _loading = false;
+  DateTime? _updatedAt; // last successful load of the bookings ("Updated just now" under the lists)
   String? _uid;
   late final Poller _poller;
 
@@ -63,6 +64,7 @@ class _CustomerShellState extends State<CustomerShell> {
     setState(() {
       _uid = _s.user?.id;
       _jobs = null;
+      _updatedAt = null;
       _failed = false;
       _unread = 0;
       _tab = 0;
@@ -92,6 +94,7 @@ class _CustomerShellState extends State<CustomerShell> {
       setState(() {
         _jobs = full;
         _failed = false;
+        _updatedAt = DateTime.now();
       });
     } catch (_) {
       if (mounted && _jobs == null) setState(() => _failed = true);
@@ -131,6 +134,14 @@ class _CustomerShellState extends State<CustomerShell> {
   /// "Hire again" (Home row / past booking): Post a Job prefilled for the same worker, offered to him first.
   Future<void> _hireAgain({String? jobId, String? workerId}) async {
     final posted = await hireAgain(context, _s, jobId: jobId, workerId: workerId);
+    if (!mounted) return;
+    if (posted == true) setState(() => _tab = 0);
+    _reload();
+  }
+
+  /// "Post again" (cancelled booking): Post a Job filled in from it.
+  Future<void> _postAgain(Json j) async {
+    final posted = await postAgain(context, _s, j['id'] as String);
     if (!mounted) return;
     if (posted == true) setState(() => _tab = 0);
     _reload();
@@ -183,6 +194,7 @@ class _CustomerShellState extends State<CustomerShell> {
             onBrowse: () => _push(BrowseWorkersScreen(state: _s)),
             onSeeBookings: () => setState(() => _tab = contractor ? 2 : 1),
             onHireAgain: (workerId) => _hireAgain(workerId: workerId),
+            updatedAt: _updatedAt,
           ),
           if (contractor)
             ContractorTeamTab(
@@ -201,6 +213,9 @@ class _CustomerShellState extends State<CustomerShell> {
             onOpenJob: _openJob,
             onPost: _post,
             onHireAgain: (j) => _hireAgain(jobId: j['id'] as String),
+            onPostAgain: _postAgain,
+            state: _s,
+            updatedAt: _updatedAt,
           ),
           Scaffold(
             key: ValueKey('messages$_gen'),

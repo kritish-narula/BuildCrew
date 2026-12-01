@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/fair_price.dart';
+import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
@@ -238,6 +239,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           const SizedBox(height: 8),
           QuoteExpiry(expiresAt: job['quote_expires_at'] as String?, worker: true),
         ],
+        const SizedBox(height: 12),
+      ],
+      if (myBid != null && myBid['status'] == 'pending' && myBid['job_changed'] == true) ...[
+        const JobChangedNote(), // the customer edited the job after this quote: update the price or withdraw it
         const SizedBox(height: 12),
       ],
       if (job['customer_summary'] is Map) ...[

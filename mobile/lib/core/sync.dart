@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'api.dart';
+import 'notif_prefs.dart';
 import 'notifier.dart';
 
 /// What `GET /sync` said changed since the previous poll.
@@ -153,9 +154,11 @@ class SyncService with WidgetsBindingObserver {
       for (final n in items.reversed) {
         final id = '${n['id']}';
         if (n['read'] == true || !_announced.add(id)) continue;
+        if (!NotifPrefs.instance.allows('${n['kind']}')) continue; // category switched off: it stays in the notification centre only
         final title = titleOf?.call(n) ?? '${n['title'] ?? 'BuildCrew'}';
         final body = bodyOf?.call(n) ?? '${n['body'] ?? ''}';
-        await AppNotifier.instance.show(id: id.hashCode & 0x7fffffff, title: title, body: body, payload: _route(n));
+        await AppNotifier.instance.show(
+            id: id.hashCode & 0x7fffffff, title: title, body: body, payload: _route(n), silent: NotifPrefs.instance.quietNow());
       }
     } catch (_) {}
   }

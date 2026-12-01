@@ -4,10 +4,12 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'connectivity.dart';
 import 'feat2_logic.dart';
 import 'location.dart';
 
 part 'demo_feat2.dart';
+part 'demo_imp1.dart';
 
 /// On-device stand-in for the backend — same JSON shapes, same business rules:
 ///  * fees: quote + ₹30 flat, escrow HELD on accept
@@ -36,6 +38,9 @@ class DemoApi implements Api {
   /// Every work card needs a voice note (labourers mostly can't read). Tests that post many jobs switch it off.
   static bool requireVoice = true;
 
+  /// Presentation / tests: every call fails like a dead network (offline banner, Outbox queue). Profile -> "Simulate offline" (demo only).
+  static bool offline = false;
+
   DemoApi();
 
   static const _key = 'demo_db_v6'; // v6: urgent jobs, customer reliability baseline
@@ -59,6 +64,11 @@ class DemoApi implements Api {
 
   // ---------------------------------------------------------------- storage
   Future<Json> get _d async {
+    if (DemoApi.offline) {
+      ConnectivityMonitor.instance.reportFailure();
+      throw ApiException('network', '');
+    }
+    ConnectivityMonitor.instance.reportOk();
     if (_db != null) return _db!;
     final p = await SharedPreferences.getInstance();
     final raw = p.getString(_key);
@@ -126,6 +136,7 @@ class DemoApi implements Api {
     'chat_message': ['New message', '', 'नया संदेश', ''],
     'payment_released': ['Payment released', 'The money for your work was released.', 'पेमेंट जारी हुआ', 'आपके काम का पैसा जारी हो गया।'],
     'urgent_job': ['Urgent job nearby', 'Needed within 2 hours. Quote now.', 'अर्जेंट काम पास में', '2 घंटे में चाहिए। अभी रेट भेजें।'],
+    'job_edited': ['Job updated', 'The customer updated the job — check before your price stands.', 'काम में बदलाव', 'ग्राहक ने काम में बदलाव किया है — अपना रेट पक्का करने से पहले देख लें।'],
     'urgent_lapsed': ['No one could come in 2 hours', 'Your urgent fee will be refunded. Your job stays open for normal quotes.', '2 घंटे में कोई नहीं आ सका',
       'आपकी अर्जेंट फीस वापस होगी। आपका काम सामान्य कोट के लिए खुला रहेगा।'],
   };
@@ -210,6 +221,16 @@ class DemoApi implements Api {
   @override
   Future<void> registerPushToken(String token) async {} // demo: no push
 
+  // ---------------------------------------------------------------- edit job, post again, notification prefs (see demo_imp1.dart)
+  @override
+  Future<Json> editJob(String jobId, Json body) => _i1EditJob(jobId, body);
+  @override
+  Future<Json> repostDraft(String jobId) => _i1Repost(jobId);
+  @override
+  Future<Json> notificationPrefs() => _i1Prefs();
+  @override
+  Future<Json> setNotificationPrefs({Map<String, bool>? categories, Json? quiet}) => _i1SetPrefs(categories, quiet);
+
   // ---------------------------------------------------------------- views (match backend JSON)
   String? _text(Json item, String lang) {
     final t = (item['text'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -220,7 +241,7 @@ class DemoApi implements Api {
     final translated = lang != it['lang'] && ((it['text'] as Map?)?.containsKey(lang) ?? false);
     final tr = (it['transcript'] as Map?)?.cast<String, dynamic>();
     return {
-      'id': it['id'], 'index': i + 1, 'trade': it['trade'], 'photos': it['photos'],
+      'id': it['id'], 'index': i + 1, 'trade': it['trade'], 'photos': it['photos'], 'photo_ids': it['photos'],
       'headcount': it['headcount'] ?? 1, 'days': it['days'] ?? 1, 'daily_wage_inr': it['wage'],
       'text': _text(it, lang), 'translated': translated, 'original_language': it['lang'],
       'transcript': tr == null ? null : (tr[lang] ?? tr[it['lang']] ?? tr.values.first),
@@ -245,7 +266,7 @@ class DemoApi implements Api {
         'kind': j['kind'] ?? 'single', 'scheduled_for': j['scheduled_for'], 'time_slot': j['time_slot'],
         'team': _db == null ? null : _teamSummary(_db!, j),
         'id': j['id'], 'customer_id': j['customer_id'], 'status': j['status'], 'locality': j['locality'], 'city': (j['city'] as String?) ?? '', 'address': j['address'],
-        'lat': j['lat'], 'lng': j['lng'], 'start_date': j['start_date'], 'created_at': j['created_at'],
+        'lat': j['lat'], 'lng': j['lng'], 'start_date': j['start_date'], 'created_at': j['created_at'], 'edited_at': j['edited_at'],
         'trades': [for (final it in j['items'] as List) (it as Map)['trade']],
         'thumbnail': [for (final it in j['items'] as List) ...((it as Map)['photos'] as List)].cast<String?>().firstOrNull,
         'direct': _directState(j),
@@ -1406,7 +1427,7 @@ class DemoApi implements Api {
       'address': mine?['status'] == 'accepted' ? j['address'] : j['locality'],
       'distance_km': double.parse(_dist(me, j).toStringAsFixed(1)),
       'work_items': [for (var i = 0; i < items.length; i++) _item((items[i] as Map).cast<String, dynamic>(), i, _lang)],
-      'my_bid': mine == null ? null : {'id': mine['id'], 'price_inr': mine['price'], 'status': mine['status']},
+      'my_bid': mine == null ? null : {'id': mine['id'], 'price_inr': mine['price'], 'status': mine['status'], 'job_changed': _i1JobChanged(j, mine)},
       'bid_count': _all(d, 'bids').where((b) => b['job_id'] == id).length,
       'fair_range': dw != null
           ? DemoPricing.scaleRange({'low': dw['low'], 'median': dw['median'], 'high': dw['high'], 'min_wage_total': dw['min_wage'], 'est_days': 1}, mult)
@@ -1445,6 +1466,7 @@ class DemoApi implements Api {
     var b = _all(d, 'bids').where((b) => b['job_id'] == jobId && b['worker_id'] == _me).firstOrNull;
     if (b != null && b['status'] == 'pending') {
       b['price'] = priceInr;
+      b['edit_ack'] = _now(); // re-quoting confirms the price for the edited job
       if (_urgentLive(j)) b['expires_at'] = DateTime.now().add(urgentQuoteTtl).toIso8601String(); // re-quoting refreshes the 30 min
     } else if (b != null) {
       _err('err.bid_exists');
@@ -1472,7 +1494,8 @@ class DemoApi implements Api {
     for (final b in bids) {
       final a = _all(d, 'assignments').where((a) => a['bid_id'] == b['id'] && a['released_at'] == null).firstOrNull;
       out.add({'id': b['id'], 'price_inr': b['price'], 'status': b['status'], 'created_at': b['created_at'],
-        'job': _jobCard(_row(d, 'jobs', b['job_id'] as String)), 'assignment_id': a?['id']});
+        'job': _jobCard(_row(d, 'jobs', b['job_id'] as String)), 'assignment_id': a?['id'],
+        'job_changed': _i1JobChanged(_row(d, 'jobs', b['job_id'] as String), b)});
     }
     await _save();
     return out;
@@ -2024,7 +2047,7 @@ class DemoApi implements Api {
             'fair': DemoPricing.fairCheck(b['price'] as num, _pricingItems(j), _cityOf(d, j), _user(d, b['worker_id'] as String)['trades'] as List,
                 (_levelOf(_user(d, b['worker_id'] as String))['fair_multiplier'] as num).toDouble())}
       ]),
-      'direct': _directView(d, j),
+      'direct': _directView(d, j), 'can_edit': _i1CanEdit(d, j),
       'assignment': a == null ? null : _assignmentView(d, a, viewer: 'customer'), 'fee_inr': fee,
       'no_quotes_24h': _noQuotes24h(d, j), 'nudged_at': j['nudged_at'],
       if (isTeam) 'team': _roster(d, j),

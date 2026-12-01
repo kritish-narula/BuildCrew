@@ -1,7 +1,7 @@
 """Notifications: one row per important event, rendered in the READER's language; push is sent after the commit."""
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import event, select, update
 from sqlalchemy.orm import Session
@@ -14,7 +14,65 @@ from ..models import Notification, PushToken, User
 log = logging.getLogger("app.notify")
 KINDS = ("new_job", "new_quote", "quote_accepted", "payment_held", "worker_on_way", "worker_arrived", "work_finished",
          "work_confirmed", "sent_back", "dispute_opened", "dispute_resolved", "payment_released", "payout_paid",
-         "chat_message", "direct_request", "refix_requested", "payment_failed", "refund_done", "urgent_job", "urgent_lapsed", "referral_reward")
+         "chat_message", "direct_request", "refix_requested", "payment_failed", "refund_done", "urgent_job", "urgent_lapsed", "referral_reward", "job_edited")
+
+# ---- preferences: which push categories a user wants, and quiet hours (no sound; the inbox still records everything)
+IST = timezone(timedelta(hours=5, minutes=30))
+CATEGORIES = ("quotes", "work", "payments", "messages", "offers")
+CATEGORY_OF = {
+    "new_quote": "quotes", "quote_accepted": "quotes", "direct_request": "quotes", "job_edited": "quotes",
+    "payment_held": "payments", "payment_released": "payments", "payout_paid": "payments", "payment_failed": "payments",
+    "refund_done": "payments",
+    "chat_message": "messages",
+    "referral_reward": "offers",
+}  # everything else is "work" (new jobs, progress, disputes, urgent)
+DEFAULT_QUIET = {"enabled": False, "start": "22:00", "end": "07:00"}
+
+
+def category_of(kind: str) -> str:
+    return CATEGORY_OF.get(kind, "work")
+
+
+def _hhmm(v, fallback: str) -> str:
+    try:
+        h, m = str(v).split(":")
+        if 0 <= int(h) <= 23 and 0 <= int(m) <= 59:
+            return f"{int(h):02d}:{int(m):02d}"
+    except (ValueError, AttributeError):
+        pass
+    return fallback
+
+
+def prefs_view(raw: dict | None) -> dict:
+    """Stored prefs -> the full, normalised shape (defaults for anything missing)."""
+    raw = raw or {}
+    cats = raw.get("categories") or {}
+    quiet = raw.get("quiet") or {}
+    return {"categories": {c: bool(cats.get(c, True)) for c in CATEGORIES},
+            "quiet": {"enabled": bool(quiet.get("enabled", DEFAULT_QUIET["enabled"])),
+                      "start": _hhmm(quiet.get("start"), DEFAULT_QUIET["start"]),
+                      "end": _hhmm(quiet.get("end"), DEFAULT_QUIET["end"])}}
+
+
+def in_quiet_hours(quiet: dict, at: datetime | None = None) -> bool:
+    if not quiet.get("enabled"):
+        return False
+    t = (at or datetime.now(timezone.utc)).astimezone(IST)
+    now_m = t.hour * 60 + t.minute
+    sh, sm = map(int, quiet["start"].split(":"))
+    eh, em = map(int, quiet["end"].split(":"))
+    a, b = sh * 60 + sm, eh * 60 + em
+    if a == b:
+        return False
+    return a <= now_m < b if a < b else (now_m >= a or now_m < b)  # a window across midnight (22:00-07:00)
+
+
+def push_decision(user: User, kind: str, at: datetime | None = None) -> tuple[bool, bool]:
+    """-> (send_push, silent). A category the user switched off sends no push; quiet hours send it without sound."""
+    p = prefs_view(user.notif_prefs)
+    if not p["categories"][category_of(kind)]:
+        return False, False
+    return True, in_quiet_hours(p["quiet"], at)
 
 
 def notify(db: Session, user_id, kind: str, *, job_id=None, assignment_id=None, other_user_id=None, **params) -> Notification | None:
@@ -115,7 +173,12 @@ def _deliver(pending: list[Notification]) -> None:
                 if not user or not tokens:
                     continue
                 r = render(n, user.language_code)
+                send, silent = push_decision(user, n.kind)
+                if not send:
+                    continue  # category off: the inbox row stays, no push
                 data = {"kind": n.kind, "link": deep_link(n), "id": r["id"]}
+                if silent:
+                    data["silent"] = "1"  # quiet hours: delivered without sound
                 dead = services.push().send(tokens, r["title"], r["body"], data)
                 if dead:
                     db.execute(PushToken.__table__.delete().where(PushToken.token.in_(dead)))

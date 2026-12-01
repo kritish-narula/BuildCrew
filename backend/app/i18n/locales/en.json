@@ -134,5 +134,9 @@
  "err.bill_not_ready": "The bill is ready after payment.",
  "notif.referral_reward.title": "Referral reward",
  "notif.referral_reward.body": "₹{amount} was added for your referral.",
- "err.voice_required": "Please record a voice note for each work — workers understand the job best from your voice."
+ "err.voice_required": "Please record a voice note for each work — workers understand the job best from your voice.",
+ "notif.job_edited.title": "Job updated",
+ "notif.job_edited.body": "{name} updated the job — check before your price stands.",
+ "err.job_not_editable": "This job can no longer be edited. Edits are only possible before a worker is hired.",
+ "err.prefs_invalid": "Unknown notification setting."
 }

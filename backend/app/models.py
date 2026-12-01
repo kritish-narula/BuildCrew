@@ -43,6 +43,8 @@ class User(Base):
     kyc_level: Mapped[int] = mapped_column(SmallInteger, default=0)  # 0 phone | 1 name+selfie+UPI | 2 Aadhaar/PAN
     referral_code: Mapped[str | None] = mapped_column(String(16), unique=True, index=True)  # created lazily (domain/referrals.py)
     device_id: Mapped[str | None] = mapped_column(String(64), index=True)  # app install id: referral abuse guard only
+    # Notification preferences (domain/notify.py): {"categories": {quotes|work|payments|messages|offers: bool}, "quiet": {...}}
+    notif_prefs: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created()
 
     worker_profile: Mapped["WorkerProfile | None"] = relationship(back_populates="user", uselist=False)
@@ -136,6 +138,8 @@ class Job(Base):
     urgent: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     urgent_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     urgent_lapsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the customer edits the job before a hire (domain/job_edit.py); quotes older than this show "Job changed after your quote".
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     work_items: Mapped[list["WorkItem"]] = relationship(back_populates="job", order_by="WorkItem.sort_order",
                                                         cascade="all, delete-orphan")
@@ -189,6 +193,7 @@ class Bid(Base):
     client_ref: Mapped[str | None] = mapped_column(String(64), unique=True)  # addition: offline idempotency key
     created_at: Mapped[datetime] = _created()
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # urgent jobs: quote valid for 30 min
+    edit_ack_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # worker re-confirmed the price after a job edit
 
     job: Mapped[Job] = relationship(back_populates="bids")
     worker: Mapped[User] = relationship()

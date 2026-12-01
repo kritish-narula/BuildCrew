@@ -72,3 +72,36 @@ def delete_push_token(token: str = Query(min_length=10), user: User = Depends(cu
     db.execute(PushToken.__table__.delete().where(PushToken.token == token, PushToken.user_id == user.id))
     db.commit()
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ notification preferences
+class QuietIn(BaseModel):
+    enabled: bool = False
+    start: str = Field("22:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field("07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class PrefsIn(BaseModel):
+    categories: dict[str, bool] = {}
+    quiet: QuietIn | None = None
+
+
+@router.get("/me/notification-prefs")
+def get_notification_prefs(user: User = Depends(current_user)):
+    """`{categories: {quotes, work, payments, messages, offers: bool}, quiet: {enabled, start, end}}` (IST, HH:MM).
+    A switched-off category sends no push (the inbox still records it); quiet hours send push without sound."""
+    return nf.prefs_view(user.notif_prefs)
+
+
+@router.put("/me/notification-prefs")
+def put_notification_prefs(body: PrefsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    from ..errors import AppError
+    if any(k not in nf.CATEGORIES for k in body.categories):
+        raise AppError("err.prefs_invalid", 422)
+    cur = nf.prefs_view(user.notif_prefs)
+    cur["categories"].update(body.categories)
+    if body.quiet is not None:
+        cur["quiet"] = body.quiet.model_dump()
+    user.notif_prefs = nf.prefs_view(cur)
+    db.commit()
+    return user.notif_prefs

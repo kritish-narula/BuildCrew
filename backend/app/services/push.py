@@ -62,9 +62,11 @@ class FcmPush(PushProvider):
         dead: list[str] = []
         url = f"https://fcm.googleapis.com/v1/projects/{self.project_id}/messages:send"
         for tk in tokens:
+            silent = str(data.get("silent")) == "1"  # quiet hours: show it, but no sound / heads-up
+            android = {"priority": "NORMAL", "notification": {"channel_id": "buildcrew_quiet", "default_sound": False}} if silent else \
+                {"priority": "HIGH", "notification": {"channel_id": "buildcrew_updates"}}
             msg = {"message": {"token": tk, "notification": {"title": title, "body": body},
-                               "data": {k: str(v) for k, v in data.items()},
-                               "android": {"priority": "HIGH", "notification": {"channel_id": "buildcrew_updates"}}}}
+                               "data": {k: str(v) for k, v in data.items()}, "android": android}}
             try:
                 r = self.http.post(url, json=msg, headers={"Authorization": f"Bearer {self._access_token()}"})
                 if r.status_code == 404 or (r.status_code == 400 and "UNREGISTERED" in r.text):

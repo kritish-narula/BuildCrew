@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'config.dart';
+import 'connectivity.dart';
+import 'notif_prefs.dart';
 import 'notifier.dart';
 import 'demo_api.dart';
 import 'push_client.dart';
@@ -106,6 +108,8 @@ class AppState extends ChangeNotifier {
   void _startSync() {
     sync.stop(); // a fresh baseline for this account
     sync.start();
+    ConnectivityMonitor.instance.attach(() => api.unreadNotifications()); // the offline probe: any cheap authenticated call
+    NotifPrefs.instance.load(api); // local notifications honour the same categories + quiet hours as push
     AppNotifier.instance.requestPermission(); // Android 13+: asks once; the OS never re-prompts after a refusal
     PushClient.token().then((t) {
       if (t != null) api.registerPushToken(t).catchError((_) {});
@@ -127,6 +131,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> signOut() async {
     sync.stop();
+    NotifPrefs.instance.clear();
     token = null;
     user = null;
     api.token = null;

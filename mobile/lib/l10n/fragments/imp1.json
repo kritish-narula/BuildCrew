@@ -1,0 +1,320 @@
+{
+  "imp1Offline": {
+    "en": "You're offline — actions will be sent when you're back",
+    "hi": "आप ऑफ़लाइन हैं — नेट आते ही आपके काम भेज दिए जाएँगे",
+    "hinglish": "Aap offline hain — net aate hi aapke actions bhej diye jayenge"
+  },
+  "imp1OfflinePending": {
+    "en": "{n, plural, =1{1 action waiting to send} other{{n} actions waiting to send}}",
+    "hi": "{n} काम भेजने के लिए रुके हैं",
+    "hinglish": "{n} actions bhejne ke liye ruke hain",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "imp1BackOnline": {
+    "en": "Back online",
+    "hi": "वापस ऑनलाइन",
+    "hinglish": "Wapas online"
+  },
+  "imp1BackOnlineSent": {
+    "en": "Back online · {n, plural, =1{1 action sent} other{{n} actions sent}}",
+    "hi": "वापस ऑनलाइन · {n} काम भेज दिए गए",
+    "hinglish": "Wapas online · {n} actions bhej diye gaye",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "imp1UpdatedNow": {
+    "en": "Updated just now",
+    "hi": "अभी अपडेट हुआ",
+    "hinglish": "Abhi update hua"
+  },
+  "imp1UpdatedAgo": {
+    "en": "Updated {ago}",
+    "hi": "{ago} अपडेट हुआ",
+    "hinglish": "{ago} update hua",
+    "placeholders": {
+      "ago": "String"
+    }
+  },
+  "imp1JobChanged": {
+    "en": "Job changed after your quote",
+    "hi": "आपके रेट के बाद काम में बदलाव हुआ",
+    "hinglish": "Aapke rate ke baad job mein badlav hua"
+  },
+  "imp1JobChangedSub": {
+    "en": "The customer edited this job. Check the details, then update your price or withdraw your quote.",
+    "hi": "ग्राहक ने इस काम में बदलाव किया है। जानकारी देखें, फिर अपना रेट अपडेट करें या वापस लें।",
+    "hinglish": "Customer ne job mein badlav kiya hai. Details dekho, phir apna rate update karo ya wapas lo."
+  },
+  "imp1EditJob": {
+    "en": "Edit job",
+    "hi": "काम बदलें",
+    "hinglish": "Job badlo"
+  },
+  "imp1EditSub": {
+    "en": "You can change photos, voice note, description and time until you hire a worker.",
+    "hi": "कारीगर चुनने से पहले आप फ़ोटो, आवाज़ वाला नोट, विवरण और समय बदल सकते हैं।",
+    "hinglish": "Worker chunne se pehle aap photo, voice note, description aur time badal sakte ho."
+  },
+  "imp1EditToldQuoted": {
+    "en": "{n, plural, =1{1 worker has already quoted. They will be told to check the job before their price stands.} other{{n} workers have already quoted. They will be told to check the job before their price stands.}}",
+    "hi": "{n} कारीगर रेट भेज चुके हैं। उन्हें बताया जाएगा कि रेट पक्का करने से पहले काम देख लें।",
+    "hinglish": "{n} workers rate bhej chuke hain. Unhe bataya jayega ki rate pakka karne se pehle job dekh lein.",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "imp1EditSave": {
+    "en": "Save changes",
+    "hi": "बदलाव सेव करें",
+    "hinglish": "Badlav save karo"
+  },
+  "imp1EditSaved": {
+    "en": "Job updated",
+    "hi": "काम अपडेट हो गया",
+    "hinglish": "Job update ho gaya"
+  },
+  "imp1EditSavedTold": {
+    "en": "Job updated. {n, plural, =1{1 worker who quoted was told.} other{{n} workers who quoted were told.}}",
+    "hi": "काम अपडेट हो गया। {n} कारीगरों को बताया गया।",
+    "hinglish": "Job update ho gaya. {n} workers ko bataya gaya.",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "imp1EditUrgentNote": {
+    "en": "Urgent jobs start right now, so the day and time cannot be changed. Switch urgent off to pick a time.",
+    "hi": "अर्जेंट काम अभी शुरू होते हैं, इसलिए दिन और समय नहीं बदल सकते। समय चुनने के लिए अर्जेंट बंद करें।",
+    "hinglish": "Urgent job abhi shuru hote hain, isliye din aur time nahi badal sakte. Time chunne ke liye urgent band karo."
+  },
+  "imp1EditedAgo": {
+    "en": "Edited {ago}",
+    "hi": "{ago} बदला गया",
+    "hinglish": "{ago} badla gaya",
+    "placeholders": {
+      "ago": "String"
+    }
+  },
+  "imp1ErrNotEditable": {
+    "en": "This job can no longer be edited. You can only edit it before a worker is hired.",
+    "hi": "इस काम में अब बदलाव नहीं हो सकता। बदलाव सिर्फ़ कारीगर चुनने से पहले हो सकता है।",
+    "hinglish": "Is job mein ab badlav nahi ho sakta. Badlav sirf worker chunne se pehle ho sakta hai."
+  },
+  "imp1ErrUrgentNotAllowed": {
+    "en": "Urgent is only for a single job without a 'send to one worker first' request.",
+    "hi": "अर्जेंट सिर्फ़ सामान्य काम के लिए है, पहले एक कारीगर को भेजने वाले अनुरोध के साथ नहीं।",
+    "hinglish": "Urgent sirf single job ke liye hai, 'pehle ek worker ko bhejo' ke saath nahi."
+  },
+  "imp1Compare": {
+    "en": "Compare quotes",
+    "hi": "रेट की तुलना करें",
+    "hinglish": "Rate compare karo"
+  },
+  "imp1CmpPrice": {
+    "en": "Price",
+    "hi": "रेट",
+    "hinglish": "Rate"
+  },
+  "imp1CmpRating": {
+    "en": "Rating",
+    "hi": "रेटिंग",
+    "hinglish": "Rating"
+  },
+  "imp1CmpJobs": {
+    "en": "Jobs done",
+    "hi": "पूरे किए काम",
+    "hinglish": "Jobs done"
+  },
+  "imp1CmpDistance": {
+    "en": "Distance",
+    "hi": "दूरी",
+    "hinglish": "Doori"
+  },
+  "imp1CmpVerified": {
+    "en": "Verified",
+    "hi": "वेरिफ़ाइड",
+    "hinglish": "Verified"
+  },
+  "imp1CmpAvailability": {
+    "en": "Available",
+    "hi": "उपलब्धता",
+    "hinglish": "Availability"
+  },
+  "imp1CmpWarranty": {
+    "en": "Warranty",
+    "hi": "गारंटी",
+    "hinglish": "Guarantee"
+  },
+  "imp1CmpIdChecked": {
+    "en": "ID checked",
+    "hi": "ID जाँची गई",
+    "hinglish": "ID checked"
+  },
+  "imp1CmpPickHint": {
+    "en": "Pick up to 3 workers to compare. The best value in each row is green.",
+    "hi": "तुलना के लिए 3 तक कारीगर चुनें। हर लाइन में सबसे अच्छा हरे रंग में है।",
+    "hinglish": "Compare ke liye 3 tak worker chuno. Har line mein sabse accha green mein hai."
+  },
+  "imp1CmpBestHint": {
+    "en": "The best value in each row is green. Swipe sideways to see everyone.",
+    "hi": "हर लाइन में सबसे अच्छा हरे रंग में है। सबको देखने के लिए साइड में स्वाइप करें।",
+    "hinglish": "Har line mein sabse accha green mein hai. Sabko dekhne ke liye side mein swipe karo."
+  },
+  "imp1PostAgain": {
+    "en": "Post again",
+    "hi": "फिर से डालें",
+    "hinglish": "Phir se daalo"
+  },
+  "imp1SearchBookings": {
+    "en": "Search bookings",
+    "hi": "बुकिंग खोजें",
+    "hinglish": "Booking dhoondo"
+  },
+  "imp1ClearFilters": {
+    "en": "Clear",
+    "hi": "हटाएँ",
+    "hinglish": "Hatao"
+  },
+  "imp1NoMatch": {
+    "en": "No bookings match. Try another word or clear the filters.",
+    "hi": "कोई बुकिंग नहीं मिली। दूसरा शब्द आज़माएँ या फ़िल्टर हटाएँ।",
+    "hinglish": "Koi booking nahi mili. Doosra shabd try karo ya filter hatao."
+  },
+  "imp1FilterAction": {
+    "en": "Needs action",
+    "hi": "आपका इंतज़ार",
+    "hinglish": "Aapka action chahiye"
+  },
+  "imp1BillShort": {
+    "en": "Bill (PDF)",
+    "hi": "बिल (PDF)",
+    "hinglish": "Bill (PDF)"
+  },
+  "imp1WarrantyUntil": {
+    "en": "Warranty until {date}",
+    "hi": "{date} तक गारंटी",
+    "hinglish": "{date} tak guarantee",
+    "placeholders": {
+      "date": "String"
+    }
+  },
+  "imp1WarrantyEnded": {
+    "en": "Warranty ended {date}",
+    "hi": "गारंटी {date} को खत्म हुई",
+    "hinglish": "Guarantee {date} ko khatam hui",
+    "placeholders": {
+      "date": "String"
+    }
+  },
+  "imp1NotifPrefs": {
+    "en": "Notifications",
+    "hi": "नोटिफ़िकेशन",
+    "hinglish": "Notifications"
+  },
+  "imp1NotifPrefsSub": {
+    "en": "Choose what to hear about, and quiet hours",
+    "hi": "क्या सुनना है और शांत समय चुनें",
+    "hinglish": "Kya sunna hai aur quiet hours chuno"
+  },
+  "imp1NotifPrefsIntro": {
+    "en": "Choose which alerts may ring your phone. Everything is still kept in your notification list.",
+    "hi": "चुनें कि कौन से अलर्ट फ़ोन पर बजें। सब कुछ नोटिफ़िकेशन सूची में फिर भी रहता है।",
+    "hinglish": "Chuno kaun se alerts phone par bajein. Sab kuch notification list mein phir bhi rehta hai."
+  },
+  "imp1NotifPrefsInbox": {
+    "en": "Alerts you switch off, and alerts during quiet hours, are never lost: they wait in the notification list (bell icon).",
+    "hi": "बंद किए गए और शांत समय के अलर्ट खोते नहीं हैं: वे नोटिफ़िकेशन सूची (घंटी) में रहते हैं।",
+    "hinglish": "Jo alerts band kiye aur quiet hours ke alerts khote nahi: ve notification list (bell) mein rehte hain."
+  },
+  "imp1CatQuotes": {
+    "en": "Quotes & hiring",
+    "hi": "रेट और काम पर रखना",
+    "hinglish": "Quotes aur hiring"
+  },
+  "imp1CatQuotesSub": {
+    "en": "New quotes, hires and changes to a job",
+    "hi": "नए रेट, हायर और काम में बदलाव",
+    "hinglish": "Naye quotes, hires aur job mein badlav"
+  },
+  "imp1CatWork": {
+    "en": "Work updates",
+    "hi": "काम की जानकारी",
+    "hinglish": "Work updates"
+  },
+  "imp1CatWorkSub": {
+    "en": "New jobs, on the way, finished, problems",
+    "hi": "नए काम, रास्ते में, पूरा हुआ, समस्याएँ",
+    "hinglish": "Naye jobs, raaste mein, pura hua, problems"
+  },
+  "imp1CatPayments": {
+    "en": "Payments",
+    "hi": "पेमेंट",
+    "hinglish": "Payments"
+  },
+  "imp1CatPaymentsSub": {
+    "en": "Payment held, released, refunds and payouts",
+    "hi": "पेमेंट सुरक्षित, जारी, रिफ़ंड और पेआउट",
+    "hinglish": "Payment held, release, refund aur payout"
+  },
+  "imp1CatMessages": {
+    "en": "Messages",
+    "hi": "संदेश",
+    "hinglish": "Messages"
+  },
+  "imp1CatMessagesSub": {
+    "en": "Chat messages from workers and customers",
+    "hi": "कारीगरों और ग्राहकों के चैट संदेश",
+    "hinglish": "Workers aur customers ke chat messages"
+  },
+  "imp1CatOffers": {
+    "en": "Offers & tips",
+    "hi": "ऑफ़र और सुझाव",
+    "hinglish": "Offers aur tips"
+  },
+  "imp1CatOffersSub": {
+    "en": "Referral rewards and tips to get more from the app",
+    "hi": "रेफ़रल इनाम और ऐप के काम के सुझाव",
+    "hinglish": "Referral rewards aur app ke tips"
+  },
+  "imp1QuietTitle": {
+    "en": "Quiet hours",
+    "hi": "शांत समय",
+    "hinglish": "Quiet hours"
+  },
+  "imp1QuietSwitch": {
+    "en": "No sound at night",
+    "hi": "रात में आवाज़ नहीं",
+    "hinglish": "Raat mein awaaz nahi"
+  },
+  "imp1QuietSub": {
+    "en": "Between {start} and {end} alerts arrive without sound.",
+    "hi": "{start} से {end} तक अलर्ट बिना आवाज़ के आते हैं।",
+    "hinglish": "{start} se {end} tak alerts bina awaaz ke aate hain.",
+    "placeholders": {
+      "start": "String",
+      "end": "String"
+    }
+  },
+  "imp1QuietFrom": {
+    "en": "From",
+    "hi": "से",
+    "hinglish": "Se"
+  },
+  "imp1QuietTo": {
+    "en": "Until",
+    "hi": "तक",
+    "hinglish": "Tak"
+  },
+  "imp1SimOffline": {
+    "en": "Simulate offline (demo)",
+    "hi": "ऑफ़लाइन चलाकर देखें (डेमो)",
+    "hinglish": "Offline chala ke dekho (demo)"
+  },
+  "imp1SimOfflineSub": {
+    "en": "Shows the offline strip and queues your actions until you switch it off.",
+    "hi": "ऑफ़लाइन पट्टी दिखती है और आपके काम बंद करने तक कतार में रहते हैं।",
+    "hinglish": "Offline strip dikhti hai aur aapke actions band karne tak queue mein rehte hain."
+  }
+}

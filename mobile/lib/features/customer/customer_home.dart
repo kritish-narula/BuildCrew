@@ -7,11 +7,13 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/feat2_widgets.dart';
+import '../../widgets/imp1_widgets.dart' show UpdatedAgo;
 import '../../widgets/job_progress.dart';
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/trust_widgets.dart';
 import '../worker/worker_shell.dart' show initials;
+import 'booking_extras.dart';
 import 'contractor.dart';
 import 'finding_worker.dart' show PulseMixin, PulsePainter;
 
@@ -96,9 +98,12 @@ Json? _assignmentOf(Json j) => (j['detail'] as Json?)?['assignment'] as Json?;
 /// One booking: trade icons, locality, status, next action, and either the quote count or
 /// the hired worker with the agreed price.
 class BookingCard extends StatelessWidget {
-  const BookingCard({super.key, required this.job, required this.onTap, this.onHireAgain});
+  const BookingCard({super.key, required this.job, required this.onTap, this.onHireAgain, this.footer});
   final Json job;
   final VoidCallback onTap;
+
+  /// Extra actions under the card (Past: receipt / bill / warranty; Cancelled: post again).
+  final Widget? footer;
 
   /// Past, completed bookings: "Hire again" opens Post a Job prefilled for the same worker.
   final VoidCallback? onHireAgain;
@@ -197,6 +202,7 @@ class BookingCard extends StatelessWidget {
               const SizedBox(height: 10),
               SecondaryButton(compact: true, icon: Icons.replay_circle_filled_rounded, label: l.hireAgain, onPressed: onHireAgain),
             ],
+            if (footer != null) ...[const SizedBox(height: 10), footer!],
           ]),
         ),
       ),
@@ -252,7 +258,10 @@ class CustomerHomeTab extends StatelessWidget {
     this.onPostTeam,
     this.onAddBusiness,
     this.onHireAgain,
+    this.updatedAt,
   });
+  /// When the list behind this tab last loaded ("Updated just now" under the pull-to-refresh).
+  final DateTime? updatedAt;
   /// "Hire again" with a favourite worker (worker id): opens Post a Job prefilled, offered to him first.
   final ValueChanged<String>? onHireAgain;
   /// Contractors only: opens the team-job posting flow and switches the home to "sites".
@@ -340,6 +349,7 @@ class CustomerHomeTab extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            if (all != null) UpdatedAgo(at: updatedAt),
             // 1. WHAT DO I NEED TO DO NOW? (only when there is something: waiting for payment, work to check, quotes to compare...)
             if (all == null && failed)
               EmptyState(icon: Icons.cloud_off_rounded, text: l.errorNetwork, actions: [PrimaryButton(expand: false, icon: Icons.refresh_rounded, label: l.retry, onPressed: onReload)])
@@ -547,8 +557,8 @@ class _FindingCardState extends State<FindingCard> with SingleTickerProviderStat
   }
 }
 
-/// Bookings tab: Open · Ongoing · Past.
-class CustomerBookingsTab extends StatelessWidget {
+/// Bookings tab: Open · Ongoing · Past, with a search box and filter chips (status, trade) above the lists.
+class CustomerBookingsTab extends StatefulWidget {
   const CustomerBookingsTab({
     super.key,
     required this.jobs,
@@ -557,6 +567,9 @@ class CustomerBookingsTab extends StatelessWidget {
     required this.onOpenJob,
     required this.onPost,
     this.onHireAgain,
+    this.onPostAgain,
+    this.state,
+    this.updatedAt,
   });
   final List<Json>? jobs;
   final bool failed;
@@ -564,26 +577,97 @@ class CustomerBookingsTab extends StatelessWidget {
   final ValueChanged<String> onOpenJob;
   final VoidCallback onPost;
   final ValueChanged<Json>? onHireAgain; // job -> prefilled Post a Job for the worker who did it
+  final ValueChanged<Json>? onPostAgain; // cancelled job -> Post a Job filled in from it
 
-  Widget _list(BuildContext context, L l, BookingGroup g, String empty) {
-    final all = jobs;
+  /// With it, finished bookings show receipt / bill / warranty buttons.
+  final AppState? state;
+  final DateTime? updatedAt;
+  @override
+  State<CustomerBookingsTab> createState() => _CustomerBookingsTabState();
+}
+
+class _CustomerBookingsTabState extends State<CustomerBookingsTab> {
+  final _search = TextEditingController();
+  String _q = '';
+  String? _status; // action | paid | cancelled | disputed
+  String? _trade;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool get _filtering => _q.trim().isNotEmpty || _status != null || _trade != null;
+
+  bool _statusOk(Json j, String code) => switch (code) {
+        'action' => j['needs_rating'] == true || bookingNextAction(L.of(context), j) != null,
+        'paid' => j['status'] == 'completed' && j['needs_rating'] != true,
+        'cancelled' => j['status'] == 'cancelled',
+        'disputed' => j['status'] == 'disputed',
+        _ => true,
+      };
+
+  bool _matches(L l, Json j) {
+    if (_trade != null && !((j['trades'] as List?) ?? const []).contains(_trade)) return false;
+    if (_status != null && !_statusOk(j, _status!)) return false;
+    final q = _q.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    final hay = [
+      for (final t in ((j['trades'] as List?) ?? const []).cast<String>().toSet()) tradeLabel(l, t),
+      '${j['locality'] ?? ''}', '${j['city'] ?? ''}', '${j['address'] ?? ''}', '${j['worker_name'] ?? ''}', bookingStatus(l, j).$1,
+    ].join(' ').toLowerCase();
+    return q.split(RegExp(r'\s+')).every(hay.contains);
+  }
+
+  Widget? _footer(Json j, BookingGroup g) {
+    final s = widget.state;
+    if (g != BookingGroup.past) return null;
+    if (j['status'] == 'completed' && s != null && j['kind'] != 'team') {
+      return PastBookingActions(state: s, job: j, onOpenJob: () => widget.onOpenJob(j['id'] as String));
+    }
+    if (j['status'] == 'cancelled' && j['kind'] != 'team' && widget.onPostAgain != null) {
+      return SecondaryButton(key: ValueKey('postAgain${j['id']}'), compact: true, icon: Icons.replay_rounded, label: L.of(context).imp1PostAgain, onPressed: () => widget.onPostAgain!(j));
+    }
+    return null;
+  }
+
+  Widget _list(BuildContext context, L l, List<Json>? all, BookingGroup g, String empty) {
     if (all == null) {
-      return failed
-          ? EmptyState(icon: Icons.cloud_off_rounded, text: l.errorNetwork, actions: [PrimaryButton(expand: false, icon: Icons.refresh_rounded, label: l.retry, onPressed: onReload)])
+      return widget.failed
+          ? EmptyState(icon: Icons.cloud_off_rounded, text: l.errorNetwork, actions: [PrimaryButton(expand: false, icon: Icons.refresh_rounded, label: l.retry, onPressed: widget.onReload)])
           : const SkeletonList(count: 4);
     }
-    final items = all.where((j) => bookingGroup(j) == g).toList();
+    final items = all.where((j) => bookingGroup(j) == g && _matches(l, j)).toList();
     return RefreshIndicator(
       color: BC.brand,
-      onRefresh: onReload,
+      onRefresh: widget.onReload,
       child: items.isEmpty
           // Every empty list says what to do next.
           ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
-              EmptyState(
-                icon: Icons.inbox_outlined,
-                text: empty,
-                actions: [PrimaryButton(expand: false, icon: Icons.add_rounded, label: l.postJob, onPressed: onPost)],
-              ),
+              if (_filtering)
+                EmptyState(
+                  icon: Icons.search_off_rounded,
+                  text: l.imp1NoMatch,
+                  actions: [
+                    SecondaryButton(
+                        expand: false,
+                        icon: Icons.filter_alt_off_rounded,
+                        label: l.imp1ClearFilters,
+                        onPressed: () => setState(() {
+                              _search.clear();
+                              _q = '';
+                              _status = null;
+                              _trade = null;
+                            })),
+                  ],
+                )
+              else
+                EmptyState(
+                  icon: Icons.inbox_outlined,
+                  text: empty,
+                  actions: [PrimaryButton(expand: false, icon: Icons.add_rounded, label: l.postJob, onPressed: widget.onPost)],
+                ),
             ])
           : ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -592,18 +676,69 @@ class CustomerBookingsTab extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (ctx, i) => BookingCard(
                 job: items[i],
-                onTap: () => onOpenJob(items[i]['id'] as String),
-                onHireAgain: onHireAgain == null ? null : () => onHireAgain!(items[i]),
+                onTap: () => widget.onOpenJob(items[i]['id'] as String),
+                onHireAgain: widget.onHireAgain == null ? null : () => widget.onHireAgain!(items[i]),
+                footer: g == BookingGroup.past ? _footer(items[i], g) : null,
               ),
             ),
     );
   }
 
+  Widget _filters(L l, List<Json> all) {
+    final tradesIn = <String>{for (final j in all) ...((j['trades'] as List?) ?? const []).cast<String>()};
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6).toDouble();
+    Widget chip(String key, String label, bool selected, VoidCallback onTap) => Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: ChoiceChip(
+              key: ValueKey(key),
+              selected: selected,
+              onSelected: (_) => onTap(),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              label: Text(label, maxLines: 1)),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        child: TextField(
+          key: const ValueKey('bookingSearch'),
+          controller: _search,
+          textInputAction: TextInputAction.search,
+          onChanged: (v) => setState(() => _q = v),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: l.imp1SearchBookings,
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _q.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: l.imp1ClearFilters,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => setState(() {
+                          _search.clear();
+                          _q = '';
+                        })),
+          ),
+        ),
+      ),
+      SizedBox(
+        height: 44 * scale,
+        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+          chip('fAction', l.imp1FilterAction, _status == 'action', () => setState(() => _status = _status == 'action' ? null : 'action')),
+          chip('fPaid', l.statusPaid, _status == 'paid', () => setState(() => _status = _status == 'paid' ? null : 'paid')),
+          chip('fCancelled', l.statusCancelled, _status == 'cancelled', () => setState(() => _status = _status == 'cancelled' ? null : 'cancelled')),
+          chip('fDisputed', l.statusDisputed, _status == 'disputed', () => setState(() => _status = _status == 'disputed' ? null : 'disputed')),
+          for (final t in tradesIn.take(8)) chip('fTrade$t', tradeLabel(l, t), _trade == t, () => setState(() => _trade = _trade == t ? null : t)),
+        ]),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final jobs = widget.jobs;
     String tabLabel(String text, BookingGroup g) {
-      final n = jobs?.where((j) => bookingGroup(j) == g).length ?? 0;
+      final n = jobs?.where((j) => bookingGroup(j) == g && _matches(l, j)).length ?? 0;
       return n > 0 ? '$text ($n)' : text;
     }
 
@@ -624,10 +759,16 @@ class CustomerBookingsTab extends StatelessWidget {
             ],
           ),
         ),
-        body: TabBarView(children: [
-          _list(context, l, BookingGroup.open, l.bookingsEmptyOpen),
-          _list(context, l, BookingGroup.ongoing, l.bookingsEmptyOngoing),
-          _list(context, l, BookingGroup.past, l.bookingsEmptyPast),
+        body: Column(children: [
+          if (jobs != null && jobs.isNotEmpty) _filters(l, jobs),
+          if (jobs != null) UpdatedAgo(at: widget.updatedAt, padding: const EdgeInsets.fromLTRB(16, 2, 16, 0)),
+          Expanded(
+            child: TabBarView(children: [
+              _list(context, l, jobs, BookingGroup.open, l.bookingsEmptyOpen),
+              _list(context, l, jobs, BookingGroup.ongoing, l.bookingsEmptyOngoing),
+              _list(context, l, jobs, BookingGroup.past, l.bookingsEmptyPast),
+            ]),
+          ),
         ]),
       ),
     );

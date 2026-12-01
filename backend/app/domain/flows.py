@@ -112,6 +112,7 @@ def place_bid(db: Session, worker: User, job: Job, price_paise: int, client_ref:
         bid.quoted_price_paise = price_paise
         if urgent.is_live(job):
             bid.expires_at = urgent.quote_expiry()  # re-quoting refreshes the 30 min
+        bid.edit_ack_at = now()  # re-quoting after a job edit confirms the price for the changed job
         audit(db, actor_id=worker.id, action="bid.updated", entity="bid", entity_id=bid.id, price=price_paise)
         return bid
     if bid:

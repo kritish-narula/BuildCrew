@@ -134,5 +134,9 @@
  "err.bill_not_ready": null,
  "notif.referral_reward.title": null,
  "notif.referral_reward.body": null,
- "err.voice_required": null
+ "err.voice_required": null,
+ "notif.job_edited.title": null,
+ "notif.job_edited.body": null,
+ "err.job_not_editable": null,
+ "err.prefs_invalid": null
 }

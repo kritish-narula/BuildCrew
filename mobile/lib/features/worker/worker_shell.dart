@@ -10,6 +10,7 @@ import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
@@ -691,6 +692,7 @@ class _BidRowState extends State<_BidRow> {
           const SizedBox(height: 12),
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
             StatusPill(label: label, color: fg, bg: bg, icon: icon),
+            if (status == 'pending' && bid['job_changed'] == true) const JobChangedNote(compact: true),
             if (status == 'pending')
               TextButton(
                 onPressed: _withdrawing ? null : _withdraw,

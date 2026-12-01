@@ -134,5 +134,9 @@
  "err.bill_not_ready": "Bill payment ke baad ready hota hai.",
  "notif.referral_reward.title": "Referral inaam",
  "notif.referral_reward.body": "Aapke referral ke ₹{amount} jud gaye hain.",
- "err.voice_required": "Har kaam ke liye voice note record karo — kaarigar aapki awaaz se kaam sabse achha samajhte hain."
+ "err.voice_required": "Har kaam ke liye voice note record karo — kaarigar aapki awaaz se kaam sabse achha samajhte hain.",
+ "notif.job_edited.title": "Job update hua",
+ "notif.job_edited.body": "{name} ne job update kiya hai — apna rate pakka karne se pehle dekh lo.",
+ "err.job_not_editable": "Is job mein ab badlav nahi ho sakta. Badlav sirf worker chunne se pehle ho sakta hai.",
+ "err.prefs_invalid": "Ye notification setting pehchani nahi gayi."
 }

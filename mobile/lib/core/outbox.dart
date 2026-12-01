@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'connectivity.dart';
 
 /// Offline queue for the worker's two "must not get lost" actions: bids and attendance.
 ///
@@ -71,6 +72,7 @@ class Outbox extends ChangeNotifier {
       _items.add(op);
       await _persist();
       notifyListeners();
+      ConnectivityMonitor.instance.reportFailure(strong: true); // an action we had to park: we are offline
       return false;
     }
   }

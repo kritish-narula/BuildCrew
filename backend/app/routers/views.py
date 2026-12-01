@@ -44,7 +44,7 @@ def work_item_view(db: Session, wi: WorkItem, lang: str, *, include_audio: bool,
     return {
         "id": str(wi.id), "index": wi.sort_order + 1, "trade": wi.trade.value,
         "trade_label": t(f"trade.{wi.trade.value}", lang),
-        "photos": [signed(p.photo_url) for p in wi.photos], **loc,
+        "photos": [signed(p.photo_url) for p in wi.photos], "photo_ids": [str(p.id) for p in wi.photos], **loc,
         "audio": {"url": signed(wi.audio_url), "duration_sec": wi.audio_duration_sec,
                   "size_kb": round((wi.audio_size_bytes or 0) / 1024), "flagged": wi.audio_flagged,
                   "muted": wi.audio_muted} if audio_visible else None,
@@ -164,5 +164,6 @@ def job_card(db: Session, job: Job, lang: str) -> dict:
             "id": str(job.id), "customer_id": str(job.customer_id), "status": job.status.value, "locality": job.locality, "city": job.city,
             "address": job.address_text, "lat": job.location_lat, "lng": job.location_lng,
             "start_date": job.start_date.isoformat(), "created_at": job.created_at.isoformat(),
+            "edited_at": job.edited_at.isoformat() if job.edited_at else None,
             "trades": [wi.trade.value for wi in job.work_items],
             "thumbnail": next((signed(p.photo_url) for wi in job.work_items for p in wi.photos), None)}

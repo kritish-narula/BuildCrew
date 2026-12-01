@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_state.dart';
 import '../../core/demo_accounts.dart';
+import '../../core/demo_api.dart' show DemoApi;
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../core/updater.dart';
@@ -17,6 +18,7 @@ import '../customer/business_details.dart';
 import '../worker/availability_screen.dart';
 import 'help.dart';
 import 'invite_screen.dart';
+import 'notification_prefs.dart';
 import 'update_ui.dart';
 
 /// Language, voice help, support (call + WhatsApp), updates, logout — one tap from every
@@ -57,6 +59,7 @@ List<Widget> settingsTiles(BuildContext context, AppState state) {
     if (role == 'customer') tile(Icons.receipt_long_rounded, BC.info, l.f2BusinessDetails, sub: l.f2BusinessDetailsSub, onTap: () => open(BusinessDetailsScreen(state: state))),
     tile(Icons.card_giftcard_rounded, BC.brand, l.f2InviteTitle,
         sub: role == 'worker' ? l.f2InviteTileWorker('${rr.referrerInr}') : l.f2InviteTileCustomer('${rr.referrerInr}'), onTap: () => open(InviteScreen(state: state))),
+    tile(Icons.notifications_active_rounded, BC.brand, l.imp1NotifPrefs, sub: l.imp1NotifPrefsSub, onTap: () => open(NotificationPrefsScreen(state: state))),
     section(l.wkSecHelp),
     tile(Icons.support_agent_rounded, BC.money, l.wkHelpTitle, sub: l.wkHelpTitleSub, onTap: () => openHelp(context, state)),
     tile(Icons.record_voice_over_rounded, BC.brand, l.askByVoice, sub: l.askByVoiceSub, onTap: () => showVoiceHelp(context, state)),
@@ -116,6 +119,21 @@ List<Widget> settingsTiles(BuildContext context, AppState state) {
                   },
                 ),
           ]),
+          StatefulBuilder(
+            builder: (ctx, set) => SwitchListTile(
+              key: const ValueKey('simOffline'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: DemoApi.offline,
+              onChanged: (v) {
+                DemoApi.offline = v;
+                set(() {});
+                if (!v) state.api.unreadNotifications().then((_) {}, onError: (_) {}); // reconnect check: the banner changes at once
+              },
+              title: Text(l.imp1SimOffline, style: context.tt.titleSmall!.copyWith(color: BC.info)),
+              subtitle: Text(l.imp1SimOfflineSub, style: BC.subtle.copyWith(color: BC.info)),
+            ),
+          ),
           const SizedBox(height: 4),
           TextButton.icon(
             onPressed: () async {
