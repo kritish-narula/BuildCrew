@@ -1,8 +1,8 @@
 {
   "minSupportedBuild": 0,
   "notes": {
-    "en": "Post a Job: only the kind of work is required, picking a specific job is optional. Edit a job before hiring (photos, voice, description, time). Compare 2–3 quotes side by side. Search and filter bookings, post again. Offline banner. Notification settings with quiet hours. Workers: filter and sort jobs, Not interested / Save for later, earnings chart and work history. Short guide on first open. Better for screen readers.",
-    "hi": "काम डालें: सिर्फ़ काम का प्रकार ज़रूरी है, खास काम चुनना ज़रूरी नहीं। रखने से पहले काम बदलें (फ़ोटो, आवाज़, विवरण, समय)। 2–3 दाम साथ-साथ तुलना करें। बुकिंग खोजें और फ़िल्टर करें, दोबारा डालें। ऑफ़लाइन सूचना। सूचना सेटिंग और शांत समय। कारीगर: काम फ़िल्टर और क्रम, 'रुचि नहीं' / 'बाद के लिए सहेजें', कमाई चार्ट और काम का इतिहास। पहली बार छोटा परिचय।",
-    "en_IN": "Kaam post karo: sirf kaam ka type zaroori hai, khaas kaam chunna optional hai. Hire karne se pehle job edit karo (photo, voice, description, time). 2–3 rate saath-saath compare karo. Bookings search aur filter karo, dobara post karo. Offline banner. Notification settings aur quiet hours. Kaarigar: jobs filter aur sort, 'Interest nahi' / 'Baad ke liye save', kamai chart aur kaam ki history. Pehli baar chhota guide."
+    "en": "Audio fixed: read-aloud and voice notes stop when you go back, change screen or tab, or close the app — only one plays at a time, tap the speaker again to stop. Live tracking now follows the real road route with distance and time by road.",
+    "hi": "आवाज़ ठीक की: वापस जाने, स्क्रीन या टैब बदलने या ऐप बंद करने पर सुनाना और आवाज़ संदेश रुक जाते हैं — एक बार में एक ही चलता है, रोकने के लिए स्पीकर फिर दबाएँ। लाइव ट्रैकिंग अब असली सड़क के रास्ते पर, सड़क से दूरी और समय के साथ।",
+    "en_IN": "Audio theek kiya: wapas jaane, screen ya tab badalne ya app band karne par sunana aur voice note ruk jaate hain — ek baar mein ek hi chalta hai, rokne ke liye speaker phir dabao. Live tracking ab asli sadak ke raaste par, sadak se doori aur time ke saath."
   }
 }
