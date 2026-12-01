@@ -82,20 +82,24 @@ class _WalkthroughScreenState extends State<WalkthroughScreen> {
   @override
   void dispose() {
     _pc.dispose();
-    Speaker.instance.stop();
+    _auto?.stop();
+    AudioFocus.instance.release(this);
     super.dispose();
   }
 
+  AutoRead? _auto;
+
   void _autoSpeak(int i) {
     if (!mounted || widget.kind != 'worker') return;
+    _auto?.cancel();
     final (t, b) = walkthroughText(L.of(context), widget.kind, i);
-    ReadAloud.auto('$t. $b', _lang);
+    _auto = ReadAloud.auto('$t. $b', _lang, owner: this);
   }
 
   Future<void> _finish() async {
     if (_closing) return;
     _closing = true;
-    await Speaker.instance.stop();
+    await AudioFocus.instance.stopAll();
     if (widget.reopen) {
       if (mounted) Navigator.of(context).pop();
     } else {
@@ -139,6 +143,8 @@ class _WalkthroughScreenState extends State<WalkthroughScreen> {
               itemCount: WalkthroughScreen.slides,
               onPageChanged: (i) {
                 setState(() => _i = i);
+                _auto?.cancel();
+                AudioFocus.instance.stopAll(); // the previous slide must not keep talking
                 _autoSpeak(i);
               },
               itemBuilder: (ctx, i) {

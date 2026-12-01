@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -8,6 +9,7 @@ import 'connectivity.dart';
 import 'feat2_logic.dart';
 import 'imp2_logic.dart';
 import 'location.dart';
+import 'routing.dart';
 
 part 'demo_feat2.dart';
 part 'demo_imp1.dart';
@@ -441,18 +443,55 @@ class DemoApi implements Api {
   /// still the realistic one (distance at 20 km/h), and it counts down as the marker moves.
   static const _demoTravelSeconds = 120;
 
+  static final _routeParsed = Expando<RoadRoute>();
+
   Json? _tracking(Json d, Json a) {
     final started = a['journey_started_at'] as String?;
     if (started == null) return null;
     final j = _row(d, 'jobs', a['job_id'] as String);
     final from = (a['journey_from'] as Map?) ?? {'lat': j['lat'], 'lng': j['lng']};
     final p = (DateTime.now().difference(DateTime.parse(started)).inMilliseconds / (_demoTravelSeconds * 1000)).clamp(0.0, 1.0);
-    final lat = (from['lat'] as num) + ((j['lat'] as num) - (from['lat'] as num)) * p;
-    final lng = (from['lng'] as num) + ((j['lng'] as num) - (from['lng'] as num)) * p;
-    final km = _dist({'lat': lat, 'lng': lng}, j);
-    final arrived = a['started_at'] != null || km <= 0.15;
+    // Prefer the road route fetched at journey start (the worker rides along the road); else the straight line.
+    final raw = a['journey_route'];
+    final route = raw is Map ? (_routeParsed[raw] ??= RoadRoute.fromJson(raw)) : null; // parsed once per stored route
+    double lat, lng, km;
+    int? roadEta;
+    if (route != null) {
+      final pt = route.at(p);
+      lat = pt.$1;
+      lng = pt.$2;
+      km = route.meters * (1 - p) / 1000;
+      if (route.seconds != null) roadEta = max(1, (route.seconds! * (1 - p) / 60).ceil());
+    } else {
+      lat = (from['lat'] as num) + ((j['lat'] as num) - (from['lat'] as num)) * p;
+      lng = (from['lng'] as num) + ((j['lng'] as num) - (from['lng'] as num)) * p;
+      km = _dist({'lat': lat, 'lng': lng}, j);
+    }
+    final arrived = a['started_at'] != null || (route != null ? p >= 1.0 : km <= 0.15);
     return {'journey_started_at': started, 'worker_lat': lat, 'worker_lng': lng, 'updated_at': _now(),
-      'distance_km': double.parse(km.toStringAsFixed(2)), 'eta_min': arrived ? 0 : max(1, (km / 20 * 60).round()), 'arrived': arrived};
+      'distance_km': double.parse(km.toStringAsFixed(2)),
+      'eta_min': arrived ? 0 : (roadEta ?? max(1, (km / 20 * 60).round())), 'arrived': arrived,
+      if (route != null) ...{'route': (raw as Map)['points'], 'route_km': route.meters / 1000},
+      if (route?.seconds != null) 'route_min': (route!.seconds! / 60).ceil()};
+  }
+
+  /// Fetches the road route once at journey start and stores it on the assignment; the demo worker then moves
+  /// along it (no-op offline / in tests → straight line). Never blocks the caller.
+  void _attachRoute(Json d, Json a) {
+    final started = a['journey_started_at'];
+    final from = a['journey_from'] as Map?;
+    if (started == null || from == null) return;
+    final j = _row(d, 'jobs', a['job_id'] as String);
+    unawaited(RouteService.instance
+        .fetch((from['lat'] as num).toDouble(), (from['lng'] as num).toDouble(), (j['lat'] as num).toDouble(), (j['lng'] as num).toDouble())
+        .then((r) async {
+      if (r == null || a['journey_started_at'] != started) return;
+      a['journey_route'] = r.toJson();
+      _rev++;
+      try {
+        await _save();
+      } catch (_) {}
+    }));
   }
 
   /// Start the worker ~3 km from the house (or from the phone's real position if it is far).
@@ -1163,6 +1202,7 @@ class DemoApi implements Api {
     w['refixes'] = ((w['refixes'] as int?) ?? 0) + 1;
     _event(a, 'refix_requested', 'customer', note: why, photos: ph);
     _beginJourney(d, _row(d, 'assignments', aid)); // presentation helper (like payJob): he sets off at once
+    _attachRoute(d, _row(d, 'assignments', aid));
     await _save();
     return {'job_id': jid, 'assignment_id': aid};
   }
@@ -1635,6 +1675,7 @@ class DemoApi implements Api {
     final a = _row(d, 'assignments', assignmentId);
     _requirePaid(d, a);
     _beginJourney(d, a, lat: lat, lng: lng);
+    _attachRoute(d, a);
     await _save();
   }
 
@@ -2185,6 +2226,7 @@ class DemoApi implements Api {
       // Presentation helper: the hired worker sets off right away so the customer can watch
       // distance + ETA. (With a real backend the worker taps "I'm on my way".)
       _beginJourney(d, a);
+      _attachRoute(d, a);
       _notify(d, a['worker_id'] as String?, 'payment_held', jobId: jobId, assignmentId: a['id'] as String?);
       _notify(d, _me, 'worker_on_way', jobId: jobId, assignmentId: a['id'] as String?, withUser: a['worker_id'] as String?);
     }

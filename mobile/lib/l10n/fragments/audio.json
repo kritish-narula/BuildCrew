@@ -1,0 +1,11 @@
+{
+  "routeByRoad": {
+    "en": "{km} km by road · {min} min",
+    "hi": "सड़क से {km} किमी · {min} मिनट",
+    "hinglish": "Road se {km} km · {min} min",
+    "placeholders": {
+      "km": "String",
+      "min": "int"
+    }
+  }
+}

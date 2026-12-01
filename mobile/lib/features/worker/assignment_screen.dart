@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/speech.dart';
 import '../../core/api.dart';
 import '../../core/location.dart';
 import '../../core/app_state.dart';
@@ -55,19 +56,22 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
   @override
   void dispose() {
     _poller.dispose();
+    _auto?.stop();
+    AudioFocus.instance.release(this);
     _share?.cancel();
     state.removeListener(_onState);
     super.dispose();
   }
 
+  AutoRead? _auto;
   bool _spoken = false;
   String _headline = '';
 
   /// Reads the current next step once when the screen opens (unless auto-read is switched off in Profile).
   void _autoRead(Json a) {
-    if (_spoken || _headline.isEmpty) return;
+    if (_spoken || _headline.isEmpty || !mounted) return;
     _spoken = true;
-    ReadAloud.auto(_headline, state.language ?? 'hi');
+    _auto = ReadAloud.auto(_headline, state.language ?? 'hi', owner: this);
   }
 
   /// Another account signed in on this phone: this screen belongs to the old one.
@@ -478,6 +482,16 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
           ]),
           if (km != null) Padding(padding: const EdgeInsets.only(top: 2, left: 30), child: Text(l.kmFromYou(km), style: BC.subtle)),
           const SizedBox(height: 12),
+          if (tr != null && tr['arrived'] != true && status == 'assigned' && tr['worker_lat'] is num && tr['worker_lng'] is num)
+            // On the way: road route, travelled part, snapped position, "2.4 km by road · 9 min".
+            TrackingMap(
+              houseLat: jLat,
+              houseLng: jLng,
+              workerLat: (tr['worker_lat'] as num).toDouble(),
+              workerLng: (tr['worker_lng'] as num).toDouble(),
+              route: tr['route'] as List?,
+            )
+          else
           JobMap(
             lat: jLat,
             lng: jLng,

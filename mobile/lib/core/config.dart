@@ -11,6 +11,10 @@ class AppConfig {
     defaultValue: 'https://github.com/kritish-narula/BuildCrew/releases/latest/download/update.json',
   );
 
+  /// OSRM-compatible routing server for road-following routes on the tracking maps (no key needed).
+  /// Falls back to a straight line when unreachable. Self-host later by passing --dart-define=ROUTING_URL=...
+  static const routingUrl = String.fromEnvironment('ROUTING_URL', defaultValue: 'https://router.project-osrm.org');
+
   static const supportPhone = kSupportPhone;
 
   static bool get isDemo => apiBaseUrl.isEmpty;

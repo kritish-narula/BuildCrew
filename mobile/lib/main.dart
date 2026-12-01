@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/app_state.dart';
 import 'core/notifier.dart';
+import 'core/speech.dart';
 import 'core/theme.dart';
 import 'core/updater.dart';
 import 'features/auth/auth_screens.dart';
@@ -43,6 +44,7 @@ GoRouter buildRouter(AppState s) {
   return GoRouter(
     initialLocation: '/',
     refreshListenable: s,
+    observers: [AudioNavObserver()], // any push/pop/replace/remove silences read-aloud and voice notes
     redirect: (ctx, st) {
       final loc = st.matchedLocation;
       if (s.language == null) return loc == '/language' ? null : '/language';
@@ -96,6 +98,7 @@ class _BuildCrewAppState extends State<BuildCrewApp> {
   @override
   void initState() {
     super.initState();
+    AudioFocus.instance.bindLifecycle(); // background / screen lock stops all audio
     // Tapping a system notification opens its screen (also replays a tap that launched the app).
     AppNotifier.instance.onRoute = (route) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

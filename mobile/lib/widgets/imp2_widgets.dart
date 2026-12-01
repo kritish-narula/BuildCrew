@@ -596,7 +596,7 @@ class WorkHistoryRow extends StatelessWidget {
     final where = '${trades.map((t) => tradeLabel(l, t)).join(', ')}${row['locality'] == null ? '' : ' · ${row['locality']}'}';
     final speech = l.i2HistorySpeech(who, date, inr(amount));
     return AppCard(
-      onTap: () => Speaker.instance.say(speakable(speech, lang), lang),
+      onTap: () => AudioFocus.instance.speak(speakable(speech, lang), lang, owner: 'row:$speech', toggle: true),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Semantics(
         label: '$who. $date. ${inr(amount)}. $where',

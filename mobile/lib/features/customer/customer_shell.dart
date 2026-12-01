@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/speech.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/poller.dart';
@@ -230,7 +231,10 @@ class _CustomerShellState extends State<CustomerShell> {
         ]),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
+          onDestinationSelected: (i) {
+            AudioFocus.instance.stopAll();
+            setState(() => _tab = i);
+          },
           destinations: [
             NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home_rounded), label: l.navHome),
             if (contractor) NavigationDestination(icon: const Icon(Icons.groups_outlined), selectedIcon: const Icon(Icons.groups_rounded), label: l.navTeam),

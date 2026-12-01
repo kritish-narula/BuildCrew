@@ -212,6 +212,7 @@ class _VoiceHelpState extends State<_VoiceHelp> {
 
   @override
   void dispose() {
+    AudioFocus.instance.release(this);
     _stt.cancel(); // release the microphone if the sheet is closed mid-listen
     super.dispose();
   }
@@ -223,7 +224,7 @@ class _VoiceHelpState extends State<_VoiceHelp> {
       final a = await widget.state.api.voiceQuery(q);
       if (!mounted) return;
       setState(() => _a = a);
-      await Speaker.instance.say(a, widget.state.language ?? 'hi');
+      await AudioFocus.instance.speak(a, widget.state.language ?? 'hi', owner: this);
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -285,7 +286,7 @@ class _VoiceHelpState extends State<_VoiceHelp> {
           if (_q.isNotEmpty) Text('“$_q”', textAlign: TextAlign.center, style: context.tt.titleMedium!.copyWith(fontStyle: FontStyle.italic, fontWeight: FontWeight.w500)),
           if (_a.isNotEmpty) ...[
             const SizedBox(height: 12),
-            InfoBanner(icon: Icons.volume_up_rounded, color: BC.money, text: _a, onTap: () => Speaker.instance.say(_a, widget.state.language ?? 'hi')),
+            InfoBanner(icon: Icons.volume_up_rounded, color: BC.money, text: _a, onTap: () => AudioFocus.instance.speak(_a, widget.state.language ?? 'hi', owner: this, toggle: true)),
           ],
           const SizedBox(height: 16),
           Text(l.tryAsking, style: context.tt.labelLarge!.copyWith(color: BC.inkSoft)),

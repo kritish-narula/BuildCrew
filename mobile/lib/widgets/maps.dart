@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/location.dart';
+import '../core/routing.dart';
 import '../core/theme.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'common.dart' show BtnLabel;
@@ -15,7 +18,7 @@ Widget _attribution() => const Positioned(
       bottom: 4,
       child: DecoratedBox(
         decoration: BoxDecoration(color: Color(0xB3FFFFFF), borderRadius: BorderRadius.all(Radius.circular(6))),
-        child: Padding(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 1), child: Text('© OpenStreetMap', style: TextStyle(fontSize: 10, height: 1.3, color: BC.inkSoft))),
+        child: Padding(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 1), child: Text('© OpenStreetMap · OSRM', style: TextStyle(fontSize: 10, height: 1.3, color: BC.inkSoft))),
       ),
     );
 
@@ -160,24 +163,125 @@ String? distanceFromMe(double lat, double lng) {
 }
 
 
-/// Customer's live view: the house, the worker's moving position and the line between them.
-class TrackingMap extends StatelessWidget {
-  const TrackingMap({super.key, required this.houseLat, required this.houseLng, this.workerLat, this.workerLng, this.height = 220});
+/// Live trip map (customer + worker): the house, the worker snapped onto the ROAD route (not a straight
+/// line through the air), the route drawn grey/blue with the travelled part in brand colour, fitted to the
+/// route, and "2.4 km by road · 9 min" from it. Falls back to a straight line when no route is available.
+class TrackingMap extends StatefulWidget {
+  const TrackingMap({super.key, required this.houseLat, required this.houseLng, this.workerLat, this.workerLng, this.height = 220, this.route});
   final double houseLat, houseLng;
   final double? workerLat, workerLng;
   final double height;
 
+  /// Optional route from the trip data (`tracking.route`: [[lat, lng], …]); otherwise fetched from the routing service.
+  final List<dynamic>? route;
+
+  @override
+  State<TrackingMap> createState() => _TrackingMapState();
+}
+
+class _TrackingMapState extends State<TrackingMap> {
+  final _map = MapController();
+  RoadRoute? _route;
+  int _routeLen = -1;
+  bool _fetching = false, _fitted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureRoute();
+  }
+
+  @override
+  void didUpdateWidget(TrackingMap old) {
+    super.didUpdateWidget(old);
+    _ensureRoute();
+  }
+
+  @override
+  void dispose() {
+    _map.dispose();
+    super.dispose();
+  }
+
+  void _ensureRoute() {
+    final given = widget.route;
+    if (given != null && given.length >= 2) {
+      if (given.length == _routeLen && _route != null) return;
+      try {
+        _route = RoadRoute([for (final p in given) ((p[0] as num).toDouble(), (p[1] as num).toDouble())]);
+        _routeLen = given.length;
+        _fitted = false;
+        _fitSoon();
+        return;
+      } catch (_) {/* malformed: fall through to fetching */}
+    }
+    if (_route != null || _fetching || widget.workerLat == null) return;
+    final fLat = widget.workerLat!, fLng = widget.workerLng!;
+    final svc = RouteService.instance;
+    final hit = svc.cached(fLat, fLng, widget.houseLat, widget.houseLng);
+    if (hit != null) {
+      _route = hit;
+      return;
+    }
+    _fetching = true;
+    svc.fetch(fLat, fLng, widget.houseLat, widget.houseLng).then((r) {
+      _fetching = false;
+      if (!mounted || r == null) return;
+      setState(() {
+        _route = r;
+        _fitted = false;
+      });
+      _fitSoon();
+    });
+  }
+
+  void _fitSoon() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final r = _route;
+      if (!mounted || r == null || _fitted) return;
+      try {
+        _map.fitCamera(CameraFit.bounds(bounds: _boundsOf(r), padding: const EdgeInsets.all(40), maxZoom: 17));
+        _fitted = true;
+      } catch (_) {/* map not laid out yet: the initial fit already covers it */}
+    });
+  }
+
+  LatLngBounds _boundsOf(RoadRoute r) => LatLngBounds.fromPoints([for (final p in r.points) LatLng(p.$1, p.$2)]);
+
+  List<LatLng> _ll(List<LatLngPair> l) => [for (final p in l) LatLng(p.$1, p.$2)];
+
   @override
   Widget build(BuildContext context) {
-    final house = LatLng(houseLat, houseLng);
-    final worker = workerLat == null ? null : LatLng(workerLat!, workerLng!);
-    final bounds = worker == null ? null : LatLngBounds.fromPoints([house, worker]);
+    final l = L.of(context);
+    final house = LatLng(widget.houseLat, widget.houseLng);
+    final rawWorker = widget.workerLat == null ? null : LatLng(widget.workerLat!, widget.workerLng!);
+    final route = _route;
+    LatLng? worker = rawWorker;
+    List<LatLng>? done, left, full;
+    String? stats;
+    if (route != null) {
+      full = _ll(route.points);
+      if (rawWorker != null) {
+        final s = route.snap(rawWorker.latitude, rawWorker.longitude);
+        if (s.offMeters < 200) worker = LatLng(s.point.$1, s.point.$2); // ride ON the road
+        done = _ll(route.upTo(s.along));
+        left = _ll(route.from(s.along));
+        final remainM = math.max(0.0, route.length - s.along);
+        final frac = route.length <= 0 ? 0.0 : remainM / route.length;
+        final min = route.seconds != null ? math.max(1, (route.seconds! * frac / 60).ceil()) : math.max(1, (remainM / 1000 / 20 * 60).round());
+        stats = l.routeByRoad((remainM / 1000).toStringAsFixed(1), min);
+      } else {
+        stats = l.routeByRoad((route.meters / 1000).toStringAsFixed(1), route.seconds == null ? math.max(1, (route.meters / 1000 / 20 * 60).round()) : math.max(1, (route.seconds! / 60).ceil()));
+      }
+    }
+    final bounds = route != null ? _boundsOf(route) : (worker == null ? null : LatLngBounds.fromPoints([house, worker]));
     return ClipRRect(
       borderRadius: BorderRadius.circular(BC.r),
       child: SizedBox(
-        height: height,
+        height: widget.height,
         child: Stack(children: [
           FlutterMap(
+            mapController: _map,
             options: MapOptions(
               initialCenter: house,
               initialZoom: 14,
@@ -185,7 +289,14 @@ class TrackingMap extends StatelessWidget {
             ),
             children: [
               if (AppImage.allowNetwork) TileLayer(urlTemplate: _tiles, userAgentPackageName: 'com.buildcrew.app'),
-              if (worker != null) PolylineLayer(polylines: [Polyline(points: [worker, house], color: BC.info, strokeWidth: 4)]),
+              if (full != null) ...[
+                PolylineLayer(polylines: [
+                  Polyline(points: left ?? full, color: BC.info.withValues(alpha: 0.75), strokeWidth: 5, borderStrokeWidth: 2, borderColor: Colors.white),
+                  if (done != null && done.length >= 2)
+                    Polyline(points: done, color: BC.brand, strokeWidth: 5, borderStrokeWidth: 2, borderColor: Colors.white),
+                ]),
+              ] else if (worker != null)
+                PolylineLayer(polylines: [Polyline(points: [worker, house], color: BC.info, strokeWidth: 4)]),
               MarkerLayer(markers: [
                 Marker(
                   point: house,
@@ -209,6 +320,26 @@ class TrackingMap extends StatelessWidget {
               ]),
             ],
           ),
+          if (stats != null)
+            Positioned(
+              left: 8,
+              top: 8,
+              right: 8,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(99), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 4)]),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.route_rounded, size: 16, color: BC.info),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text(stats, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: BC.ink))),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
           _attribution(),
         ]),
       ),

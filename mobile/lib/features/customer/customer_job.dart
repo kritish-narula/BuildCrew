@@ -496,6 +496,7 @@ class _NextStep extends StatelessWidget {
             houseLng: (job['lng'] as num).toDouble(),
             workerLat: (tr['worker_lat'] as num?)?.toDouble(),
             workerLng: (tr['worker_lng'] as num?)?.toDouble(),
+            route: tr['route'] as List?,
           ),
           const SizedBox(height: 10),
           workerRow,

@@ -118,22 +118,13 @@ class _PhotoGalleryState extends State<PhotoGallery> {
 }
 
 // ------------------------------------------------------------------ audio playback
-/// Guarantees only ONE voice note plays at a time (spec S5): starting a player pauses the rest.
+/// Thin facade over [AudioFocus] (one audio source at a time: voice notes AND read-aloud).
 class AudioHub {
   AudioHub._();
   static final instance = AudioHub._();
-  AudioPlayer? _active;
-  void claim(AudioPlayer p) {
-    if (_active != null && !identical(_active, p)) _active!.pause();
-    _active = p;
-  }
-
-  /// A player that is being disposed must not stay registered.
-  void release(AudioPlayer p) {
-    if (identical(_active, p)) _active = null;
-  }
-
-  void stopAll() => _active?.pause();
+  void claim(Object owner, AudioPlayer p) => AudioFocus.instance.claimPlayer(owner, () => p.pause());
+  void release(Object owner) => AudioFocus.instance.releasePlayer(owner);
+  void stopAll() => AudioFocus.instance.stopAll();
 }
 
 /// Big thumb-friendly player: play/pause, progress, duration, optional "Listen in <language>".
@@ -153,6 +144,8 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
   AudioPlayer? _player;
   AudioPlayer get _p => _player ??= AudioPlayer();
   bool _loaded = false, _loading = false, _failed = false;
+  StreamSubscription<PlayerState>? _stateSub;
+  bool _wasPlaying = false;
 
   Future<void> _toggle() async {
     if (_loading) return;
@@ -178,7 +171,17 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
         _loaded = true;
       }
       if (!mounted) return;
-      AudioHub.instance.claim(_p);
+      AudioHub.instance.claim(this, _p); // silences read-aloud and any other voice note
+      _stateSub ??= _p.playerStateStream.listen((st) {
+        // Finished or paused from outside: free the focus so the speaker icons reset.
+        final on = st.playing && st.processingState != ProcessingState.completed;
+        if (on) {
+          _wasPlaying = true;
+        } else if (_wasPlaying) {
+          _wasPlaying = false;
+          AudioHub.instance.release(this);
+        }
+      });
       if (_p.processingState == ProcessingState.completed) await _p.seek(Duration.zero);
       unawaited(_p.play());
     } catch (_) {
@@ -191,8 +194,9 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
   @override
   void dispose() {
     final p = _player;
+    _stateSub?.cancel();
     if (p != null) {
-      AudioHub.instance.release(p);
+      AudioHub.instance.release(this);
       p.dispose();
     }
     super.dispose();
@@ -213,7 +217,9 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
       child: StreamBuilder<PlayerState>(
         stream: _player?.playerStateStream,
         builder: (ctx, st) {
-          final playing = st.data?.playing == true && st.data?.processingState != ProcessingState.completed;
+          final ps = st.data?.processingState;
+          final playing = st.data?.playing == true && ps != ProcessingState.completed;
+          final buffering = playing && (ps == ProcessingState.buffering || ps == ProcessingState.loading);
           return Row(children: [
             SizedBox(
               width: 52,
@@ -229,7 +235,7 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
                   child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: _toggle,
-                  child: _loading
+                  child: (_loading || buffering)
                       ? const Padding(padding: EdgeInsets.all(15), child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
                       : Icon(_failed ? Icons.refresh_rounded : (playing ? Icons.pause_rounded : Icons.play_arrow_rounded), color: Colors.white, size: 32),
                   ),
@@ -323,6 +329,7 @@ class _RecorderSheetState extends State<_RecorderSheet> {
   }
 
   Future<void> _start() async {
+    AudioFocus.instance.stopAll(); // never record the phone's own speech / a playing note
     if (!await _rec.hasPermission()) {
       if (mounted) setState(() => _denied = true);
       return;
@@ -729,7 +736,7 @@ class _VoiceAmountButtonState extends State<VoiceAmountButton> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.voiceUnavailable)));
       return;
     }
-    AudioHub.instance.stopAll();
+    AudioFocus.instance.stopAll(); // the mic must not hear read-aloud
     setState(() {
       _listening = true;
       _heard = '';
@@ -802,11 +809,20 @@ class ReadAloud {
     } catch (_) {}
   }
 
-  /// Speak [text] once when a screen opens, only if the worker left auto-read on.
-  static Future<void> auto(String text, String lang) async {
-    await ensureLoaded();
-    if (!enabled.value || text.trim().isEmpty) return;
-    await Speaker.instance.say(speakable(text, lang), lang);
+  /// Speak [text] once when a screen opens, only if the worker left auto-read on. Returns a handle:
+  /// call `cancel()` from `dispose` (also cancelled automatically if any stop happened meanwhile —
+  /// navigation, tab switch, lifecycle — so a delayed read never starts after the user left).
+  static AutoRead auto(String text, String lang, {Object? owner, Duration delay = Duration.zero}) {
+    final h = AutoRead();
+    final focus = AudioFocus.instance;
+    final epoch = focus.epoch;
+    () async {
+      if (delay > Duration.zero) await Future<void>.delayed(delay);
+      await ensureLoaded();
+      if (h.cancelled || focus.epoch != epoch || !enabled.value || text.trim().isEmpty) return;
+      await focus.speak(speakable(text, lang), lang, owner: owner ?? h);
+    }();
+    return h;
   }
 }
 

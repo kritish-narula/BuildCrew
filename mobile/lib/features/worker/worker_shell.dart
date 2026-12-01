@@ -93,7 +93,7 @@ class _WorkerShellState extends State<WorkerShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) Outbox.instance.flush();
-    if (s == AppLifecycleState.paused) AudioHub.instance.stopAll();
+    if (s != AppLifecycleState.resumed) AudioFocus.instance.stopAll();
   }
 
   @override
@@ -113,7 +113,7 @@ class _WorkerShellState extends State<WorkerShell> with WidgetsBindingObserver {
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (i) {
-            AudioHub.instance.stopAll();
+            AudioFocus.instance.stopAll();
             setState(() => _tab = i);
           },
           destinations: [
@@ -968,7 +968,7 @@ class _HistoryRow extends StatelessWidget {
     final icon = payout ? Icons.account_balance_rounded : (held ? Icons.lock_clock_rounded : Icons.south_west_rounded);
     return AppCard(
       // Tap a row to hear it read aloud.
-      onTap: () => Speaker.instance.say(speech, lang),
+      onTap: () => AudioFocus.instance.speak(speakable(speech, lang), lang, owner: 'hist:$speech', toggle: true),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(children: [
         IconBadge(icon, color: color, size: 44),

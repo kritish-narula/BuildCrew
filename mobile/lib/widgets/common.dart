@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -240,32 +239,28 @@ class SpeakButton extends StatefulWidget {
 }
 
 class _SpeakButtonState extends State<SpeakButton> {
-  bool _speaking = false;
-  Timer? _reset;
+  final _focus = AudioFocus.instance;
+  bool get _speaking => _focus.isSpeaking(this);
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_sync);
+  }
+
+  // Icon follows the coordinator, so it resets when audio is stopped from outside (leave screen, tab, lock, other audio).
+  void _sync() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
-    _reset?.cancel();
+    _focus.removeListener(_sync);
+    _focus.release(this);
     super.dispose();
   }
 
-  Future<void> _tap() async {
-    if (_speaking) {
-      _reset?.cancel();
-      setState(() => _speaking = false);
-      await Speaker.instance.stop();
-      return;
-    }
-    setState(() => _speaking = true);
-    await Speaker.instance.say(widget.text, widget.lang);
-    if (!mounted) return;
-    // TTS returns as soon as speech STARTS; keep the "speaking" look for roughly its length.
-    _reset?.cancel();
-    final ms = math.min(30000, math.max(1500, widget.text.length * 70));
-    _reset = Timer(Duration(milliseconds: ms), () {
-      if (mounted) setState(() => _speaking = false);
-    });
-  }
+  Future<void> _tap() => _focus.speak(widget.text, widget.lang, owner: this, toggle: true);
 
   @override
   Widget build(BuildContext context) {

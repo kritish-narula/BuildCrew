@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/speech.dart';
 import '../../core/api.dart';
 import '../../core/location.dart';
 import '../../core/app_state.dart';
@@ -48,6 +49,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
   @override
   void dispose() {
+    _auto?.stop();
+    AudioFocus.instance.release(this);
     AudioHub.instance.stopAll();
     _price.dispose();
     super.dispose();
@@ -89,10 +92,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     ].join('. ');
   }
 
+  AutoRead? _auto;
+
   void _autoRead(Json job) {
-    if (_spoken) return;
+    if (_spoken || !mounted) return;
     _spoken = true;
-    ReadAloud.auto(_speech(L.of(context), job), widget.state.language ?? 'hi');
+    _auto = ReadAloud.auto(_speech(L.of(context), job), widget.state.language ?? 'hi', owner: this);
   }
 
   Future<void> _toggleSave() async {
