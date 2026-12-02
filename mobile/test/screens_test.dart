@@ -501,6 +501,7 @@ List<_Screen> _extraScreens(String lang) => [
       _Screen('contractor_home', _anil, () => CustomerShell(state: state), scrollBottom: true),
       _Screen('contractor_team_tab', _anil, () => CustomerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.groups_outlined)), scrollBottom: true),
       _Screen('contractor_team_post', _anil, () => PostJobScreen(state: state, team: true), act: (t) => _tap(t, find.byType(InkWell))),
+      _Screen('contractor_team_post_picked', _anil, () => PostJobScreen(state: state, team: true), act: (t) => _tap(t, find.byIcon(Icons.add_circle_outline_rounded).first)),
       _Screen('contractor_team_roster', _anil, () => TeamJobScreen(state: state, jobId: 't1'), scrollBottom: true),
       _Screen('contractor_team_hiring', _anil, () => TeamJobScreen(state: state, jobId: 't2'), scrollBottom: true),
       _Screen('worker_feed_team_job', _selvam, () => WorkerShell(state: state), scrollBottom: true),
