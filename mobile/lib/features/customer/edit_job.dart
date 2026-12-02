@@ -110,7 +110,7 @@ class _EditJobScreenState extends State<EditJobScreen> {
   DateTime? get _scheduledFor {
     if (_slot == null) return null;
     if (_slot == 'exact') return _time == null ? null : DateTime(_day.year, _day.month, _day.day, _time!.hour, _time!.minute);
-    return DateTime(_day.year, _day.month, _day.day, slotHours[_slot]!.$1);
+    return slotStartAt(_slot!, _day, DateTime.now());
   }
 
   bool get _scheduleOk {
@@ -133,23 +133,17 @@ class _EditJobScreenState extends State<EditJobScreen> {
         }
       });
 
-  Future<void> _pickTime() async {
-    final now = TimeOfDay.now();
-    final t = await showTimePicker(
-      context: context,
-      initialTime: _time ?? (_isToday ? TimeOfDay(hour: now.hour < 23 ? now.hour + 1 : 23, minute: 0) : const TimeOfDay(hour: 9, minute: 0)),
-    );
-    if (t == null || !mounted) return;
-    if (DateTime(_day.year, _day.month, _day.day, t.hour, t.minute).isBefore(DateTime.now())) {
-      showError(context, ApiException('err.schedule_past', ''));
-      return;
-    }
-    setState(() {
-      _scheduleTouched = true;
-      _slot = 'exact';
-      _time = t;
-    });
-  }
+  void _pickSlot(String slot) => setState(() {
+        _scheduleTouched = true;
+        _slot = slot;
+        _time = null;
+      });
+
+  void _pickExact(TimeOfDay t) => setState(() {
+        _scheduleTouched = true;
+        _slot = 'exact';
+        _time = t;
+      });
 
   // ---------------------------------------------------------------- voice
   Future<void> _record(_EditItem w) async {
@@ -444,26 +438,7 @@ class _EditJobScreenState extends State<EditJobScreen> {
             const SizedBox(height: 16),
             Text(l.schedTimeTitle, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final slot in timeSlots)
-                ChoiceChip(
-                  selected: _slot == slot,
-                  onSelected: slotStillOpen(slot, _day, DateTime.now())
-                      ? (_) => setState(() {
-                            _scheduleTouched = true;
-                            _slot = slot;
-                            _time = null;
-                          })
-                      : null,
-                  label: Text(slotLabel(l, slot), style: const TextStyle(fontSize: 16)),
-                ),
-              ChoiceChip(
-                selected: _slot == 'exact',
-                avatar: const Icon(Icons.access_time_rounded, size: 20),
-                onSelected: (_) => _pickTime(),
-                label: BtnLabel(_slot == 'exact' && _time != null ? _time!.format(context) : l.slotExact),
-              ),
-            ]),
+            TimeChoice(day: _day, slot: _slot, time: _time, onSlot: _pickSlot, onExact: _pickExact),
             if (_scheduledFor != null && _scheduleOk) ...[
               const SizedBox(height: 10),
               ScheduleLine(iso: _scheduledFor!.toIso8601String(), slot: _slot, color: BC.money),

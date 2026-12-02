@@ -1218,5 +1218,12 @@
   "aiMaterials": "सामान: {items}",
   "aiUrgentChip": "जरूरी",
   "aiSoonChip": "जल्दी",
-  "aiEditedByYou": "आपने बदला है"
+  "aiEditedByYou": "आपने बदला है",
+  "schedPickTimeTitle": "काम शुरू होने का समय चुनें",
+  "timeGroupMorning": "सुबह",
+  "timeGroupAfternoon": "दोपहर",
+  "timeGroupEvening": "शाम",
+  "schedSlotFrom": "{slot}, {time} से",
+  "schedPastHidden": "अभी {time} बजे हैं, इसलिए आज का बीता हुआ समय नहीं दिखाया गया।",
+  "teamNeedCount": "{trade}: कितने मज़दूर और कितने दिन, यह चुनें।"
 }

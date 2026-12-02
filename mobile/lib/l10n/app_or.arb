@@ -1218,5 +1218,12 @@
   "aiMaterials": "Materials: {items}",
   "aiUrgentChip": "Urgent",
   "aiSoonChip": "Soon",
-  "aiEditedByYou": "Edited by you"
+  "aiEditedByYou": "Edited by you",
+  "schedPickTimeTitle": "Pick a start time",
+  "timeGroupMorning": "Morning",
+  "timeGroupAfternoon": "Afternoon",
+  "timeGroupEvening": "Evening",
+  "schedSlotFrom": "{slot}, from {time}",
+  "schedPastHidden": "It's {time} now, so times that are already over today are not shown.",
+  "teamNeedCount": "{trade}: set how many workers and for how many days."
 }

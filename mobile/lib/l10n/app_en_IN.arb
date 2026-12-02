@@ -1218,5 +1218,12 @@
   "aiMaterials": "Saaman: {items}",
   "aiUrgentChip": "Zaroori",
   "aiSoonChip": "Jaldi",
-  "aiEditedByYou": "Aapne badla hai"
+  "aiEditedByYou": "Aapne badla hai",
+  "schedPickTimeTitle": "Kaam shuru hone ka time chuno",
+  "timeGroupMorning": "Subah",
+  "timeGroupAfternoon": "Dopahar",
+  "timeGroupEvening": "Shaam",
+  "schedSlotFrom": "{slot}, {time} se",
+  "schedPastHidden": "Abhi {time} baje hain, isliye aaj ka beeta hua time nahi dikhaya gaya.",
+  "teamNeedCount": "{trade}: kitne workers aur kitne din, yeh chuno."
 }

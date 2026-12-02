@@ -3619,5 +3619,40 @@
   "aiSoonChip": "Soon",
   "@aiSoonChip": {},
   "aiEditedByYou": "Edited by you",
-  "@aiEditedByYou": {}
+  "@aiEditedByYou": {},
+  "schedPickTimeTitle": "Pick a start time",
+  "@schedPickTimeTitle": {},
+  "timeGroupMorning": "Morning",
+  "@timeGroupMorning": {},
+  "timeGroupAfternoon": "Afternoon",
+  "@timeGroupAfternoon": {},
+  "timeGroupEvening": "Evening",
+  "@timeGroupEvening": {},
+  "schedSlotFrom": "{slot}, from {time}",
+  "@schedSlotFrom": {
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "schedPastHidden": "It's {time} now, so times that are already over today are not shown.",
+  "@schedPastHidden": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "teamNeedCount": "{trade}: set how many workers and for how many days.",
+  "@teamNeedCount": {
+    "placeholders": {
+      "trade": {
+        "type": "String"
+      }
+    }
+  }
 }

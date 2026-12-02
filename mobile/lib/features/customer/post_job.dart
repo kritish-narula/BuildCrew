@@ -38,7 +38,7 @@ class WorkDraft {
   final transcript = TextEditingController();
   RecordedNote? audio;
   // Team jobs (contractor): how many workers of this trade, for how many days, at what daily wage.
-  int headcount = 2, days = 3;
+  int headcount = 0, days = 0; // contractors set both themselves
   final wage = TextEditingController();
   bool wageEdited = false;
   Json? wageSuggestion; // {low, median, high, min_wage}
@@ -196,7 +196,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
     String t(String Function(L) f) => l == null ? '-' : f(l);
     switch (_step) {
       case 0:
-        if (widget.team) return _works.isEmpty ? t((l) => l.pjNeedTrade) : null;
+        if (widget.team) {
+          if (_works.isEmpty) return t((l) => l.pjNeedTrade);
+          for (final w in _works) {
+            if (w.headcount < 1 || w.days < 1) return t((l) => l.teamNeedCount(tradeLabel(l, w.trade)));
+          }
+          return null;
+        }
         if (_tradeSel.isEmpty) return t((l) => l.pjNeedTrade);
         return null; // picking a specific job is optional: a trade alone becomes one 'describe it yourself' card
       case 1:
@@ -233,7 +239,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     if (_urgent) return DateTime.now();
     if (_slot == null) return null;
     if (_slot == 'exact') return _time == null ? null : DateTime(_day.year, _day.month, _day.day, _time!.hour, _time!.minute);
-    return DateTime(_day.year, _day.month, _day.day, slotHours[_slot]!.$1);
+    return slotStartAt(_slot!, _day, DateTime.now());
   }
 
   /// Not in the past: a slot is bookable until it ends, an exact time until it has passed.
@@ -263,23 +269,17 @@ class _PostJobScreenState extends State<PostJobScreen> {
         }
       });
 
-  Future<void> _pickTime() async {
-    final now = TimeOfDay.now();
-    final t = await showTimePicker(
-      context: context,
-      initialTime: _time ?? (_isToday ? TimeOfDay(hour: now.hour < 23 ? now.hour + 1 : 23, minute: 0) : const TimeOfDay(hour: 9, minute: 0)),
-    );
-    if (t == null || !mounted) return;
-    if (DateTime(_day.year, _day.month, _day.day, t.hour, t.minute).isBefore(DateTime.now())) {
-      showError(context, ApiException('err.schedule_past', ''));
-      return;
-    }
-    setState(() {
-      _urgent = false;
-      _slot = 'exact';
-      _time = t;
-    });
-  }
+  void _pickSlot(String slot) => setState(() {
+        _urgent = false;
+        _slot = slot;
+        _time = null;
+      });
+
+  void _pickExact(TimeOfDay t) => setState(() {
+        _urgent = false;
+        _slot = 'exact';
+        _time = t;
+      });
 
   /// Step 1 (single jobs): tap a trade to show its common jobs; tap again to remove it (and its picked jobs).
   void _pickTrade(String t) => setState(() {
@@ -845,27 +845,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         const SizedBox(height: 16),
         Text(l.schedTimeTitle, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final slot in timeSlots)
-            ChoiceChip(
-              selected: _slot == slot,
-              // slots that are already over today are disabled
-              onSelected: slotStillOpen(slot, _day, DateTime.now()) ? (_) => setState(() {
-                    _urgent = false;
-                    _slot = slot;
-                    _time = null;
-                  }) : null,
-              label: Text(slotLabel(l, slot), style: const TextStyle(fontSize: 16)),
-            ),
-          ChoiceChip(
-            selected: _slot == 'exact',
-            avatar: const Icon(Icons.access_time_rounded, size: 20),
-            onSelected: (_) => _pickTime(),
-            label: BtnLabel(_slot == 'exact' && _time != null ? _time!.format(context) : l.slotExact),
-          ),
-        ]),
-        if (_isToday && !timeSlots.any((s) => slotStillOpen(s, _day, DateTime.now())))
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text(l.schedNoSlotsToday, style: const TextStyle(color: BC.pendingInk))),
+        TimeChoice(day: _day, slot: _urgent ? null : _slot, time: _time, onSlot: _pickSlot, onExact: _pickExact),
         if (_scheduledFor != null && _scheduleOk) ...[
           const SizedBox(height: 10),
           ScheduleLine(iso: _scheduledFor!.toIso8601String(), slot: _slot, color: BC.money),
@@ -974,9 +954,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
                   ),
                   if (on) ...[
                     const Divider(height: 24),
-                    _Stepper(label: l.teamWorkers, value: _works[i].headcount, min: 1, max: 50, onChanged: (v) => setState(() => _works[i].headcount = v)),
+                    _Stepper(label: l.teamWorkers, value: _works[i].headcount, min: 0, max: 50, onChanged: (v) => setState(() => _works[i].headcount = v)),
                     const SizedBox(height: 8),
-                    _Stepper(label: l.teamDays, value: _works[i].days, min: 1, max: 90, onChanged: (v) => setState(() => _works[i].days = v)),
+                    _Stepper(label: l.teamDays, value: _works[i].days, min: 0, max: 90, onChanged: (v) => setState(() => _works[i].days = v)),
                   ],
                 ]),
               ),

@@ -1,0 +1,28 @@
+{
+  "schedPickTimeTitle": {
+    "en": "Pick a start time",
+    "hi": "काम शुरू होने का समय चुनें",
+    "hinglish": "Kaam shuru hone ka time chuno"
+  },
+  "timeGroupMorning": {"en": "Morning", "hi": "सुबह", "hinglish": "Subah"},
+  "timeGroupAfternoon": {"en": "Afternoon", "hi": "दोपहर", "hinglish": "Dopahar"},
+  "timeGroupEvening": {"en": "Evening", "hi": "शाम", "hinglish": "Shaam"},
+  "schedSlotFrom": {
+    "en": "{slot}, from {time}",
+    "hi": "{slot}, {time} से",
+    "hinglish": "{slot}, {time} se",
+    "placeholders": {"slot": "String", "time": "String"}
+  },
+  "schedPastHidden": {
+    "en": "It's {time} now, so times that are already over today are not shown.",
+    "hi": "अभी {time} बजे हैं, इसलिए आज का बीता हुआ समय नहीं दिखाया गया।",
+    "hinglish": "Abhi {time} baje hain, isliye aaj ka beeta hua time nahi dikhaya gaya.",
+    "placeholders": {"time": "String"}
+  },
+  "teamNeedCount": {
+    "en": "{trade}: set how many workers and for how many days.",
+    "hi": "{trade}: कितने मज़दूर और कितने दिन, यह चुनें।",
+    "hinglish": "{trade}: kitne workers aur kitne din, yeh chuno.",
+    "placeholders": {"trade": "String"}
+  }
+}
