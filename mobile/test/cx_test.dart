@@ -74,7 +74,10 @@ void main() {
       expect(scheduleText(l, at9.toUtc().toIso8601String(), null), 'Today, 9 AM');
       final t = DateTime(now.year, now.month, now.day, 9, 30).add(const Duration(days: 1));
       expect(scheduleText(l, t.toUtc().toIso8601String(), null), 'Tomorrow, 9:30 AM');
-      expect(scheduleText(l, t.toUtc().toIso8601String(), 'morning'), 'Tomorrow, ${l.slotMorning}');
+      final t8 = DateTime(now.year, now.month, now.day, 8).add(const Duration(days: 1));
+      expect(scheduleText(l, t8.toUtc().toIso8601String(), 'morning'), 'Tomorrow, ${l.slotMorning}');
+      // a slot booked while it was already running says from when
+      expect(scheduleText(l, t.toUtc().toIso8601String(), 'morning'), 'Tomorrow, ${l.slotMorning}, from 9:30 AM');
       final far = DateTime(now.year, now.month, now.day).add(const Duration(days: 9));
       final s = humanDate(l, '${far.year}-${far.month.toString().padLeft(2, '0')}-${far.day.toString().padLeft(2, '0')}')!;
       expect(RegExp(r'^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}').hasMatch(s), true, reason: s);
