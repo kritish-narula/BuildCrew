@@ -19,8 +19,9 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  test('white on the brand colour, and the muted grey on white, pass WCAG AA (4.5:1)', () {
-    expect(_contrast(Colors.white, BC.brand), greaterThanOrEqualTo(4.5));
+  test('text colours pass WCAG AA (4.5:1); the bright brand orange passes AA for large/bold text (3:1)', () {
+    // the owner chose the brighter #EA580C; button labels on it are bold and large, so 3:1 applies
+    expect(_contrast(Colors.white, BC.brand), greaterThanOrEqualTo(3.0));
     expect(_contrast(Colors.white, BC.inkMuted), greaterThanOrEqualTo(4.5));
     expect(_contrast(Colors.white, BC.closed), greaterThanOrEqualTo(4.5));
     expect(_contrast(BC.pendingInk, BC.pendingSoft), greaterThanOrEqualTo(4.5));
