@@ -1,8 +1,8 @@
 {
   "minSupportedBuild": 0,
   "notes": {
-    "en": "The bright orange colour is back. Also includes AI job summaries: your voice note, photos and words become a clear job card you can check before posting.",
-    "hi": "चमकीला नारंगी रंग वापस आ गया। साथ में AI काम का सारांश: आपका आवाज़ संदेश, फ़ोटो और शब्द एक साफ़ काम का कार्ड बन जाते हैं, जिसे डालने से पहले आप देख सकते हैं।",
-    "en_IN": "Chamkila orange rang wapas aa gaya. Saath mein AI kaam ka summary: aapka voice note, photo aur shabd ek saaf job card ban jaate hain, jise post karne se pehle aap dekh sakte ho."
+    "en": "Smarter start time: for today, times that are already over are hidden (at 2 PM no morning), and Exact time only lists times still ahead. Contractors: workers and days now start at 0 — tap + or tap the number to type it.",
+    "hi": "समय चुनना आसान: आज के लिए बीता हुआ समय नहीं दिखता (दोपहर 2 बजे सुबह का विकल्प नहीं), और सही समय में सिर्फ़ आगे के समय दिखते हैं। ठेकेदार: मज़दूर और दिन अब 0 से शुरू — + दबाएँ या संख्या पर दबाकर लिखें।",
+    "en_IN": "Time chunna aasaan: aaj ke liye beeta hua time nahi dikhta (2 baje subah ka option nahi), aur Exact time mein sirf aage ke time dikhte hain. Contractor: workers aur din ab 0 se shuru — + dabao ya number par dabakar likho."
   }
 }

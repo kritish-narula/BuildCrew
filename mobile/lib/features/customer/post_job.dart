@@ -1066,11 +1066,45 @@ class _Stepper extends StatelessWidget {
   final String label;
   final int value, min, max;
   final ValueChanged<int> onChanged;
+
+  Future<void> _type(BuildContext context) async {
+    final l = L.of(context);
+    final c = TextEditingController(text: value == 0 ? '' : '$value');
+    final v = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(label),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          decoration: InputDecoration(helperText: '$min–$max'),
+          onSubmitted: (t) => Navigator.pop(ctx, int.tryParse(t)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, int.tryParse(c.text)), child: Text(l.ok)),
+        ],
+      ),
+    );
+    if (v != null) onChanged(v.clamp(min, max));
+  }
   @override
   Widget build(BuildContext context) => Row(children: [
         Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
         IconButton.filledTonal(onPressed: value > min ? () => onChanged(value - 1) : null, icon: const Icon(Icons.remove_rounded)),
-        SizedBox(width: 44, child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, fontFeatures: BC.tabular))),
+        // tap the number to type it (25 workers without 25 taps)
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => _type(context),
+          child: SizedBox(
+            width: 52,
+            height: 44,
+            child: Center(child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, fontFeatures: BC.tabular, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted))),
+          ),
+        ),
         IconButton.filledTonal(onPressed: value < max ? () => onChanged(value + 1) : null, icon: const Icon(Icons.add_rounded)),
       ]);
 }
