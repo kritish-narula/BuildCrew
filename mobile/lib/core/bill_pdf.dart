@@ -12,7 +12,7 @@ import 'feat2_logic.dart';
 /// English only: the PDF uses the built-in Helvetica font, so the rupee sign is printed as "Rs." and any
 /// character outside Latin-1 (e.g. a Hindi name) is replaced by "?". Nothing is calculated here: every number comes from the bill.
 
-const _brand = PdfColor.fromInt(0xFFCF4A0B);
+const _brand = PdfColor.fromInt(0xFFEA580C);
 const _ink = PdfColor.fromInt(0xFF1C1917);
 const _soft = PdfColor.fromInt(0xFF57534E);
 const _line = PdfColor.fromInt(0xFFE7E5E4);

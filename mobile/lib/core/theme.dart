@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 /// and tabular numerals for money only.
 class BC {
   // Brand — used sparingly: primary button, selected states, small accents.
-  static const brand = Color(0xFFCF4A0B); // safety-vest orange, darkened so white text on it passes WCAG AA (4.5:1)
+  static const brand = Color(0xFFEA580C); // safety-vest orange
   static const brandDark = Color(0xFFC2410C);
   static const brandSoft = Color(0xFFFFEDD5);
 
