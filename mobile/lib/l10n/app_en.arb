@@ -3654,5 +3654,25 @@
         "type": "String"
       }
     }
-  }
+  },
+  "uixIncrease": "Increase {name}",
+  "@uixIncrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uixDecrease": "Decrease {name}",
+  "@uixDecrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uixRemoveWork": "Remove this work",
+  "@uixRemoveWork": {},
+  "uixSendMessage": "Send message",
+  "@uixSendMessage": {}
 }

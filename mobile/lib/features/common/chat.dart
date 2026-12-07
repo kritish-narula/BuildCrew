@@ -270,6 +270,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               const SizedBox(width: 8),
               IconButton.filled(
+                tooltip: L.of(context).uixSendMessage,
                 onPressed: _send,
                 style: IconButton.styleFrom(backgroundColor: BC.brand, minimumSize: const Size(52, 52)),
                 icon: const Icon(Icons.send_rounded, color: Colors.white),

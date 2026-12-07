@@ -71,7 +71,7 @@ class CountStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(children: [
         Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-        IconButton.filledTonal(onPressed: value > min ? () => onChanged(value - 1) : null, icon: const Icon(Icons.remove_rounded)),
+        IconButton.filledTonal(tooltip: L.of(context).uixDecrease(label), onPressed: value > min ? () => onChanged(value - 1) : null, icon: const Icon(Icons.remove_rounded)),
         // tap the number to type it (25 workers without 25 taps)
         InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -82,7 +82,7 @@ class CountStepper extends StatelessWidget {
             child: Center(child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, fontFeatures: BC.tabular, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted))),
           ),
         ),
-        IconButton.filledTonal(onPressed: value < max ? () => onChanged(value + 1) : null, icon: const Icon(Icons.add_rounded)),
+        IconButton.filledTonal(tooltip: L.of(context).uixIncrease(label), onPressed: value < max ? () => onChanged(value + 1) : null, icon: const Icon(Icons.add_rounded)),
       ]);
 }
 
@@ -115,7 +115,7 @@ class WorkCardEditor extends StatelessWidget {
             const Spacer(),
             // Speaker chip: which work has which audio, at a glance.
             if (a != null) StatusPill(label: '🔊 ${mmss(a.seconds)}', color: BC.brandDark, bg: BC.brandSoft),
-            if (onRemove != null) IconButton(onPressed: onRemove, icon: const Icon(Icons.close_rounded)),
+            if (onRemove != null) IconButton(tooltip: l.uixRemoveWork, onPressed: onRemove, icon: const Icon(Icons.close_rounded)),
           ]),
           const SizedBox(height: 12),
           // Photos 1–5

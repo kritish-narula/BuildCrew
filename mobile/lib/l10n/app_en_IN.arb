@@ -1225,5 +1225,9 @@
   "timeGroupEvening": "Shaam",
   "schedSlotFrom": "{slot}, {time} se",
   "schedPastHidden": "Abhi {time} baje hain, isliye aaj ka beeta hua time nahi dikhaya gaya.",
-  "teamNeedCount": "{trade}: kitne workers aur kitne din, yeh chuno."
+  "teamNeedCount": "{trade}: kitne workers aur kitne din, yeh chuno.",
+  "uixIncrease": "{name} badhao",
+  "uixDecrease": "{name} kam karo",
+  "uixRemoveWork": "Yeh kaam hatao",
+  "uixSendMessage": "Message bhejo"
 }

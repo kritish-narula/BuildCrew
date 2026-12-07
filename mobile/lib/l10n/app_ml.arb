@@ -1225,5 +1225,9 @@
   "timeGroupEvening": "Evening",
   "schedSlotFrom": "{slot}, from {time}",
   "schedPastHidden": "It's {time} now, so times that are already over today are not shown.",
-  "teamNeedCount": "{trade}: set how many workers and for how many days."
+  "teamNeedCount": "{trade}: set how many workers and for how many days.",
+  "uixIncrease": "Increase {name}",
+  "uixDecrease": "Decrease {name}",
+  "uixRemoveWork": "Remove this work",
+  "uixSendMessage": "Send message"
 }

@@ -1225,5 +1225,9 @@
   "timeGroupEvening": "शाम",
   "schedSlotFrom": "{slot}, {time} से",
   "schedPastHidden": "अभी {time} बजे हैं, इसलिए आज का बीता हुआ समय नहीं दिखाया गया।",
-  "teamNeedCount": "{trade}: कितने मज़दूर और कितने दिन, यह चुनें।"
+  "teamNeedCount": "{trade}: कितने मज़दूर और कितने दिन, यह चुनें।",
+  "uixIncrease": "{name} बढ़ाएँ",
+  "uixDecrease": "{name} घटाएँ",
+  "uixRemoveWork": "यह काम हटाएँ",
+  "uixSendMessage": "संदेश भेजें"
 }
