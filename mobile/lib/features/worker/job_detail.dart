@@ -211,7 +211,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                         }),
                   ]),
                 )
-              : const Center(child: CircularProgressIndicator(color: BC.brand)))
+              : const SkeletonList(count: 3, itemHeight: 130))
           : RefreshIndicator(color: BC.brand, onRefresh: _load, child: _body(context, l, lang, job)),
     );
   }

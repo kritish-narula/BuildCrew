@@ -144,7 +144,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       body: items == null
           ? (_failed
               ? ListView(children: [EmptyState(icon: Icons.cloud_off_rounded, text: l.notifLoadFailed, actions: [PrimaryButton(expand: false, icon: Icons.refresh_rounded, label: l.retry, onPressed: _load)])])
-              : const Center(child: CircularProgressIndicator()))
+              : const SkeletonList(count: 4, itemHeight: 84))
           : RefreshIndicator(
               onRefresh: _load,
               child: items.isEmpty

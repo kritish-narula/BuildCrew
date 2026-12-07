@@ -315,7 +315,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                     ]),
                   ),
                 )
-              : const Center(child: CircularProgressIndicator(color: BC.brand)),
+              : const SkeletonList(count: 3, itemHeight: 130),
     );
   }
 
