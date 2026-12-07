@@ -725,7 +725,12 @@ List<_Screen> _moneyScreens() => [
       _Screen('m_payment_offer_upi', _priya, () => PaymentScreen(state: state, jobId: 'j6', workerName: 'Venkat Rao', price: 1000, fee: 50, payment: _mPayOffer),
           scrollBottom: true),
       _Screen('m_payment_card', _priya, () => PaymentScreen(state: state, jobId: 'j6', workerName: 'Venkat Rao', price: 1000, fee: 50, payment: _mPayOffer),
-          act: (t) => _tap(t, find.byIcon(Icons.credit_card_rounded))),
+          act: (t) async {
+            // the card option sits below the fold in a lazy ListView: scroll it into view first
+            await t.scrollUntilVisible(find.byIcon(Icons.credit_card_rounded), 200, scrollable: find.byType(Scrollable).first);
+            await t.pump();
+            await _tap(t, find.byIcon(Icons.credit_card_rounded));
+          }),
       _Screen('m_receipt_labour_gst', _priya, () => ReceiptScreen(payment: _mReceiptLabourGst, workerName: 'Imran Shaikh', trades: const ['plumber']),
           scrollBottom: true),
       _Screen('m_fee_wallet', _anil, () => FeeWalletScreen(state: state, initial: _mWallet), scrollBottom: true),
