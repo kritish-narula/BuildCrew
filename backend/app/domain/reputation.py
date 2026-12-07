@@ -58,6 +58,10 @@ def customer_summary(db: Session, customer_id) -> dict:
             continue
         counted += 1
         on_time += 1 if delay <= timedelta(hours=hours) else 0
+    from . import cash  # cash sites: each worker's "Paisa mila" counts as on time, each "Nahi mila" as late
+    cash_paid, cash_unpaid = cash.pay_facts(db, customer_id)
+    counted += cash_paid + cash_unpaid
+    on_time += cash_paid
     pay = None
     if counted >= 1 and on_time / counted >= ON_TIME_RATE:
         pay = "on_time"
@@ -75,7 +79,10 @@ def customer_summary(db: Session, customer_id) -> dict:
         risk = "disputes"
     elif pay == "late":
         risk = "late_pay"
+    if cash_unpaid and cash.open_unpaid(db, customer_id):
+        risk = risk or "unpaid_cash"
     return {"name": first, "rating": round(cp.overall_rating, 1) if cp and rating_count else None,
             "rating_count": rating_count, "jobs_completed": completed,
             "cancelled_recent": cancelled_recent, "recent_total": len(recent), "pay": pay, "disputes": disputes,
-            "is_new": rating_count == 0 and completed == 0 and not asg, "risk": risk}
+            "is_new": rating_count == 0 and completed == 0 and not asg, "risk": risk,
+            "unpaid_reports": cash.open_unpaid(db, customer_id), "pays_digitally": cash.pays_digitally(db, customer_id)}

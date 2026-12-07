@@ -12,13 +12,13 @@ from sqlalchemy.orm import Session
 from .. import services
 from ..audit import audit
 from ..db import get_db
-from ..domain import flows, levels, team, trust
+from ..domain import cash, cities, flows, levels, team, trust, wallet
 from ..domain.state import transition
 from ..enums import BidStatus, DisputeStatus, DocStatus, EscrowState, JobStatus, Role, TicketStatus
 from ..errors import AppError
 from ..models import (
     Assignment, AssignmentEvent, Attendance, AuditLog, Bid, ChatMessage, Dispute, Job, Notification, Payment, Payout, Rating,
-    SupportTicket, User, WebhookEvent, WorkerProfile, WorkItem,
+    SupportTicket, User, WalletTxn, WebhookEvent, WorkerProfile, WorkItem, FeeWallet,
 )
 from ..security import require
 from .views import assignment_view, job_card, payment_view, rating_breakdown, signed, work_item_view, worker_summary
@@ -37,6 +37,17 @@ def _inr(paise):
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 A = require(Role.admin)
+
+
+settled = (EscrowState.released, EscrowState.split)
+
+
+def _sum(db: Session, col, states) -> int:
+    return int(db.scalar(select(func.coalesce(func.sum(col), 0)).where(Payment.escrow_state.in_(states))) or 0)
+
+
+def _wallet_sum(db: Session, col) -> int:
+    return int(db.scalar(select(func.coalesce(func.sum(col), 0)).where(WalletTxn.kind.in_(["hire_fee", "day_fee"]))) or 0)
 
 
 @router.get("/kpis")
@@ -75,8 +86,17 @@ def kpis(user: User = Depends(A), db: Session = Depends(get_db)):
                               .where(Payment.escrow_state != EscrowState.created)) or 0) / 100,
         "in_escrow_inr": (db.scalar(select(func.coalesce(func.sum(Payment.amount_paise), 0))
                                     .where(Payment.escrow_state == EscrowState.held)) or 0) / 100,
-        "platform_revenue_inr": (db.scalar(select(func.coalesce(func.sum(Payment.platform_fee_paise), 0))
-                                           .where(Payment.escrow_state.in_([EscrowState.released, EscrowState.split]))) or 0) / 100,
+        # Revenue = BuildCrew's own fees (escrow fee net of offers + urgent fee + card charges + fee-wallet fees), GST EXCLUDED.
+        # GST collected (fee GST + "Govt GST on work") is a liability shown separately, never revenue.
+        "platform_revenue_inr": (_sum(db, Payment.platform_fee_paise + Payment.urgent_fee_paise + Payment.card_charge_paise, settled)
+                                 + _wallet_sum(db, WalletTxn.fee_paise)) / 100,
+        "gst_collected_inr": (_sum(db, Payment.fee_gst_paise + Payment.labour_gst_paise, settled) + _wallet_sum(db, WalletTxn.gst_paise)) / 100,
+        "labour_gst_collected_inr": _sum(db, Payment.labour_gst_paise, settled) / 100,
+        "fee_gst_collected_inr": (_sum(db, Payment.fee_gst_paise, settled) + _wallet_sum(db, WalletTxn.gst_paise)) / 100,
+        "offers_given_inr": (_sum(db, Payment.offer_discount_paise, settled) + _wallet_sum(db, WalletTxn.offer_paise)) / 100,
+        "wallet_balances_inr": (db.scalar(select(func.coalesce(func.sum(FeeWallet.balance_paise), 0))) or 0) / 100,
+        "cash_complaints_open": db.scalar(select(func.count()).select_from(Dispute).where(
+            Dispute.kind == "cash_unpaid", Dispute.status != DisputeStatus.resolved)) or 0,
         "open_disputes": db.scalar(select(func.count()).select_from(Dispute).where(Dispute.status != DisputeStatus.resolved)),
         "pending_bids": db.scalar(select(func.count()).select_from(Bid).where(Bid.status == BidStatus.pending)),
         "kyc_pending": db.scalar(select(func.count()).select_from(WorkerProfile).where(
@@ -364,7 +384,7 @@ def disputes(status: str = "all", min_amount: float | None = None, max_amount: f
                     "raised_by": db.get(User, d.raised_by).name, "job_id": str(a.job_id), "locality": a.job.locality,
                     "worker": a.worker.name, "customer": db.get(User, a.job.customer_id).name,
                     "amount_inr": amount, "escrow_state": p.escrow_state.value if p else None, "resolution": d.resolution,
-                    "kind": a.job.kind, **_urgent(a.job)})
+                    "kind": a.job.kind, "dispute_kind": d.kind, "cash_payment": cash.is_cash(a.job), **_urgent(a.job)})
     return out
 
 
@@ -380,7 +400,7 @@ def dispute_evidence(dispute_id: uuid.UUID, user: User = Depends(A), db: Session
     customer = db.get(User, job.customer_id)
     chat = db.scalars(select(ChatMessage).where(ChatMessage.job_id == job.id).order_by(ChatMessage.created_at)).all()
     cust_ratings = db.scalars(select(Rating).where(Rating.ratee_id == customer.id).order_by(Rating.created_at.desc()).limit(10)).all()
-    out = {"id": str(d.id), "status": d.status.value, "reason": d.reason, "resolution": d.resolution,
+    out = {"id": str(d.id), "status": d.status.value, "reason": d.reason, "resolution": d.resolution, "dispute_kind": d.kind,
            "created_at": d.created_at.isoformat(), "raised_by": db.get(User, d.raised_by).name,
            "job": {**job_card(db, job, "en"),
                    "work_items": [work_item_view(db, wi, "en", include_audio=True, admin=True) for wi in job.work_items]},
@@ -578,3 +598,70 @@ def compliance_csv(user: User = Depends(A), db: Session = Depends(get_db)):
     db.commit()
     return Response(buf.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": "attachment; filename=buildcrew-compliance.csv"})
+
+
+# ------------------------------------------------------------------ money v2: city config, trade GST flags, fee wallets
+@router.get("/cities")
+def city_list(user: User = Depends(A), db: Session = Depends(get_db)):
+    return cities.list_cities(db)
+
+
+class CityIn(BaseModel):
+    display_name: str | None = Field(default=None, max_length=60)
+    state_code: str | None = Field(default=None, max_length=2)
+    fee_per_worker_inr: float | None = Field(default=None, ge=0, le=1000)
+    fee_per_day_inr: float | None = Field(default=None, ge=0, le=1000)
+    min_wage_unskilled_inr: int | None = Field(default=None, ge=100, le=10_000)
+    min_wage_semi_skilled_inr: int | None = Field(default=None, ge=100, le=10_000)
+    min_wage_skilled_inr: int | None = Field(default=None, ge=100, le=10_000)
+    note: str | None = Field(default=None, max_length=200)
+
+
+@router.put("/cities/{key}")
+def city_put(key: str, body: CityIn, user: User = Depends(A), db: Session = Depends(get_db)):
+    """Create or edit a city row (fees in rupees here, stored in paise)."""
+    data = body.model_dump(exclude_unset=True)
+    for k in ("fee_per_worker", "fee_per_day"):
+        if data.get(f"{k}_inr") is not None:
+            data[f"{k}_paise"] = int(round(data.pop(f"{k}_inr") * 100))
+        else:
+            data.pop(f"{k}_inr", None)
+    out = cities.upsert_city(db, user, key, data)
+    db.commit()
+    return out
+
+
+@router.get("/trades")
+def trade_flags(user: User = Depends(A), db: Session = Depends(get_db)):
+    return cities.list_trades(db)
+
+
+class TradeFlagIn(BaseModel):
+    gst_on_labour: bool
+
+
+@router.put("/trades/{trade}")
+def trade_flag_put(trade: str, body: TradeFlagIn, user: User = Depends(A), db: Session = Depends(get_db)):
+    out = cities.set_trade(db, user, trade, body.gst_on_labour)
+    db.commit()
+    return out
+
+
+@router.get("/wallets")
+def wallets(user: User = Depends(A), db: Session = Depends(get_db)):
+    """Contractors' fee wallets: balance, fees paid, open "Nahi mila" complaints, blocked from cash hires?"""
+    out = []
+    ids = set(db.scalars(select(FeeWallet.user_id))) | set(db.scalars(select(WalletTxn.user_id)))
+    for uid in ids:
+        u = db.get(User, uid)
+        txns = db.scalars(select(WalletTxn).where(WalletTxn.user_id == uid, WalletTxn.status == "done")).all()
+        out.append({"user_id": str(uid), "name": u.name, "phone": u.phone,
+                    "business": u.customer_profile.org_name if u.customer_profile else None,
+                    "balance_inr": wallet.balance(db, u) / 100,
+                    "topups_inr": sum(t.amount_paise for t in txns if t.kind == "topup") / 100,
+                    "fees_inr": sum(t.fee_paise for t in txns if t.kind != "topup") / 100,
+                    "gst_inr": sum(t.gst_paise for t in txns if t.kind != "topup") / 100,
+                    "open_complaints": cash.open_unpaid(db, uid), "cash_blocked": cash.cash_blocked(db, uid),
+                    "recent": [wallet.txn_view(t) for t in sorted(txns, key=lambda t: t.created_at, reverse=True)[:10]]})
+    out.sort(key=lambda r: (-r["open_complaints"], r["balance_inr"]))
+    return out

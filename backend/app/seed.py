@@ -35,6 +35,13 @@ NOW = datetime.now(timezone.utc)
 INR = 100  # paise
 
 
+def _pay(f) -> dict:
+    """Payment columns from a fee breakdown (domain/fees.py)."""
+    return dict(amount_paise=f.customer_pays_paise, platform_fee_paise=f.platform_fee_paise, worker_payout_paise=f.worker_payout_paise,
+                labour_paise=f.labour_paise, days=f.days, base_fee_paise=f.base_fee_paise, fee_gst_paise=f.fee_gst_paise,
+                labour_gst_paise=f.labour_gst_paise)
+
+
 def photo(seed: str) -> str:  # neutral placeholder (KYC document sample only)
     return f"https://picsum.photos/seed/bc-{seed}/800/600"
 
@@ -234,8 +241,7 @@ def run(do_reset: bool = False):
         db.add(a)
         db.flush()
         fees = compute_fees(bid.quoted_price_paise)
-        db.add(Payment(assignment_id=a.id, amount_paise=fees.customer_pays_paise, platform_fee_paise=fees.platform_fee_paise,
-                       worker_payout_paise=fees.worker_payout_paise, escrow_state=escrow,
+        db.add(Payment(assignment_id=a.id, **_pay(fees), escrow_state=escrow,
                        razorpay_ref=f"order_mock_seed{str(a.id)[:8]}", method="upi",
                        paid_at=bid.created_at + timedelta(hours=1) if escrow != EscrowState.created else None))
         if escrow != EscrowState.created:
@@ -315,9 +321,8 @@ def run(do_reset: bool = False):
                        escrow_status=EscrowState.held, started_at=NOW - timedelta(days=2))
         db.add(a)
         db.flush()
-        fees = compute_fees(wage * INR * wi.days)
-        db.add(Payment(assignment_id=a.id, amount_paise=fees.customer_pays_paise, platform_fee_paise=fees.platform_fee_paise,
-                       worker_payout_paise=fees.worker_payout_paise, escrow_state=EscrowState.held,
+        fees = compute_fees(wage * INR * wi.days, days=wi.days, city=tj.city)
+        db.add(Payment(assignment_id=a.id, **_pay(fees), escrow_state=EscrowState.held,
                        razorpay_ref=f"order_mock_team{str(a.id)[:8]}", method="upi", paid_at=NOW - timedelta(days=3)))
         a.journey_started_at = NOW - timedelta(days=2, minutes=25)
         trust.new_nonce(a)
@@ -380,8 +385,7 @@ def run(do_reset: bool = False):
             db.add(ha)
             db.flush()
             fees = compute_fees(price)
-            db.add(Payment(assignment_id=ha.id, amount_paise=fees.customer_pays_paise, platform_fee_paise=fees.platform_fee_paise,
-                           worker_payout_paise=fees.worker_payout_paise, escrow_state=EscrowState.released,
+            db.add(Payment(assignment_id=ha.id, **_pay(fees), escrow_state=EscrowState.released,
                            razorpay_ref=f"order_mock_hist{h}{w.phone[-2:]}", released_at=done + timedelta(hours=3)))
             base = spec[5]
             q, t_, b, v = (max(1, min(5, round(base + random.uniform(-0.6, 0.5)))) for _ in range(4))
@@ -420,8 +424,7 @@ def run(do_reset: bool = False):
     db.add(ra)
     db.flush()
     rf = compute_fees(rprice)
-    db.add(Payment(assignment_id=ra.id, amount_paise=rf.customer_pays_paise, platform_fee_paise=rf.platform_fee_paise,
-                   worker_payout_paise=rf.worker_payout_paise, escrow_state=EscrowState.released, razorpay_ref="order_mock_seedwarranty",
+    db.add(Payment(assignment_id=ra.id, **_pay(rf), escrow_state=EscrowState.released, razorpay_ref="order_mock_seedwarranty",
                    method="upi", paid_at=done - timedelta(days=1), released_at=done + timedelta(hours=2)))
     db.add(Rating(assignment_id=ra.id, direction=RatingDirection.customer_to_worker, rater_id=priya.id, ratee_id=imran.id, quality=5,
                   timeliness=5, behaviour=5, value_for_money=4, overall=4.75, comment="Fixed it neatly", created_at=done + timedelta(hours=2)))

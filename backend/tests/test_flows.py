@@ -64,9 +64,9 @@ def test_full_lifecycle_with_mandatory_rating():
     det = client.get(f"/customer/jobs/{jid}", headers=cust).json()
     assert det["status"] == "bidding" and len(det["bids"]) == 2
 
-    # C3: accept → escrow HELD for quote + ₹30
+    # C3: accept → escrow for quote + Govt GST on work (plumber) + ₹30 fee + 18% GST on the fee
     acc = client.post(f"/customer/jobs/{jid}/bids/{b1['id']}/accept", headers=cust).json()
-    assert acc["payment"]["escrow_state"] == "created" and acc["payment"]["amount_inr"] == 1530
+    assert acc["payment"]["escrow_state"] == "created" and acc["payment"]["amount_inr"] == 1500 + 270 + 30 + 5.4
     asg = acc["assignment_id"]
     # nobody starts before the money is in escrow
     r = client.post(f"/worker/assignments/{asg}/journey", headers=plumber, json={})

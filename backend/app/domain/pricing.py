@@ -29,17 +29,72 @@ def city_multiplier(city: str | None) -> float:
     return 0.8
 
 
+# ------------------------------------------------------------------ city config (fees + minimum wage)
+# The LIVE values are rows of the `city_configs` table (admin-editable, domain/cities.py loads them into CITY_ROWS).
+# CITY_SEED is the migration seed and the fallback before the table is read. Mirrored in demo_api.dart (DemoCities).
+# Fees are paise; wages are RUPEES per 8-hour day. Values marked "placeholder" MUST be confirmed against the current
+# state notification (revised every April/October) BEFORE launch.
+CITY_SEED: list[dict] = [
+    {"key": "default", "display_name": "Other cities", "state_code": None, "fee_per_worker_paise": 3000, "fee_per_day_paise": 500,
+     "min_wage_unskilled_inr": 783, "min_wage_semi_skilled_inr": 868, "min_wage_skilled_inr": 954,
+     "note": "central-sphere placeholder - confirm"},
+    {"key": "delhi", "display_name": "Delhi", "state_code": "07", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500,
+     "min_wage_unskilled_inr": 710, "min_wage_semi_skilled_inr": 784, "min_wage_skilled_inr": 862, "note": None},
+    {"key": "gurgaon", "display_name": "Gurugram", "state_code": "06", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500,
+     "min_wage_unskilled_inr": 585, "min_wage_semi_skilled_inr": 645, "min_wage_skilled_inr": 712,
+     "note": "Haryana: unskilled Rs 15,221/month / 26 days; semi/skilled derived - confirm"},
+    {"key": "faridabad", "display_name": "Faridabad", "state_code": "06", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500,
+     "min_wage_unskilled_inr": 585, "min_wage_semi_skilled_inr": 645, "min_wage_skilled_inr": 712,
+     "note": "Haryana: unskilled Rs 15,221/month / 26 days; semi/skilled derived - confirm"},
+    {"key": "noida", "display_name": "Noida", "state_code": "09", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500,
+     "min_wage_unskilled_inr": 500, "min_wage_semi_skilled_inr": 550, "min_wage_skilled_inr": 620, "note": "placeholder - confirm"},
+    {"key": "ghaziabad", "display_name": "Ghaziabad", "state_code": "09", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500,
+     "min_wage_unskilled_inr": 500, "min_wage_semi_skilled_inr": 550, "min_wage_skilled_inr": 620, "note": "placeholder - confirm"},
+    {"key": "jalandhar", "display_name": "Jalandhar", "state_code": "03", "fee_per_worker_paise": 3000, "fee_per_day_paise": 500,
+     "min_wage_unskilled_inr": 519, "min_wage_semi_skilled_inr": 560, "min_wage_skilled_inr": 610, "note": "placeholder - confirm"},
+]
+CITY_ALIASES = {"new delhi": "delhi", "delhi ncr": "delhi", "gurugram": "gurgaon", "greater noida": "noida"}
+CITY_ROWS: dict[str, dict] = {r["key"]: dict(r) for r in CITY_SEED}
+
+
+def set_city_rows(rows: Iterable[dict]) -> None:
+    """Replace the live city table (domain/cities.py calls this after reading / editing the DB)."""
+    fresh = {r["key"]: dict(r) for r in rows}
+    if "default" not in fresh:
+        fresh["default"] = dict(next(r for r in CITY_SEED if r["key"] == "default"))
+    CITY_ROWS.clear()
+    CITY_ROWS.update(fresh)
+
+
+def city_key(city: str | None) -> str:
+    """Free-text city ("New Delhi", " Gurugram ") -> the config key; unknown cities -> 'default'."""
+    c = " ".join((city or "").strip().lower().split())
+    c = CITY_ALIASES.get(c, c)
+    return c if c in CITY_ROWS else "default"
+
+
+def city_row(city: str | None) -> dict:
+    return CITY_ROWS[city_key(city)]
+
+
 # ------------------------------------------------------------------ minimum wage (Fair Wage Shield)
-# !!! PLACEHOLDER VALUES !!! Approximate central-sphere construction rates per 8-hour day.
-# They MUST be verified against the current Chief Labour Commissioner (Central) notification and the
-# relevant STATE notification (state rates differ and are revised every April/October) BEFORE LAUNCH.
-MIN_WAGE_PER_DAY = {"unskilled": 783, "semi_skilled": 868, "skilled": 954}
 TRADE_SKILL = {"helper": "unskilled", "painter": "semi_skilled",
                "mason": "skilled", "carpenter": "skilled", "plumber": "skilled", "electrician": "skilled"}
 
 
-def min_wage_per_day(trade: str) -> int:
-    return MIN_WAGE_PER_DAY[TRADE_SKILL.get(trade, "skilled")]
+def min_wages(city: str | None = None) -> dict:
+    """{"unskilled", "semi_skilled", "skilled"} rupees per day for the job's city."""
+    r = city_row(city)
+    return {"unskilled": r["min_wage_unskilled_inr"], "semi_skilled": r["min_wage_semi_skilled_inr"],
+            "skilled": r["min_wage_skilled_inr"]}
+
+
+# Back-compat name: the DEFAULT row's floors (tests / old callers); city-aware code uses min_wages(city).
+MIN_WAGE_PER_DAY = min_wages(None)
+
+
+def min_wage_per_day(trade: str, city: str | None = None) -> int:
+    return min_wages(city)[TRADE_SKILL.get(getattr(trade, "value", trade), "skilled")]
 
 
 # ------------------------------------------------------------------ unit rates: (low, median, high) tier-1 rupees
@@ -199,7 +254,7 @@ def estimate_item(trade: str, text: str | None, city: str | None, details: dict 
     q = (details or {}).get("quantities") if isinstance((details or {}).get("quantities"), dict) else None
     (lo, med, hi), days, basis = _base(trade, _with_tasks(text, details), q)
     m = city_multiplier(city)
-    mw = min_wage_per_day(trade) * days
+    mw = min_wage_per_day(trade, city) * days
     step = _step(max(lo * m, mw))
     lo = max(_round(lo * m, step), _ceil(mw, step))  # never below the legal wage for the estimated days
     lo, med, hi = spread(lo, med * m, hi * m)
@@ -220,7 +275,7 @@ def day_wage_range(trade: str, city: str | None) -> dict:
     trade = getattr(trade, "value", trade)
     lo, med, hi = DAY_RATE.get(trade, DAY_RATE["helper"])
     m = city_multiplier(city)
-    mw = min_wage_per_day(trade)
+    mw = min_wage_per_day(trade, city)
     low = max(_r50(lo * m), math.ceil(mw / 50.0) * 50)
     low, med, hi = spread(low, med * m, hi * m)
     return {"trade": trade, "low": low, "median": med, "high": hi, "min_wage": mw}

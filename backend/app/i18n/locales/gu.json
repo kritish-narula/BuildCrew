@@ -138,5 +138,13 @@
  "notif.job_edited.title": null,
  "notif.job_edited.body": null,
  "err.job_not_editable": null,
- "err.prefs_invalid": null
+ "err.prefs_invalid": null,
+ "err.wallet_low": null,
+ "err.site_wallet_low": null,
+ "err.wallet_topup_range": null,
+ "err.cash_blocked": null,
+ "err.wage_mode_locked": null,
+ "err.cash_job_no_escrow": null,
+ "notif.wage_unpaid.title": null,
+ "notif.wage_unpaid.body": null
 }

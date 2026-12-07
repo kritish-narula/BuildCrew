@@ -150,8 +150,9 @@ def test_state_machine_rejects_illegal_and_audits_legal_moves():
 
 
 def test_fees_are_config_driven():
-    f = compute_fees(1800_00)
-    assert f.flat_fee_paise == 30_00 and f.customer_pays_paise == 1830_00 and f.worker_payout_paise == 1800_00
+    f = compute_fees(1800_00)  # default city: Rs 30 per worker, GST on top; the worker keeps 100%
+    assert f.base_fee_paise == 30_00 and f.fee_gst_paise == 5_40 and f.customer_pays_paise == 1835_40
+    assert f.worker_payout_paise == 1800_00 and f.platform_fee_paise == 30_00
 
 
 def test_payment_signatures_verified():

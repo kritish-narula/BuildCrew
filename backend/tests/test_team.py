@@ -189,7 +189,9 @@ def test_team_lifecycle_join_accept_pay_attend_settle_refund():
 
     ros = client.get(f"/customer/jobs/{jid}/team", headers=c).json()
     assert ros["summary"]["filled"] == 3 and len(ros["workers"]) == 3 and ros["payment_due_count"] == 3
-    assert ros["payment_due_inr"] == sum(w["total_inr"] for w in ros["workers"]) + 3 * 30
+    # Anil (seed) made his first team hire < 7 days ago: contractor trial, so no platform fee (fee math: test_money.py)
+    assert ros["payment_due_inr"] == sum(w["total_inr"] for w in ros["workers"])
+    assert all(w["payment"]["offer_code"] == "contractor_trial" for w in ros["workers"])
     # worker cannot check in before the team is paid
     asg = client.get("/worker/assignments", headers=w1).json()
     a1 = next(a for a in asg if a["job"]["id"] == jid)
@@ -226,7 +228,7 @@ def test_team_lifecycle_join_accept_pay_attend_settle_refund():
     for w in ros["workers"]:
         if w["assignment_id"] != a1["id"]:
             o = client.post(f"/customer/jobs/{jid}/team/{w['assignment_id']}/settle", headers=c, json=stars).json()
-            assert o["days_worked"] == 0 and o["payout_inr"] == 0 and o["refund_inr"] == w["total_inr"] + 30
+            assert o["days_worked"] == 0 and o["payout_inr"] == 0 and o["refund_inr"] == w["payment"]["amount_inr"]
     assert client.get(f"/customer/jobs/{jid}", headers=c).json()["status"] == "completed"
     # rating is mandatory: out-of-range stars are rejected
     assert client.post(f"/customer/jobs/{jid}/complete", headers=c).json()["error"]["code"] == "err.team_use_roster"

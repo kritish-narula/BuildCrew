@@ -138,5 +138,13 @@
  "notif.job_edited.title": "Job update hua",
  "notif.job_edited.body": "{name} ne job update kiya hai — apna rate pakka karne se pehle dekh lo.",
  "err.job_not_editable": "Is job mein ab badlav nahi ho sakta. Badlav sirf worker chunne se pehle ho sakta hai.",
- "err.prefs_invalid": "Ye notification setting pehchani nahi gayi."
+ "err.prefs_invalid": "Ye notification setting pehchani nahi gayi.",
+ "err.wallet_low": "Aapke fee wallet mein ₹{balance} hai. ₹{need} chahiye. Fee wallet top up karein.",
+ "err.site_wallet_low": "Aaj ki hazri se pehle thekedar ko BuildCrew fee wallet top up karna hoga. Unhe batayein.",
+ "err.wallet_topup_range": "₹{min} se ₹{max} ke beech top up karein.",
+ "err.cash_blocked": "Cash hiring ruki hai: {count} mazdooron ne kaha paisa nahi mila. Unhe paise dein, ya BuildCrew se pay karein.",
+ "err.wage_mode_locked": "Payment ka tareeka ab nahi badal sakta: is site ka paisa pehle hi ja chuka hai.",
+ "err.cash_job_no_escrow": "Aap in mazdooron ko cash dete hain. Sirf fee aapke fee wallet se jaati hai.",
+ "notif.wage_unpaid.title": "Mazdoor keh raha hai paisa nahi mila",
+ "notif.wage_unpaid.body": "{name} keh rahe hain ₹{amount} ki mazdoori nahi mili. Please aaj hi dein."
 }

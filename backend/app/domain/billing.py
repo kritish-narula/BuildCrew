@@ -1,11 +1,14 @@
 """Bills (GST invoices) for customers and contractors.
 
 Money rules (the bill is a view of what was ACTUALLY paid, never a new calculation of fees):
-  * labour is paid to individual workers (not GST-registered): shown without GST;
-  * GST (18%, inclusive) applies only to BuildCrew's own charges: platform fee (+ urgent fee when the payment has one);
-  * referral discount is shown as a negative line (BuildCrew absorbs it; the fee GST is on the undiscounted fee);
-  * total paid = labour + platform fee + urgent fee - discount = payment.amount - payment.refund.
-Split 'inclusive 18%': taxable = round(gross / 1.18); GST = gross - taxable; CGST = GST // 2, SGST = rest (never off by a paisa).
+  * labour is paid to the worker in full (100% his);
+  * "Govt GST on work" (18%): only for gst_on_labour trades when the worker has no GSTIN - collected by BuildCrew as
+    e-commerce operator (CGST s.9(5)), its own line;
+  * BuildCrew's platform fee is GST-EXCLUSIVE: fee line, launch-offer line (negative), then 18% GST (CGST+SGST in the
+    platform's state, IGST otherwise); the urgent fee keeps its old GST-inclusive split;
+  * referral discount: negative line (BuildCrew absorbs it); card payments: "Payment charges" line (no GST added);
+  * total paid = labour + labour GST + fee - offer + fee GST + urgent - referral + card = payment.amount - payment.refund.
+Place of supply: the customer's GSTIN state when given, else the job city's state (city_configs), else the platform's.
 The mobile app renders the PDF from this JSON (mirrored in DemoApi for demo mode). Amounts are PAISE integers.
 """
 from __future__ import annotations
@@ -24,10 +27,13 @@ from ..models import Assignment, Bid, Bill, Job, Payment, User, WorkItem
 from . import team
 
 IST = timezone(timedelta(hours=5, minutes=30))
+OFFER_LABEL = {"first_booking": "First booking offer", "second_booking": "Second booking offer",
+               "contractor_trial": "Contractor 7-day trial"}
 BILLABLE = (EscrowState.held, EscrowState.released, EscrowState.split)
 GSTIN_RE = re.compile(r"^(0[1-9]|[1-2]\d|3[0-8])[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
-NOTE = ("Labour charges are paid directly to individual workers, who are not GST-registered; no GST is charged on them. "
-        "GST is charged only on BuildCrew's platform fee (18%, included in the amount shown).")
+NOTE = ("Labour charges are paid in full to the worker. 'Govt GST on work' is charged only for trades notified for it when the "
+        "worker is not GST-registered; BuildCrew collects and pays it to the government. BuildCrew's platform fee is shown "
+        "before GST; 18% GST on it is shown separately.")
 
 
 def valid_gstin(g: str | None) -> bool:
@@ -41,6 +47,14 @@ def normalize_gstin(g: str | None) -> str | None:
     if not valid_gstin(g):
         raise AppError("err.gstin_invalid", 422)
     return g
+
+
+def gst_lines(tax_paise: int, *, igst: bool) -> dict:
+    """Exclusive GST amount -> CGST+SGST (halves, never off by a paisa) or IGST."""
+    if igst:
+        return {"cgst_paise": 0, "sgst_paise": 0, "igst_paise": tax_paise}
+    cgst = tax_paise // 2
+    return {"cgst_paise": cgst, "sgst_paise": tax_paise - cgst, "igst_paise": 0}
 
 
 def gst_split(gross_paise: int, *, rate_pct: int | None = None, igst: bool = False) -> dict:
@@ -85,23 +99,23 @@ def _issue(db: Session, job_id, assignment_id) -> Bill:
 
 
 def payment_parts(db: Session, a: Assignment, p: Payment) -> dict:
-    """What the customer was charged for ONE hire, split into labour / platform fee / urgent fee / referral discount."""
-    discount = int(getattr(p, "referral_discount_paise", 0) or 0)
-    urgent = int(getattr(p, "urgent_fee_paise", 0) or 0)  # present when the urgent-job feature is merged
+    """What the customer was charged for ONE hire, from the stored breakdown (domain/fees.py)."""
     total = int(p.amount_paise - p.refund_paise)
     bid = db.get(Bid, a.accepted_bid_id)
-    wage_or_quote = bid.quoted_price_paise
+    labour = int(p.labour_paise or p.worker_payout_paise)
     if a.work_item_id:  # team member: wage x days (days actually worked once he is settled)
-        qty = team.days_worked(db, a) if p.escrow_state == EscrowState.released else a.days_planned
-        unit, rate = "day", wage_or_quote
-        labour = rate * qty
+        rate, unit = bid.quoted_price_paise, "day"
+        qty = max(1, labour // rate) if rate else int(p.days or 1)
     else:
-        qty, unit = 1, "job"
-        labour = p.worker_payout_paise if p.escrow_state == EscrowState.split else wage_or_quote
-        rate = labour
-    fee = total + discount - labour - urgent
-    return {"labour_paise": int(labour), "qty": int(qty), "unit": unit, "rate_paise": int(rate), "fee_paise": int(fee),
-            "urgent_paise": urgent, "discount_paise": discount, "total_paise": total}
+        qty, unit, rate = 1, "job", labour
+    x = {"labour_paise": labour, "qty": int(qty), "unit": unit, "rate_paise": int(rate),
+         "labour_gst_paise": int(p.labour_gst_paise or 0), "base_fee_paise": int(p.base_fee_paise or 0),
+         "offer_paise": int(p.offer_discount_paise or 0), "offer_code": p.offer_code, "fee_paise": int(p.platform_fee_paise),
+         "fee_gst_paise": int(p.fee_gst_paise or 0), "urgent_paise": int(p.urgent_fee_paise or 0),
+         "discount_paise": int(p.referral_discount_paise or 0), "card_paise": int(p.card_charge_paise or 0), "total_paise": total}
+    if x["base_fee_paise"] == 0 and x["fee_paise"] and not x["offer_paise"]:
+        x["base_fee_paise"] = x["fee_paise"]  # rows from before the v2 fee model
+    return x
 
 
 def _state_code(gstin: str | None) -> str | None:
@@ -134,24 +148,48 @@ def build_bill(db: Session, customer: User, job: Job, assignment: Assignment | N
         parts.append((p, x))
     if not parts:
         raise AppError("err.bill_not_ready", 409)
-    labour = sum(x["labour_paise"] for _, x in parts)
-    fee = sum(x["fee_paise"] for _, x in parts)
-    urgent = sum(x["urgent_paise"] for _, x in parts)
-    discount = sum(x["discount_paise"] for _, x in parts)
-    total = sum(x["total_paise"] for _, x in parts)
-    assert labour + fee + urgent - discount == total, "bill does not add up"
+    tot = lambda k: sum(x[k] for _, x in parts)  # noqa: E731
+    labour, lab_gst, base, offer, fee = tot("labour_paise"), tot("labour_gst_paise"), tot("base_fee_paise"), tot("offer_paise"), tot("fee_paise")
+    fee_gst, urgent, discount, card, total = tot("fee_gst_paise"), tot("urgent_paise"), tot("discount_paise"), tot("card_paise"), tot("total_paise")
+    legacy = fee_gst == 0 and fee > 0  # payments made under the old GST-inclusive flat fee
+    if legacy:
+        fee = total + discount - labour - lab_gst - urgent - card
+        base, offer = fee, 0
+    assert labour + lab_gst + base - offer + fee_gst + urgent - discount + card == total, "bill does not add up"
     cp = customer.customer_profile
     gstin = cp.gstin if cp and valid_gstin(cp.gstin) else None
     cust_state = _state_code(gstin)
-    igst = bool(cust_state and cust_state != s.platform_gst_state_code)
-    gst = {**gst_split(fee + urgent, igst=igst), "type": "igst" if igst else "cgst_sgst", "inclusive": True,
-           "base_paise": fee + urgent}
-    lines.append({"kind": "platform_fee", "description": "BuildCrew platform fee (incl. GST)", "sac": s.platform_fee_sac,
-                  "amount_paise": fee})
+    from . import pricing
+    supply_state = cust_state or pricing.city_row(job.city).get("state_code") or s.platform_gst_state_code
+    igst = supply_state != s.platform_gst_state_code
+    urgent_split = gst_split(urgent, igst=igst)
+    inc = gst_split(fee + urgent, igst=igst) if legacy else None
+    tax_fee = gst_lines(fee_gst, igst=igst)
+    gst = ({**inc, "type": "igst" if igst else "cgst_sgst", "inclusive": True, "base_paise": fee + urgent} if legacy else {
+        "rate_pct": s.gst_rate_pct, "type": "igst" if igst else "cgst_sgst", "inclusive": False,
+        "taxable_paise": fee + urgent_split["taxable_paise"], "fee_taxable_paise": fee, "fee_gst_paise": fee_gst,
+        "cgst_paise": tax_fee["cgst_paise"] + urgent_split["cgst_paise"], "sgst_paise": tax_fee["sgst_paise"] + urgent_split["sgst_paise"],
+        "igst_paise": tax_fee["igst_paise"] + urgent_split["igst_paise"], "base_paise": fee + urgent,
+        "place_of_supply": supply_state})
+    gst["labour_gst_paise"] = lab_gst
+    gst["labour_gst"] = {**gst_lines(lab_gst, igst=igst), "rate_pct": s.gst_rate_pct, "taxable_paise": sum(
+        x["labour_paise"] for _, x in parts if x["labour_gst_paise"])} if lab_gst else None
+    if lab_gst:
+        lines.append({"kind": "labour_gst", "description": "Govt GST on work (18%)", "amount_paise": lab_gst})
+    lines.append({"kind": "platform_fee", "description": "BuildCrew platform fee (incl. GST)" if legacy else "BuildCrew platform fee",
+                  "sac": s.platform_fee_sac, "amount_paise": base})
+    if offer:
+        codes = sorted({x["offer_code"] for _, x in parts if x["offer_code"]})
+        lines.append({"kind": "offer", "code": codes[0] if codes else None, "description": OFFER_LABEL.get(codes[0] if codes else "", "Offer"),
+                      "amount_paise": -offer})
+    if fee_gst:
+        lines.append({"kind": "fee_gst", "description": f"GST {s.gst_rate_pct}% on platform fee", "amount_paise": fee_gst})
     if urgent:
         lines.append({"kind": "urgent_fee", "description": "Urgent booking fee (incl. GST)", "amount_paise": urgent})
     if discount:
         lines.append({"kind": "discount", "description": "Referral discount", "amount_paise": -discount})
+    if card:
+        lines.append({"kind": "card_charge", "description": "Payment charges (card)", "amount_paise": card})
     b = _issue(db, job.id, assignment.id if assignment else None)
     first = parts[0][0]
     paid_at = max((p.paid_at for p, _ in parts if p.paid_at), default=None)
@@ -166,7 +204,8 @@ def build_bill(db: Session, customer: User, job: Job, assignment: Assignment | N
         "customer": {"name": customer.name or "Customer", "business": cp.org_name if cp else None, "gstin": gstin,
                      "billing_address": cp.billing_address if cp else None, "state_code": cust_state},
         "site_address": job.address_text, "locality": job.locality,
-        "lines": lines, "labour_paise": labour, "platform_fee_paise": fee, "urgent_fee_paise": urgent,
+        "lines": lines, "labour_paise": labour, "labour_gst_paise": lab_gst, "platform_fee_paise": fee, "base_fee_paise": base,
+        "offer_paise": offer, "fee_gst_paise": fee_gst, "card_charge_paise": card, "urgent_fee_paise": urgent,
         "discount_paise": discount, "gst": gst, "total_paise": total,
         "payment": {"ref": ref, "method": first.method, "paid_at": paid_at.isoformat() if paid_at else None},
         "note": NOTE,

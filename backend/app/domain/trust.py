@@ -128,8 +128,8 @@ def customer_code_view(db: Session, a: Assignment) -> dict | None:
     """What the CUSTOMER (or contractor) sees: the code itself while it is still needed."""
     if not a.start_code_nonce or a.released_at is not None:
         return None
-    paid = a.kind == "refix" or db.scalar(select(Payment.escrow_state).where(Payment.assignment_id == a.id)) in (
-        EscrowState.held, EscrowState.released, EscrowState.split)
+    paid = a.kind == "refix" or (a.job.kind == "team" and a.job.wage_mode == "cash") or db.scalar(
+        select(Payment.escrow_state).where(Payment.assignment_id == a.id)) in (EscrowState.held, EscrowState.released, EscrowState.split)
     if not paid:
         return None
     need = start_code_required(db, a)
@@ -159,8 +159,11 @@ def worker_start(db: Session, worker: User, a: Assignment, code: str | None) -> 
             raise AppError("err.start_code_required", 422)
         verify_start_code(db, a, code)
     day = now().astimezone(IST).date()
+    from . import cash
     for row in db.scalars(select(Attendance).where(Attendance.assignment_id == a.id, Attendance.code_status.in_(["pending", "failed"]))):
         if a.work_item_id is None or row.checkin_at.astimezone(IST).date() == day:
+            if a.work_item_id is not None:  # cash site: this check-in becomes an insured (charged) day now
+                cash.charge_day(db, a, row.checkin_at.astimezone(IST).date(), allow_negative=True)
             row.code_status = "verified"
     flows.start_work(db, worker, a)
     return {"ok": True}

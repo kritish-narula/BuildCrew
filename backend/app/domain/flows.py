@@ -19,7 +19,7 @@ from ..errors import AppError
 from ..models import (
     Assignment, AssignmentEvent, Attendance, Bid, Dispute, Job, Payment, Payout, Rating, User, WorkerProfile,
 )
-from . import availability, referrals, trust, urgent
+from . import availability, fees, offers, referrals, trust, urgent
 from .notify import notify
 from .fees import compute_fees
 from .state import transition
@@ -159,26 +159,87 @@ def accept_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignment:
     a = Assignment(job_id=job.id, worker_id=bid.worker_id, accepted_bid_id=bid.id, escrow_status=EscrowState.created)
     db.add(a)
     db.flush()
-    fees = compute_fees(bid.quoted_price_paise, urgent.fee_for(job))
-    discount, credit = referrals.discount_for(db, customer.id, bid.quoted_price_paise)  # referral credit: BuildCrew absorbs it
-    order = services.payment().create_escrow_order(
-        receipt=f"asg_{a.id.hex[:20]}", amount_paise=fees.customer_pays_paise - discount,
-        worker_payout_paise=fees.worker_payout_paise, worker_account_id=f"worker_{bid.worker_id.hex[:12]}")
-    p = Payment(assignment_id=a.id, amount_paise=fees.customer_pays_paise - discount, platform_fee_paise=fees.platform_fee_paise,
-                worker_payout_paise=fees.worker_payout_paise, escrow_state=EscrowState.created,
-                razorpay_ref=order.order_id, transfer_ref=order.transfer_id, urgent_fee_paise=fees.urgent_fee_paise,
-                referral_discount_paise=discount)
-    db.add(p)
-    db.flush()
+    p, credit = new_payment(db, customer, job, a, bid, urgent_fee_paise=urgent.fee_for(job))
+    discount = p.referral_discount_paise
     if credit and discount:
         referrals.reserve(credit, p)
     availability.refresh_hired_days(db, bid.worker_id)  # the hire books its day(s)
     audit(db, actor_id=customer.id, action="payment.order_created", entity="payment", entity_id=p.id,
-          amount=fees.customer_pays_paise, urgent_fee=fees.urgent_fee_paise)
+          amount=p.amount_paise, urgent_fee=p.urgent_fee_paise, offer=p.offer_code)
     notify(db, bid.worker_id, "quote_accepted", job_id=job.id, assignment_id=a.id, other_user_id=customer.id,
            name=_name(db, customer.id), price=round(bid.quoted_price_paise / 100))
     # Escrow stays CREATED until the customer completes the payment page (pay_escrow).
     return a
+
+
+def _hire_terms(db: Session, a: Assignment, bid: Bid) -> tuple[int, int, bool]:
+    """(labour paise, days, Govt-GST-on-work?) for one hire. Team member: daily wage x planned days of his trade line."""
+    from .billing import valid_gstin
+    from ..models import WorkItem
+    job = a.job
+    if a.work_item_id:
+        item = db.get(WorkItem, a.work_item_id)
+        days, trades = max(1, a.days_planned), [item.trade.value]
+        labour = bid.quoted_price_paise * days
+    else:  # one quote for the whole job; a single job is one day unless its work card says more
+        days = max([wi.days or 1 for wi in job.work_items] or [1])
+        trades, labour = [wi.trade.value for wi in job.work_items], bid.quoted_price_paise
+    w = db.get(User, a.worker_id)
+    gstin = w.worker_profile.gstin if w and w.worker_profile else None
+    return labour, days, fees.gst_on_labour(trades, valid_gstin(gstin))
+
+
+def new_payment(db: Session, customer: User, job: Job, a: Assignment, bid: Bid, *, urgent_fee_paise: int = 0,
+                with_referral: bool = True):
+    """Escrow order for one hire. Launch offer vs referral discount: whichever is larger (never both)."""
+    labour, days, lab_gst = _hire_terms(db, a, bid)
+    base = fees.base_fee(days, job.city)
+    code, offer = offers.best(db, customer, job, base)
+    discount, credit = referrals.discount_for(db, customer.id, labour) if with_referral else (0, None)
+    if discount > offer:
+        code, offer = None, 0
+    else:
+        discount, credit = 0, None
+    f = compute_fees(labour, days=days, city=job.city, labour_gst=lab_gst, urgent_fee_paise=urgent_fee_paise, offer_paise=offer,
+                     offer_code=code, referral_paise=discount)
+    order = services.payment().create_escrow_order(
+        receipt=f"asg_{a.id.hex[:20]}", amount_paise=f.customer_pays_paise,
+        worker_payout_paise=f.worker_payout_paise, worker_account_id=f"worker_{bid.worker_id.hex[:12]}")
+    p = Payment(assignment_id=a.id, escrow_state=EscrowState.created, razorpay_ref=order.order_id, transfer_ref=order.transfer_id)
+    fees.apply_to(p, f)
+    db.add(p)
+    db.flush()
+    return p, credit
+
+
+def reprice(db: Session, a: Assignment, p: Payment, method: str) -> Payment:
+    """Before the customer pays: payment method (card adds "Payment charges") + launch offers re-checked (e.g. the second
+    booking must be PAID within 30 days). The referral discount reserved at accept stays as it was."""
+    if p.escrow_state != EscrowState.created:
+        return p
+    bid = db.get(Bid, a.accepted_bid_id)
+    labour, days, lab_gst = _hire_terms(db, a, bid)
+    base = fees.base_fee(days, a.job.city)
+    code, offer = (None, 0) if p.referral_discount_paise else offers.best(db, db.get(User, a.job.customer_id), a.job, base,
+                                                                          exclude_payment_id=p.id)
+    f = compute_fees(labour, days=days, city=a.job.city, labour_gst=lab_gst, urgent_fee_paise=p.urgent_fee_paise or 0,
+                     offer_paise=offer, offer_code=code, referral_paise=p.referral_discount_paise or 0,
+                     method="card" if method == "card" else "upi")
+    fees.apply_to(p, f)
+    p.method = method
+    return p
+
+
+def prepare_checkout(db: Session, a: Assignment, p: Payment, method: str) -> Payment:
+    """Live Razorpay: price with the chosen method; a changed amount needs a NEW order (an order's amount is fixed)."""
+    before = p.amount_paise
+    reprice(db, a, p, method)
+    if p.amount_paise != before or not p.razorpay_ref:
+        order = services.payment().create_escrow_order(
+            receipt=f"asg_{a.id.hex[:14]}_{p.amount_paise}", amount_paise=p.amount_paise,
+            worker_payout_paise=p.worker_payout_paise, worker_account_id=f"worker_{a.worker_id.hex[:12]}")
+        p.razorpay_ref, p.transfer_ref = order.order_id, order.transfer_id
+    return p
 
 
 def pay_escrow(db: Session, customer: User, a: Assignment, *, method: str, razorpay_payment_id: str | None = None,
@@ -194,6 +255,8 @@ def pay_escrow(db: Session, customer: User, a: Assignment, *, method: str, razor
         raise AppError("err.job_closed", 409)
     if p.escrow_state != EscrowState.created:
         return p  # idempotent: double-tap / replay on "Pay" never charges twice (held, or already settled)
+    if not services.payment().live:
+        reprice(db, a, p, method)  # mock: the final amount for the chosen method (live: priced in prepare_checkout)
     if services.payment().live:
         if not (razorpay_payment_id and signature and
                 services.payment().verify_checkout_signature(p.razorpay_ref or "", razorpay_payment_id, signature)):
@@ -207,6 +270,8 @@ def pay_escrow(db: Session, customer: User, a: Assignment, *, method: str, razor
 
 def _require_paid(db: Session, a: Assignment) -> None:
     if a.kind == "refix":  # a warranty re-fix is free: there is no escrow to wait for
+        return
+    if a.job.kind == "team" and a.job.wage_mode == "cash":  # cash wages: the hire fee came from the fee wallet
         return
     p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
     if not p or p.escrow_state == EscrowState.created:
@@ -447,6 +512,7 @@ def _void_or_refund(db: Session, a: Assignment, actor_id) -> int:
     notify(db, a.job.customer_id, "refund_done", job_id=a.job_id, assignment_id=a.id, amount=round(p.amount_paise / 100))
     refunded = p.amount_paise
     p.refund_paise, p.worker_payout_paise, p.platform_fee_paise, p.released_at = refunded, 0, 0, now()
+    p.fee_gst_paise = p.labour_gst_paise = p.card_charge_paise = 0
     a.escrow_status = EscrowState.refunded
     return refunded
 
@@ -663,7 +729,10 @@ def refund_or_split(db: Session, a: Assignment, admin: User, worker_share_pct: i
     if worker_share_pct >= 100:
         return release_payment(db, a, admin.id, by_admin=True)
     worker_part = p.worker_payout_paise * worker_share_pct // 100
-    refund = p.amount_paise - worker_part - (p.platform_fee_paise if worker_share_pct else 0)
+    lab_gst = p.labour_gst_paise * worker_share_pct // 100  # Govt GST on work follows the labour actually paid
+    platform = (p.platform_fee_paise + p.fee_gst_paise + (p.urgent_fee_paise or 0) + p.card_charge_paise) if worker_share_pct else 0
+    referral = min(p.referral_discount_paise or 0, worker_part + lab_gst + platform)
+    refund = max(0, min(p.amount_paise, p.amount_paise - (worker_part + lab_gst + platform - referral)))
     if refund > 0:
         p.refund_ref = services.payment().refund(p.razorpay_payment_id or p.razorpay_ref or "", refund, p.transfer_ref,
                                                  p.worker_payout_paise - worker_part)
@@ -672,8 +741,9 @@ def refund_or_split(db: Session, a: Assignment, admin: User, worker_share_pct: i
     transition(db, p, kind="escrow", field="escrow_state", new=new, actor_id=admin.id, reason=f"worker_share={worker_share_pct}%")
     p.refund_paise = refund
     p.worker_payout_paise = worker_part
+    p.labour_paise, p.labour_gst_paise, p.referral_discount_paise = worker_part, lab_gst, referral
     if worker_share_pct == 0:
-        p.platform_fee_paise = 0
+        p.platform_fee_paise = p.fee_gst_paise = p.card_charge_paise = 0
     p.released_at = now()
     a.escrow_status = new
     if worker_part:
@@ -750,6 +820,10 @@ def attendance(db: Session, worker: User, a: Assignment, *, kind: str, lat: floa
         # it without a connection, so we cannot check yet; it is replayed with the check-in and verified HERE, when
         # it syncs (same attempt counting). A wrong / missing code never starts the work: the row is kept as
         # evidence ("failed" / "pending") and the worker re-enters the code with a connection (POST /start).
+        from . import cash
+        day = at.astimezone(IST).date()
+        if not offline:  # cash site: the contractor's fee wallet must cover today's per-day fee (checked before the code)
+            cash.precheck_day(db, a, day, for_worker=True)
         code_status = "not_required"
         if trust.start_code_required(db, a, at):
             if offline:
@@ -760,6 +834,8 @@ def attendance(db: Session, worker: User, a: Assignment, *, kind: str, lat: floa
                     raise AppError("err.start_code_required", 422)
                 trust.verify_start_code(db, a, start_code, at)
                 code_status = "verified"
+        if code_status in trust.code_ok_statuses():  # an insured day: per-day fee from the wallet (offline replay may go negative)
+            cash.charge_day(db, a, day, allow_negative=offline)
         row = Attendance(assignment_id=a.id, checkin_at=at, checkin_lat=lat, checkin_lng=lng,
                          checkin_selfie_url=selfie_key, offline_synced=offline, client_ref=client_ref, geofence_ok=inside,
                          code_status=code_status)
@@ -827,6 +903,10 @@ def resolve_dispute(db: Session, admin: User, d: Dispute, *, worker_share_pct: i
     if d.status == DisputeStatus.resolved:
         raise AppError("err.already_resolved", 409)
     a = db.get(Assignment, d.assignment_id)
+    if d.kind == "cash_unpaid":  # "Nahi mila": no money in escrow; support settles it with both sides, admin closes it
+        d.status, d.resolution, d.resolved_by, d.resolved_at = DisputeStatus.resolved, (note or "closed by support").strip(), admin.id, now()
+        audit(db, actor_id=admin.id, action="dispute.resolved", entity="dispute", entity_id=d.id, kind=d.kind)
+        return d
     if a.kind != "refix":  # a free re-fix has no money to split
         refund_or_split(db, a, admin, max(0, min(100, worker_share_pct)))
     if penalise:

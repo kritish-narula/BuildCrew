@@ -146,13 +146,13 @@ def test_urgent_quote_expiry_fee_on_payment_and_refund_on_release():
     assert client.get(f"/customer/jobs/{jid}", headers=c).json()["bids"][0]["expired"]
     r = client.post(f"/customer/jobs/{jid}/bids/{b['id']}/accept", headers=c)
     assert r.status_code == 409 and err(r) == "err.quote_expired"
-    # re-quoting refreshes it; accept now charges quote + 30 + 49
+    # re-quoting refreshes it; accept now charges quote + Govt GST on work (plumber 18%) + fee 30 + 18% GST on it + urgent 49
     client.post("/worker/bids", headers=w, json={"job_id": jid, "price_inr": 1500})
     r = client.post(f"/customer/jobs/{jid}/bids/{b['id']}/accept", headers=c)
     assert r.status_code == 200, r.text
     p = r.json()["payment"]
-    assert p["amount_inr"] == 1500 + 30 + 49 and p["urgent_fee_inr"] == 49 and p["platform_fee_inr"] == 30 + 49
-    assert r.json()["checkout"]["amount_paise"] == (1500 + 30 + 49) * 100
+    assert p["amount_inr"] == 1500 + 270 + 30 + 5.4 + 49 and p["urgent_fee_inr"] == 49 and p["platform_fee_inr"] == 30
+    assert r.json()["checkout"]["amount_paise"] == 185440
     assert client.post(f"/customer/jobs/{jid}/pay", headers=c, json={"method": "upi"}).status_code == 200
     with SessionLocal() as db:
         pay = db.scalar(select(Payment).join(Assignment, Assignment.id == Payment.assignment_id).where(Assignment.job_id == uuid.UUID(jid)))
@@ -161,7 +161,7 @@ def test_urgent_quote_expiry_fee_on_payment_and_refund_on_release():
     asg = client.get("/worker/assignments", headers=w).json()
     aid = next(a["id"] for a in asg if a["job"]["id"] == jid)
     out = client.post(f"/worker/assignments/{aid}/withdraw", headers=w).json()
-    assert out["refunded_inr"] == 1579
+    assert out["refunded_inr"] == 1854.4
     client.post(f"/customer/jobs/{jid}/cancel", headers=c)
 
 
@@ -179,7 +179,7 @@ def test_urgent_window_lapses_to_a_normal_job_and_fee_is_waived():
         n = db.scalar(select(Notification).where(Notification.job_id == uuid.UUID(jid), Notification.kind == "urgent_lapsed"))
         assert n is not None and n.user_id == db.scalar(select(User.id).where(User.phone == PRIYA))
     r = client.post(f"/customer/jobs/{jid}/bids/{b['id']}/accept", headers=c)
-    assert r.json()["payment"]["amount_inr"] == 1230 and r.json()["payment"]["urgent_fee_inr"] == 0  # no urgent fee
+    assert r.json()["payment"]["amount_inr"] == 1200 + 216 + 30 + 5.4 and r.json()["payment"]["urgent_fee_inr"] == 0  # no urgent fee
     client.post(f"/customer/jobs/{jid}/cancel", headers=c)
     feed = client.get("/worker/feed", headers=w).json()
     assert not any(x["id"] == jid and x["urgent"] for x in feed)
@@ -197,7 +197,8 @@ def test_new_customer_and_summary_shape():
         db.commit()
         s = reputation.customer_summary(db, u.id)
     assert s == {"name": "Rohit", "rating": None, "rating_count": 0, "jobs_completed": 0, "cancelled_recent": 0,
-                 "recent_total": 0, "pay": None, "disputes": 0, "is_new": True, "risk": None}
+                 "recent_total": 0, "pay": None, "disputes": 0, "is_new": True, "risk": None, "unpaid_reports": 0,
+                 "pays_digitally": False}
 
 
 def _history(db, cust: User, outcomes, pay_delay_h=0.5):

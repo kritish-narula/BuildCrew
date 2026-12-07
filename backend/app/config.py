@@ -29,11 +29,28 @@ class Settings(BaseSettings):
     otp_max_attempts: int = 5
     dev_fixed_otp: str = "123456"  # only honoured when env == "dev"
 
-    # --- Fees (owner spec: nominal ₹30 per job + optional % take rate) ----------------
-    # Assumption: the flat fee is charged to the customer on top of the quote; the take
-    # rate (default 0%) is deducted from the worker's quote. Both are config-driven.
-    platform_fee_flat_inr: int = 30
-    platform_take_rate_pct: float = 0.0
+    # --- Fees (owner spec v2, see domain/fees.py) ------------------------------------------
+    # Worker keeps 100% of his price: there is NO take rate. The customer pays a platform fee PER WORKER
+    # (= per assignment) + a per-day fee for every day after the first, GST-EXCLUSIVE (18% added on top).
+    # These are the DEFAULT-city values; each city row in `city_configs` (admin-editable) overrides them.
+    fee_per_worker_inr: int = 30
+    fee_per_day_inr: int = 5
+    # Card payments: a separate "Payment charges" line (% of the amount); UPI has no extra charge.
+    card_charge_pct: float = 2.0
+    # --- Launch offers (domain/offers.py): one per phone number AND per device id; never stacked with a referral discount
+    offer_first_booking_cap_inr: int = 50     # first booking: platform fee waived up to this much (whole booking)
+    offer_second_booking_inr: int = 25        # second booking paid within N days of the first: this much off the fee
+    offer_second_booking_days: int = 30
+    contractor_trial_days: int = 7            # contractors: no platform fees for N days from their first team hire
+    # --- Contractor cash wages + prepaid fee wallet (domain/wallet.py, domain/cash.py)
+    wallet_topup_min_inr: int = 100
+    wallet_topup_max_inr: int = 50_000
+    cash_unpaid_block_open: int = 3           # this many OPEN "Nahi mila" reports block new cash hires
+    # --- Insurance (partner not signed yet: product side only)
+    insurance_enabled: bool = True
+    insurance_partner_live: bool = False      # false: app shows "Cover starts when our insurance partner goes live"
+    insurance_cover_inr: int = 200_000
+    pmsby_premium_inr: int = 20               # govt PMSBY accident cover tip (Rs 20 / year)
 
     # --- Urgent / same-day jobs -----------------------------------------------------------
     urgent_fee_inr: int = 49                # URGENT_FEE: added to the customer's total at payment
@@ -143,8 +160,17 @@ class Settings(BaseSettings):
         return self.env == "dev"
 
     @property
-    def platform_fee_flat_paise(self) -> int:
-        return self.platform_fee_flat_inr * 100
+    def fee_per_worker_paise(self) -> int:
+        return self.fee_per_worker_inr * 100
+
+    @property
+    def fee_per_day_paise(self) -> int:
+        return self.fee_per_day_inr * 100
+
+    @property
+    def card_charge_bp(self) -> int:
+        """Card charge in basis points (2.0% -> 200): integer math only."""
+        return int(round(self.card_charge_pct * 100))
 
     @property
     def urgent_fee_paise(self) -> int:

@@ -91,12 +91,23 @@ def worker_history(db: Session, worker_id, limit: int = 10) -> list[dict]:
 
 
 def payment_view(p: Payment | None) -> dict | None:
+    """Payment + its fee breakdown (domain/fees.py). `card_charge_if_card_inr`: what paying by card would add (shown on the
+    payment screen before paying; UPI has no extra charge). Rupees here; the server keeps paise."""
     if not p:
         return None
+    from ..domain.fees import bp_of
+    sub = p.amount_paise - (p.card_charge_paise or 0)
     return {"id": str(p.id), "amount_inr": p.amount_paise / 100, "platform_fee_inr": p.platform_fee_paise / 100,
             "worker_payout_inr": p.worker_payout_paise / 100, "refund_inr": p.refund_paise / 100,
             "escrow_state": p.escrow_state.value, "released_at": p.released_at.isoformat() if p.released_at else None,
-            "urgent_fee_inr": (p.urgent_fee_paise or 0) / 100, "ref": p.razorpay_ref, "method": p.method, "referral_discount_inr": (p.referral_discount_paise or 0) / 100, "paid_at": p.paid_at.isoformat() if p.paid_at else None}
+            "urgent_fee_inr": (p.urgent_fee_paise or 0) / 100, "ref": p.razorpay_ref, "method": p.method,
+            "referral_discount_inr": (p.referral_discount_paise or 0) / 100, "paid_at": p.paid_at.isoformat() if p.paid_at else None,
+            "labour_inr": (p.labour_paise or p.worker_payout_paise) / 100, "days": p.days or 1,
+            "base_fee_inr": (p.base_fee_paise or 0) / 100, "offer_code": p.offer_code,
+            "offer_discount_inr": (p.offer_discount_paise or 0) / 100, "fee_gst_inr": (p.fee_gst_paise or 0) / 100,
+            "labour_gst_inr": (p.labour_gst_paise or 0) / 100, "card_charge_inr": (p.card_charge_paise or 0) / 100,
+            "upi_total_inr": sub / 100, "card_charge_if_card_inr": bp_of(sub, get_settings().card_charge_bp) / 100,
+            "card_charge_pct": get_settings().card_charge_pct, "gst_rate_pct": get_settings().gst_rate_pct}
 
 
 def assignment_view(db: Session, a: Assignment | None, lang: str, viewer: str = "admin") -> dict | None:
@@ -155,9 +166,20 @@ def assignment_view(db: Session, a: Assignment | None, lang: str, viewer: str = 
                             "selfie": signed(x.checkin_selfie_url)} for x in att]}
 
 
+def insured(db: Session, job: Job) -> bool:
+    """"Insured job": booked through the app with money (escrow) or fee wallet (cash site) behind it."""
+    if not get_settings().insurance_enabled:
+        return False
+    rows = db.execute(select(Assignment.id, Payment.escrow_state).outerjoin(Payment, Payment.assignment_id == Assignment.id)
+                      .where(Assignment.job_id == job.id, Assignment.released_at.is_(None))).all()
+    if job.kind == "team" and job.wage_mode == "cash":
+        return bool(rows)
+    return any(st is not None and st.value in ("held", "released", "split") for _, st in rows)
+
+
 def job_card(db: Session, job: Job, lang: str) -> dict:
     from ..domain import team
-    return {"kind": job.kind, "scheduled_for": job.scheduled_for.isoformat() if job.scheduled_for else None,
+    return {"kind": job.kind, "wage_mode": job.wage_mode or "escrow", "insured": insured(db, job), "scheduled_for": job.scheduled_for.isoformat() if job.scheduled_for else None,
             "time_slot": job.time_slot, "team": team.summary(db, job),
             "direct": trust.direct_state(job),
             "urgent": bool(job.urgent), "urgent_until": job.urgent_until.isoformat() if job.urgent_until else None,
