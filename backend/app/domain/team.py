@@ -19,8 +19,8 @@ from ..audit import audit
 from ..enums import BidStatus, EscrowState, JobStatus, RatingDirection
 from ..errors import AppError
 from ..models import Assignment, Attendance, Bid, Job, Payment, Rating, User, WorkerProfile, WorkItem
-from . import availability, pricing, trust
-from .fees import compute_fees
+from . import availability, cash, pricing, trust, wallet
+from .fees import apply_to, compute_fees
 from .notify import notify
 from .state import transition
 
@@ -89,9 +89,16 @@ def summary(db: Session, job: Job) -> dict | None:
             "present_today": sum(1 for a in asg if present_today(db, a)), "items": lines}
 
 
+def _inr_quote(q: dict) -> dict:
+    return {**{k.replace("_paise", "_inr"): v / 100 for k, v in q.items() if k.endswith("_paise")}, "offer_code": q["offer_code"]}
+
+
 def roster(db: Session, job: Job, lang: str) -> dict:
     from ..routers.views import payment_view, worker_summary  # views import flows; avoid import cycle at module load
+    from .fees import bp_of
+    from ..config import get_settings
     asg = _assignments(db, job)
+    is_cash = cash.is_cash(job)
     rows, due_paise, due_n = [], 0, 0
     for a in asg:
         p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
@@ -102,13 +109,25 @@ def roster(db: Session, job: Job, lang: str) -> dict:
         if p and p.escrow_state == EscrowState.created:
             due_paise += p.amount_paise
             due_n += 1
-        rows.append({"assignment_id": str(a.id), "worker": worker_summary(db, a.worker), "trade": item.trade.value if item else None,
+        rows.append({"cash": is_cash, "insured_days": len(cash.worked_days(db, a)), "wage_confirms": cash.confirms_view(db, a),
+                     "assignment_id": str(a.id), "worker": worker_summary(db, a.worker), "trade": item.trade.value if item else None,
                      "daily_wage_inr": wage / 100, "days_planned": a.days_planned, "days_worked": worked,
                      "present_today": present_today(db, a), "amount_due_inr": wage * worked / 100,
                      "total_inr": wage * a.days_planned / 100, "payment": payment_view(p), "rated": rated, "start_code": trust.team_day_code(db, a),
                      "warranty": trust.warranty_view(db, a),
-                     "settled": bool(p and p.escrow_state in SETTLED)})
-    return {"summary": summary(db, job), "workers": rows, "payment_due_inr": due_paise / 100, "payment_due_count": due_n}
+                     "settled": _settled(db, a, p) if (p or is_cash) else False})
+    customer = db.get(User, job.customer_id)
+    out = {"summary": summary(db, job), "workers": rows, "payment_due_inr": due_paise / 100, "payment_due_count": due_n,
+           "wage_mode": job.wage_mode or "escrow",
+           # the "Pay" screen shows the card total before paying: +card_charge_pct on what is due
+           "card_charge_if_card_inr": bp_of(due_paise, get_settings().card_charge_bp) / 100,
+           "card_charge_pct": get_settings().card_charge_pct,
+           "can_choose_cash": not cash.cash_blocked(db, job.customer_id) and all(
+               (r["payment"] is None or r["payment"]["escrow_state"] == "created") for r in rows),
+           "cash_blocked": cash.cash_blocked(db, job.customer_id),
+           "hire_fee": _inr_quote(cash.hire_fee_quote(db, customer, job)),
+           "wallet_balance_inr": wallet.balance(db, customer) / 100}
+    return out
 
 
 # ------------------------------------------------------------------ accept + pay
@@ -120,6 +139,12 @@ def accept_team_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignme
         raise AppError("err.job_closed", 409)
     if filled(db, item) >= item.headcount:
         raise AppError("err.team_full", 409)
+    is_cash = cash.is_cash(job)
+    if is_cash:
+        cash.check_allowed(db, customer)  # >= 3 open "Nahi mila" reports: no new cash hires
+        need = cash.hire_fee_quote(db, customer, job)["total_paise"]
+        if not wallet.can_pay(db, customer, need):
+            raise wallet.low_error(db, customer, need)
     if job.status in (JobStatus.open, JobStatus.bidding):
         transition(db, job, kind="job", field="status", new=JobStatus.assigned, actor_id=customer.id)
     transition(db, bid, kind="bid", field="status", new=BidStatus.accepted, actor_id=customer.id)
@@ -127,17 +152,15 @@ def accept_team_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignme
                    accepted_bid_id=bid.id, escrow_status=EscrowState.created)
     db.add(a)
     db.flush()
-    total = bid.quoted_price_paise * item.days
-    fees = compute_fees(total)
-    order = services.payment().create_escrow_order(
-        receipt=f"asg_{a.id.hex[:20]}", amount_paise=fees.customer_pays_paise,
-        worker_payout_paise=fees.worker_payout_paise, worker_account_id=f"worker_{bid.worker_id.hex[:12]}")
-    p = Payment(assignment_id=a.id, amount_paise=fees.customer_pays_paise, platform_fee_paise=fees.platform_fee_paise,
-                worker_payout_paise=fees.worker_payout_paise, escrow_state=EscrowState.created,
-                razorpay_ref=order.order_id, transfer_ref=order.transfer_id)
-    db.add(p)
-    db.flush()
-    audit(db, actor_id=customer.id, action="team.hired", entity="assignment", entity_id=a.id, amount=fees.customer_pays_paise)
+    if is_cash:  # wages in cash: no escrow order; the hire fee comes out of the fee wallet now
+        cash.charge_hire(db, customer, job, a)
+        amount = 0
+    else:
+        from .flows import new_payment
+        p, _ = new_payment(db, customer, job, a, bid, with_referral=False)
+        amount = p.amount_paise
+    audit(db, actor_id=customer.id, action="team.hired", entity="assignment", entity_id=a.id, amount=amount,
+          wage_mode=job.wage_mode)
     notify(db, bid.worker_id, "quote_accepted", job_id=job.id, assignment_id=a.id, other_user_id=customer.id,
            name=customer.name or "BuildCrew", price=round(bid.quoted_price_paise / 100))
     availability.refresh_hired_days(db, bid.worker_id)
@@ -156,6 +179,7 @@ def pay_team(db: Session, customer: User, job: Job, *, method: str, razorpay_pay
     if job.customer_id != customer.id:
         raise AppError("err.not_your_job", 403)
     paid, fee, payout, count = 0, 0, 0, 0
+    fee_gst = lab_gst = card = offer = 0
     live = _svc.payment().live
     for a in _assignments(db, job):
         p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
@@ -166,11 +190,15 @@ def pay_team(db: Session, customer: User, job: Job, *, method: str, razorpay_pay
             paid += p.amount_paise
             fee += p.platform_fee_paise
             payout += p.worker_payout_paise
+            fee_gst, lab_gst, card, offer = (fee_gst + p.fee_gst_paise, lab_gst + p.labour_gst_paise,
+                                             card + p.card_charge_paise, offer + p.offer_discount_paise)
             count += 1
     # The same keys as a single payment, so the payment-success page and receipt work for a whole team.
     return {"paid_inr": paid / 100, "count": count, "method": method, "amount_inr": paid / 100, "platform_fee_inr": fee / 100,
             "worker_payout_inr": payout / 100, "refund_inr": 0.0, "escrow_state": "held", "released_at": None,
-            "ref": f"BC-TEAM-{job.id.hex[:8].upper()}", "paid_at": now().isoformat()}
+            "ref": f"BC-TEAM-{job.id.hex[:8].upper()}", "paid_at": now().isoformat(), "fee_gst_inr": fee_gst / 100,
+            "labour_gst_inr": lab_gst / 100, "card_charge_inr": card / 100, "offer_discount_inr": offer / 100,
+            "wage_mode": job.wage_mode or "escrow"}
 
 
 # ------------------------------------------------------------------ per-worker settlement
@@ -183,7 +211,8 @@ def settle_worker(db: Session, customer: User, job: Job, a: Assignment, *, quali
     if db.scalar(select(Rating.id).where(Rating.assignment_id == a.id, Rating.direction == RatingDirection.customer_to_worker)):
         raise AppError("err.already_rated", 409)
     p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
-    if not p or p.escrow_state != EscrowState.held:
+    is_cash = cash.is_cash(job)
+    if not is_cash and (not p or p.escrow_state != EscrowState.held):
         raise AppError("err.payment_not_held", 409)
     flows._check_stars(quality, timeliness, behaviour, value_for_money)
     wage, worked = wage_paise(db, a), days_worked(db, a)
@@ -202,29 +231,45 @@ def settle_worker(db: Session, customer: User, job: Job, a: Assignment, *, quali
         wp.rating_count += 1
         wp.completed_jobs += 1
         flows._award_badges(wp)
-    if worked == 0:  # nobody turned up: full refund to the contractor
+    if is_cash:  # wages were paid in cash by the contractor: nothing to release or refund here
+        a.escrow_status = EscrowState.released
+    elif worked == 0:  # nobody turned up: full refund to the contractor
         services.payment().refund(p.razorpay_ref or "", p.amount_paise, p.transfer_ref, p.worker_payout_paise)
         transition(db, p, kind="escrow", field="escrow_state", new=EscrowState.refunded, actor_id=customer.id, reason="no_attendance")
         p.refund_paise, p.worker_payout_paise, p.platform_fee_paise, p.released_at = p.amount_paise, 0, 0, now()
+        p.fee_gst_paise = p.labour_gst_paise = p.card_charge_paise = 0
         a.escrow_status = EscrowState.refunded
-    else:
-        fees = compute_fees(wage * worked)
-        refund = wage * unworked
-        if unworked:
-            services.payment().refund(p.razorpay_ref or "", refund, p.transfer_ref, wage * worked)
-        p.refund_paise, p.worker_payout_paise = refund, fees.worker_payout_paise
-        p.platform_fee_paise = p.amount_paise - refund - fees.worker_payout_paise
+    else:  # pay the days worked; the unworked days' wage, Govt GST on work and per-day fees (+GST) go back
+        charged = p.amount_paise
+        f = compute_fees(wage * worked, days=worked, city=job.city, labour_gst=p.labour_gst_paise > 0,
+                         urgent_fee_paise=p.urgent_fee_paise or 0, offer_paise=p.offer_discount_paise, offer_code=p.offer_code,
+                         referral_paise=p.referral_discount_paise or 0, method=p.method or "upi")
+        refund = max(0, charged - f.customer_pays_paise)
+        if refund:
+            services.payment().refund(p.razorpay_ref or "", refund, p.transfer_ref, wage * unworked)
+        apply_to(p, f)
+        p.amount_paise, p.refund_paise = charged, refund  # amount = what was charged; refund = what went back
         flows.release_payment(db, a, actor_id=customer.id)
-    audit(db, actor_id=customer.id, action="team.settled", entity="assignment", entity_id=a.id, days=worked, refund=p.refund_paise)
+    audit(db, actor_id=customer.id, action="team.settled", entity="assignment", entity_id=a.id, days=worked,
+          refund=0 if is_cash else p.refund_paise)
     _maybe_complete(db, job, customer)
-    return {"days_worked": worked, "days_planned": a.days_planned, "payout_inr": p.worker_payout_paise / 100,
-            "refund_inr": p.refund_paise / 100, "overall": overall}
+    return {"days_worked": worked, "days_planned": a.days_planned,
+            "payout_inr": (wage * worked if is_cash else p.worker_payout_paise) / 100,
+            "refund_inr": 0.0 if is_cash else p.refund_paise / 100, "overall": overall, "cash": is_cash}
+
+
+def _settled(db: Session, a: Assignment, p: Payment | None) -> bool:
+    if p is not None:
+        return p.escrow_state in SETTLED
+    if a.released_at is not None:
+        return True
+    return cash.is_cash(a.job) and a.completed_at is not None  # cash hire: settled once the contractor rated him
 
 
 def _maybe_complete(db: Session, job: Job, actor: User) -> None:
     asg = _assignments(db, job)
     pays = [db.scalar(select(Payment).where(Payment.assignment_id == a.id)) for a in asg]
-    if asg and all(p and p.escrow_state in SETTLED for p in pays):
+    if asg and all(_settled(db, a, p) for a, p in zip(asg, pays)):
         for other in db.scalars(select(Bid).where(Bid.job_id == job.id, Bid.status == BidStatus.pending)):
             transition(db, other, kind="bid", field="status", new=BidStatus.rejected, actor_id=actor.id)
         if job.status == JobStatus.assigned:
@@ -234,5 +279,6 @@ def _maybe_complete(db: Session, job: Job, actor: User) -> None:
 
 def wage_floor_check(trade: str, daily_wage_inr: int, city: str | None) -> None:
     """Fair Wage Shield for contractors: a daily wage OFFER below the legal minimum is refused outright."""
-    if daily_wage_inr < pricing.min_wage_per_day(trade):
-        raise AppError("err.wage_below_minimum", 422, trade=trade, minimum=pricing.min_wage_per_day(trade))
+    minimum = pricing.min_wage_per_day(trade, city)  # the job's city row (admin-editable), not a national constant
+    if daily_wage_inr < minimum:
+        raise AppError("err.wage_below_minimum", 422, trade=trade, minimum=minimum)

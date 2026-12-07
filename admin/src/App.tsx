@@ -5,6 +5,7 @@ import Compliance from "./pages/Compliance";
 import Dashboard from "./pages/Dashboard";
 import Disputes from "./pages/Disputes";
 import Jobs from "./pages/Jobs";
+import Money from "./pages/Money";
 import Payments from "./pages/Payments";
 import Support from "./pages/Support";
 import Workers from "./pages/Workers";
@@ -16,6 +17,7 @@ const NAV = [
   { to: "/jobs", label: "Jobs & Bids", icon: "🔨" },
   { to: "/disputes", label: "Disputes", icon: "⚖️" },
   { to: "/payments", label: "Payments & Payouts", icon: "₹" },
+  { to: "/money", label: "Fees & Cities", icon: "🏙" },
   { to: "/support", label: "Support", icon: "💬" },
   { to: "/compliance", label: "Compliance", icon: "📋" },
 ];
@@ -31,6 +33,7 @@ export default function App() {
         <Route path="/jobs" element={<Jobs />} />
         <Route path="/disputes" element={<Disputes />} />
         <Route path="/payments" element={<Payments />} />
+        <Route path="/money" element={<Money />} />
         <Route path="/support" element={<Support />} />
         <Route path="/compliance" element={<Compliance />} />
         <Route path="*" element={<Navigate to="/" />} />

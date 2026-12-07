@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from .. import services
@@ -11,7 +11,7 @@ from ..audit import audit
 from ..config import get_settings
 from ..crypto import mask_upi
 from ..db import get_db
-from ..domain import flows, job_edit, levels, pricing, reputation, team, trust, urgent, worker_extras
+from ..domain import billing, cash, flows, job_edit, levels, pricing, reputation, team, trust, urgent, worker_extras
 from ..domain.policies import can_access_job_media
 from ..enums import JobStatus, Role, Trade
 from ..errors import AppError
@@ -100,6 +100,8 @@ def _feed_rows(db: Session, user: User, only: set[uuid.UUID] | None = None) -> l
             "direct": {"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat()}
             if ex == user.id else None,
             "saved": job.id in saved, "est_pay_inr": int(est),
+            "cash_payment": cash.is_cash(job),  # "Cash payment" tag: the contractor pays wages himself
+            "pays_digitally": job.kind == "team" and not cash.is_cash(job) and cash.pays_digitally(db, job.customer_id),
             "match_score": worker_extras.match_score(distance_km=dist, radius_km=radius, urgent=bool(job.urgent), est_pay_inr=est,
                                                      min_wage_inr=floor, cust=scores[job.customer_id]),
         })
@@ -189,6 +191,8 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
            "saved": job.id in worker_extras.marks(db, user.id, "saved"), "hidden": job.id in worker_extras.marks(db, user.id, "hidden"),
            "fair_range": pricing.scale_range(pricing.fair_range(job, wp.trades), mult),
            "level": lvl["code"], "level_multiplier": mult,
+           "you_get_pct": 100, "cash_payment": cash.is_cash(job),  # no commission: the worker keeps 100% of his price
+           "price_locked": bool(mine and mine.status.value == "accepted"),
            "direct": ({"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat(),
                        "state": trust.direct_state(job)} if job.direct_worker_id == user.id else None)}
     if job.kind == "team":
@@ -251,6 +255,9 @@ def assignments(user: User = Depends(W), db: Session = Depends(get_db)):
         v = assignment_view(db, a, user.language_code, viewer="worker")
         v["job"] = {**job_card(db, a.job, user.language_code), "address": a.job.address_text}
         v["customer_name"] = a.job and db.get(User, a.job.customer_id).name
+        v["cash_payment"] = cash.is_cash(a.job)
+        v["wage_confirms"] = cash.confirms_view(db, a)  # "Did you get paid Rs X?" per worked day (cash sites)
+        v["insured_days"] = len(cash.worked_days(db, a)) if a.work_item_id else (1 if a.started_at else 0)
         out.append(v)
     return out
 
@@ -440,7 +447,19 @@ def profile(user: User = Depends(W), db: Session = Depends(get_db)):
             "level_card": levels.level_view(wp), "streak": levels.streak(db, user.id),
             "warranty_record": trust.worker_warranty_record(db, wp),
             "police": {"status": wp.police_status, "note": wp.police_note,
-                       "requested_at": wp.police_requested_at.isoformat() if wp.police_requested_at else None}}
+                       "requested_at": wp.police_requested_at.isoformat() if wp.police_requested_at else None},
+            "gstin": wp.gstin, "insurance": _insurance(db, user)}
+
+
+def _insurance(db: Session, user: User) -> dict:
+    """Profile "Insurance" section. Covered only on days checked in through BuildCrew (partner not signed yet)."""
+    from ..models import Attendance
+    s = get_settings()
+    days = db.scalar(select(func.count(func.distinct(func.date(Attendance.checkin_at)))).join(
+        Assignment, Assignment.id == Attendance.assignment_id).where(Assignment.worker_id == user.id,
+                                                                     Attendance.code_status.in_(["verified", "not_required"]))) or 0
+    return {"enabled": s.insurance_enabled, "partner_live": s.insurance_partner_live, "cover_inr": s.insurance_cover_inr,
+            "support_phone": s.support_phone, "pmsby_premium_inr": s.pmsby_premium_inr, "insured_days": int(days)}
 
 
 @router.get("/labour-card")
@@ -514,6 +533,7 @@ class ProfilePatch(BaseModel):
     # Current position from the phone → feed radius + distances. Bounded to India.
     home_lat: float | None = Field(default=None, ge=6, le=37.5)
     home_lng: float | None = Field(default=None, ge=68, le=97.5)
+    gstin: str | None = Field(default=None, max_length=20)  # "" clears it; validated (same rule as customer GSTIN)
 
 
 @router.patch("/profile")
@@ -525,5 +545,21 @@ def patch_profile(body: ProfilePatch, user: User = Depends(W), db: Session = Dep
         wp.is_online = body.is_online
     if body.home_lat is not None and body.home_lng is not None:
         wp.home_lat, wp.home_lng = body.home_lat, body.home_lng
+    if body.gstin is not None:
+        wp.gstin = billing.normalize_gstin(body.gstin)
+        audit(db, actor_id=user.id, action="worker.gstin", entity="user", entity_id=user.id, set=bool(wp.gstin))
     db.commit()
-    return {"ok": True}
+    return {"ok": True, "gstin": wp.gstin}
+
+
+class WageConfirmIn(BaseModel):
+    day: date
+    paid: bool
+
+
+@router.post("/assignments/{assignment_id}/wage-confirm")
+def wage_confirm(assignment_id: uuid.UUID, body: WageConfirmIn, user: User = Depends(W), db: Session = Depends(get_db)):
+    """Cash site: "Paisa mila" (paid=true) / "Nahi mila" (paid=false -> complaint to BuildCrew, contractor's score drops)."""
+    out = cash.confirm_wage(db, user, _my_assignment(db, user, assignment_id), body.day, body.paid)
+    db.commit()
+    return out

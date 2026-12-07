@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/feat2_widgets.dart';
+import '../../widgets/money_widgets.dart';
 import 'customer_home.dart' show customerRoute;
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
@@ -23,7 +24,8 @@ import '../../widgets/schedule.dart';
 /// result only after verifying its signature. Without keys (demo / test mode) the payment is
 /// simulated and clearly labelled as such.
 class PaymentScreen extends StatefulWidget {
-  const PaymentScreen({super.key, required this.state, required this.jobId, required this.workerName, required this.price, required this.fee, this.urgentFee = 0, this.discount = 0});
+  const PaymentScreen({super.key, required this.state, required this.jobId, required this.workerName, required this.price, required this.fee,
+      this.urgentFee = 0, this.discount = 0, this.payment});
   final AppState state;
   final String jobId, workerName;
   final num price, fee;
@@ -32,6 +34,10 @@ class PaymentScreen extends StatefulWidget {
   final num urgentFee;
   /// Referral discount (rupees) already applied by the server; the platform absorbs it.
   final num discount;
+
+  /// The server's payment view (fee model v2): worker price, Govt GST on work, BuildCrew fee, offer, GST on the fee,
+  /// card charge preview. When given, every line and the total come from it (the server is authoritative).
+  final Json? payment;
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
 }
@@ -171,7 +177,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final total = widget.price + widget.fee + widget.urgentFee - widget.discount;
+    final pv = widget.payment;
+    final card = _method == 'card';
+    // v2: the server's breakdown (GST on top, offer, card charge); without it the old simple sum (older server answers).
+    final total = pv != null ? payTotal(pv, card: card) : widget.price + widget.fee + widget.urgentFee - widget.discount;
+    final cardExtra = pv != null ? ((pv['card_charge_if_card_inr'] as num?) ?? 0) : 0;
     Widget method(String id, IconData icon, String title, String sub) {
       final on = _method == id;
       return Padding(
@@ -216,12 +226,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
             const SizedBox(height: 4),
             Text(inr(total), style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.w700, fontFeatures: BC.tabular)),
             const SizedBox(height: 12),
-            _row(l.workerPrice, inr(widget.price)),
-            _row(l.platformFee, inr(widget.fee)),
-            if (widget.urgentFee > 0) _row(l.f1UrgentFeeLabel, inr(widget.urgentFee)),
-            if (widget.discount > 0) _row(l.f2ReferralDiscount, '- ${inr(widget.discount)}'),
+            if (pv != null)
+              ...feeLines(l, pv, card: card, color: Colors.white)
+            else ...[
+              _row(l.workerPrice, inr(widget.price)),
+              _row(l.platformFee, inr(widget.fee)),
+              if (widget.urgentFee > 0) _row(l.f1UrgentFeeLabel, inr(widget.urgentFee)),
+              if (widget.discount > 0) _row(l.f2ReferralDiscount, '- ${inr(widget.discount)}'),
+            ],
           ]),
         ),
+        if (pv != null) ...[
+          const SizedBox(height: 10),
+          Text(l.mFeeNote, style: const TextStyle(color: BC.inkSoft, fontSize: 13, height: 1.35)),
+        ],
         const SizedBox(height: 16),
         InfoBanner(icon: Icons.verified_user_rounded, color: BC.money, text: l.escrowExplain),
         const SizedBox(height: 12),
@@ -229,9 +247,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
         const SizedBox(height: 20),
         Text(l.choosePaymentMethod, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 10),
-        method('upi', Icons.qr_code_2_rounded, l.payUpi, l.payUpiSub),
-        method('card', Icons.credit_card_rounded, l.payCard, l.paySecurePage),
-        method('netbanking', Icons.account_balance_rounded, l.payNetbanking, l.paySecurePage),
+        // UPI first and preselected: no extra charge. Card shows its "Payment charges" BEFORE paying.
+        method('upi', Icons.qr_code_2_rounded, l.payUpi, '${l.mNoExtraCharge} · ${l.payUpiSub}'),
+        method('card', Icons.credit_card_rounded, l.payCard, cardExtra > 0 ? l.mCardExtra(inr(cardExtra)) : l.paySecurePage),
+        if (pv == null) method('netbanking', Icons.account_balance_rounded, l.payNetbanking, l.paySecurePage),
         const SizedBox(height: 8),
         Row(children: [
           const Icon(Icons.lock_rounded, size: 16, color: BC.inkSoft),
@@ -336,16 +355,23 @@ class ReceiptScreen extends StatelessWidget {
     final escrow = payment['escrow_state'] as String;
     String date(String? iso) => humanDateTime(l, iso) ?? '—';
 
-    // the urgent fee is part of platform_fee_inr; a refunded payment has no fee left, so nothing is split out of it then
-    final urgentPart = ((payment['urgent_fee_inr'] as num?) ?? 0) <= (payment['platform_fee_inr'] as num) ? ((payment['urgent_fee_inr'] as num?) ?? 0) : 0;
+    num n(String k) => (payment[k] as num?) ?? 0;
+    final v2 = payment.containsKey('fee_gst_inr'); // fee model v2: the fee is shown before GST, GST on its own line
+    // old answers: the urgent fee was part of platform_fee_inr (a refunded payment has no fee left, so nothing is split out of it then)
+    final urgentPart = v2 ? n('urgent_fee_inr') : (n('urgent_fee_inr') <= n('platform_fee_inr') ? n('urgent_fee_inr') : 0);
     final method = switch (payment['method']) { 'card' => l.payCard, 'netbanking' => l.payNetbanking, 'upi' => l.payUpi, _ => '—' };
     final rows = [
       (l.workerLabel, workerName),
       if (trades.isNotEmpty) (l.workLabel, trades.map((t) => tradeLabel(l, t)).toSet().join(', ')),
       (l.workerPrice, inr(payment['worker_payout_inr'] as num)),
-      (l.platformFee, inr((payment['platform_fee_inr'] as num) - urgentPart)),
+      if (n('labour_gst_inr') > 0) (l.mGovtGstOnWork, inr(n('labour_gst_inr'))),
+      if (v2) (l.mPlatformFee, inr(payment['base_fee_inr'] as num? ?? n('platform_fee_inr')))
+      else (l.platformFee, inr(n('platform_fee_inr') - urgentPart)),
+      if (n('offer_discount_inr') > 0) (offerLabel(l, payment['offer_code'] as String?), '- ${inr(n('offer_discount_inr'))}'),
+      if (n('fee_gst_inr') > 0) (l.mFeeGst, inr(n('fee_gst_inr'))),
       if (urgentPart > 0) (l.f1UrgentFeeLabel, inr(urgentPart)),
       if (((payment['referral_discount_inr'] as num?) ?? 0) > 0) (l.f2ReferralDiscount, '- ${inr(payment['referral_discount_inr'] as num)}'),
+      if (n('card_charge_inr') > 0) (l.mPaymentCharges, inr(n('card_charge_inr'))),
       (l.totalPaid, inr(payment['amount_inr'] as num)),
       if ((payment['refund_inr'] as num? ?? 0) > 0) (l.refunded, inr(payment['refund_inr'] as num)),
       (l.paymentMethod, method),

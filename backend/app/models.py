@@ -94,6 +94,8 @@ class WorkerProfile(Base):
     police_decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     police_note: Mapped[str | None] = mapped_column(String(300))
     refix_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # warranty re-fix visits owed
+    # Optional GSTIN: a GST-registered worker charges his own GST, so the platform adds no "Govt GST on work" for him
+    gstin: Mapped[str | None] = mapped_column(String(15))
 
     user: Mapped[User] = relationship(back_populates="worker_profile")
 
@@ -140,6 +142,9 @@ class Job(Base):
     urgent_lapsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set when the customer edits the job before a hire (domain/job_edit.py); quotes older than this show "Job changed after your quote".
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Team jobs only: escrow (wages paid via BuildCrew UPI) | cash (contractor pays wages himself; only fees go through
+    # the prepaid fee wallet, see domain/cash.py). Homeowner jobs are always escrow.
+    wage_mode: Mapped[str] = mapped_column(String(8), default="escrow", server_default="escrow")
 
     work_items: Mapped[list["WorkItem"]] = relationship(back_populates="job", order_by="WorkItem.sort_order",
                                                         cascade="all, delete-orphan")
@@ -326,6 +331,18 @@ class Payment(Base):
     created_at: Mapped[datetime] = _created()  # when the customer accepted the quote (pay-on-time score)
     # Referral discount: BuildCrew absorbs it. `amount_paise` is what the customer pays AFTER it; the worker payout is untouched.
     referral_discount_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Fee model v2 (domain/fees.py). amount = labour + labour_gst + (base_fee - offer) + fee_gst + urgent - referral + card.
+    # platform_fee_paise = base_fee - offer (the fee actually earned, GST excluded).
+    labour_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")      # worker's price (100% his)
+    days: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
+    base_fee_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")    # per worker + per extra day
+    offer_code: Mapped[str | None] = mapped_column(String(20))   # first_booking | second_booking | contractor_trial
+    offer_discount_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    fee_gst_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")     # 18% on the platform fee
+    # "Govt GST on work": 18% on the labour of a gst_on_labour trade, collected by BuildCrew as e-commerce operator
+    # (CGST s.9(5)) when the worker has no GSTIN. A platform LIABILITY (remitted to govt), never revenue.
+    labour_gst_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    card_charge_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # "Payment charges" (card only)
 
 
 class Payout(Base):  # addition: worker withdrawals of released earnings to UPI
@@ -363,6 +380,7 @@ class Dispute(Base):
     reason: Mapped[str] = mapped_column(Text)
     evidence_refs: Mapped[list[str]] = mapped_column(ARRAY(String(500)), default=list)
     status: Mapped[DisputeStatus] = mapped_column(_enum(DisputeStatus), default=DisputeStatus.open)
+    kind: Mapped[str] = mapped_column(String(14), default="work", server_default="work")  # work | cash_unpaid ("Nahi mila")
     resolution: Mapped[str | None] = mapped_column(Text)
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -532,3 +550,74 @@ class WorkerJobMark(Base):
     kind: Mapped[str] = mapped_column(String(8))  # hidden | saved
     reason: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = _created()
+
+
+class CityConfig(Base):
+    """Per-city fees + minimum daily wages (Fair Wage Shield). Admin-editable; the `default` row covers every other city.
+    Fees are PAISE, wages RUPEES per 8-hour day (they feed domain/pricing.py, which works in rupees)."""
+    __tablename__ = "city_configs"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)   # lower-case city key: delhi | gurgaon | default ...
+    display_name: Mapped[str] = mapped_column(String(60))
+    state_code: Mapped[str | None] = mapped_column(String(2))        # GST state code: DL=07, HR=06, UP=09, PB=03
+    fee_per_worker_paise: Mapped[int] = mapped_column(BigInteger)
+    fee_per_day_paise: Mapped[int] = mapped_column(BigInteger)
+    min_wage_unskilled_inr: Mapped[int] = mapped_column(Integer)
+    min_wage_semi_skilled_inr: Mapped[int] = mapped_column(Integer)
+    min_wage_skilled_inr: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str | None] = mapped_column(String(200))            # e.g. "placeholder - confirm"
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class TradeSetting(Base):
+    """Per-trade tax flags. gst_on_labour: the platform adds 18% "Govt GST on work" on this trade's labour (pending CA confirmation)."""
+    __tablename__ = "trade_settings"
+    trade: Mapped[str] = mapped_column(String(20), primary_key=True)
+    gst_on_labour: Mapped[bool] = mapped_column(Boolean, default=False)
+    note: Mapped[str | None] = mapped_column(String(200))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class FeeWallet(Base):
+    """Contractor's prepaid fee wallet (cash-wage team jobs): platform fees are debited from it, wages never touch it."""
+    __tablename__ = "fee_wallets"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    balance_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class WalletTxn(Base):
+    """Fee wallet ledger. amount_paise is SIGNED (top-up +, fee -). kind: topup | hire_fee | day_fee.
+    For fees: fee_paise + gst_paise = -amount_paise (offer_paise = what a launch offer waived). status: pending (top-up
+    awaiting Razorpay) | done. Day fees are unique per (assignment, day): a replayed check-in never charges twice."""
+    __tablename__ = "wallet_txns"
+    __table_args__ = (Index("uq_wallet_day_fee", "assignment_id", "kind", "day", unique=True,
+                            postgresql_where=text("kind IN ('hire_fee', 'day_fee')")),)
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    amount_paise: Mapped[int] = mapped_column(BigInteger)
+    fee_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    gst_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    offer_code: Mapped[str | None] = mapped_column(String(20))
+    offer_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    assignment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assignments.id", ondelete="SET NULL"))
+    day: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(8), default="done", server_default="done")
+    ref: Mapped[str | None] = mapped_column(String(80))           # Razorpay order id (top-ups)
+    created_at: Mapped[datetime] = _created()
+
+
+class WageConfirm(Base):
+    """Cash-wage team jobs: the worker answers "Did you get paid Rs X?" per worked day. not_paid opens a cash_unpaid
+    complaint (Dispute) that lowers the contractor's pays-on-time score."""
+    __tablename__ = "wage_confirms"
+    __table_args__ = (UniqueConstraint("assignment_id", "day", name="uq_wage_confirm_day"),)
+    id: Mapped[uuid.UUID] = _pk()
+    assignment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    amount_paise: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(8))   # paid | not_paid
+    dispute_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("disputes.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

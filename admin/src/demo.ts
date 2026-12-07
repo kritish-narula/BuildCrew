@@ -108,6 +108,7 @@ db.disputes = [{
 }];
 
 import { setupV2 } from "./demo_v2";
+import { handleMoney, moneyKpis } from "./demo_money";
 const v2 = setupV2({ db, ph, ago, wsum, item, job, bid, pay, syncPay: (j: J) => syncPay(j) });
 
 const kpis = () => {
@@ -123,6 +124,7 @@ const kpis = () => {
     pending_bids: db.jobs.flatMap((j: J) => j.bids).filter((b: J) => b.status === "pending").length,
     kyc_pending: db.workers.filter((w: J) => w.aadhaar === "pending" || w.pan === "pending").length,
     police_pending: db.workers.filter((w: J) => w.police_status === "pending").length, jobs_by_status: by,
+    ...moneyKpis,
   };
 };
 
@@ -141,6 +143,8 @@ export async function demoHandle(path: string, init: RequestInit): Promise<unkno
     if (body.code !== "123456") err("err.otp_invalid", "Wrong code. Please check the SMS and try again.");
     return { token: "demo-admin", user: { role: body.phone === "9000000001" ? "admin" : "customer" } };
   }
+  const rm = handleMoney(p, body, method);
+  if (rm !== undefined) return rm;
   const r2 = v2.handle(p, q, body, method);
   if (r2 !== undefined) return r2;
   if (p === "/admin/kpis") return kpis();

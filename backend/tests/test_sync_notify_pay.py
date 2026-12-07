@@ -178,7 +178,7 @@ def test_live_pay_flow_verify_webhook_idempotency_and_refund_on_cancel(monkeypat
     c, w, jid, asg = hire()
     # 1) /pay without a payment id returns Checkout params (never marks paid)
     co = client.post(f"/customer/jobs/{jid}/pay", headers=c, json={"method": "upi"}).json()
-    assert co["provider"] == "razorpay" and co["key_id"] == "rzp_test_k" and co["currency"] == "INR" and co["amount"] == 153000
+    assert co["provider"] == "razorpay" and co["key_id"] == "rzp_test_k" and co["currency"] == "INR" and co["amount"] == 180540
     order = co["order_id"]
     # 2) bad signature -> refused, still unpaid
     bad = client.post(f"/customer/jobs/{jid}/pay", headers=c, json={"method": "upi", "razorpay_payment_id": "pay_1", "razorpay_signature": "nope"})
@@ -194,7 +194,7 @@ def test_live_pay_flow_verify_webhook_idempotency_and_refund_on_cancel(monkeypat
     r = client.post(f"/customer/jobs/{jid}/cancel", headers=c)
     assert r.status_code == 200, r.text
     refunds = [x for x in calls if x[1] == "/v1/payments/pay_1/refund"]
-    assert len(refunds) == 1 and refunds[0][2]["amount"] == 153000
+    assert len(refunds) == 1 and refunds[0][2]["amount"] == 180540
     assert "refund_done" in kinds(c)
 
 

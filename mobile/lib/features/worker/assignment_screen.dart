@@ -15,6 +15,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
+import '../../widgets/money_widgets.dart';
 import '../../widgets/trust_widgets.dart';
 import '../common/chat.dart';
 import '../common/completion_ui.dart';
@@ -203,6 +204,17 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: BC.ink, content: Text(l.reportedSnack, style: const TextStyle(fontSize: 15, color: Colors.white))));
   }
 
+  /// "Paisa mila" / "Nahi mila" for one worked day on a cash site.
+  Future<void> _answerWage(String day, bool paid) async {
+    final l = L.of(context);
+    await _run(() => state.api.wageConfirm(widget.assignmentId, day, paid));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: paid ? BC.money : BC.ink,
+          content: Text(paid ? l.mPaisaSaved : l.mNahiMilaSent, style: const TextStyle(fontSize: 15, height: 1.4, color: Colors.white))));
+    }
+  }
+
   Future<void> _startJourney() => _run(() async {
         final p = await LocationService.get(context, precise: false);
         await state.api.startJourney(widget.assignmentId, p?.latitude, p?.longitude);
@@ -324,7 +336,9 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     final status = job['status'] as String;
     final pay = a['payment'] as Json?;
     final refix = a['kind'] == 'refix'; // free warranty visit: no escrow, no rating
-    final escrow = pay?['escrow_state'] as String? ?? (refix ? 'free' : 'created');
+    final cash = a['cash_payment'] == true; // cash site: the contractor pays wages himself, nothing waits for a payment
+    final escrow = pay?['escrow_state'] as String? ?? (refix ? 'free' : (cash ? 'cash' : 'created'));
+    final confirms = ((a['wage_confirms'] as List?) ?? const []).cast<Map>().map((e) => e.cast<String, dynamic>()).toList();
     final codeState = a['start_code_state'] as String?;
     final att = (a['attendance'] as List).cast<Json>();
     final open = att.where((x) => x['out'] == null).isNotEmpty;
@@ -446,6 +460,8 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       );
     } else if (refix && status == 'completed') {
       next = step(icon: Icons.build_circle_rounded, color: BC.money, title: l.refixDoneTitle, sub: l.refixDoneSub);
+    } else if (cash) {
+      next = step(icon: Icons.payments_outlined, color: BC.money, title: l.mCashWagesTitle, sub: l.mYouGet100Sub);
     } else if (status == 'completed' && escrow == 'held') {
       next = step(icon: Icons.star_half_rounded, color: BC.brand, title: l.waitingForRating, sub: l.speechHeld(inr(pay?['worker_payout_inr'] as num?)));
     } else {
@@ -463,6 +479,18 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         const SizedBox(height: 12),
       ],
       next,
+      // Cash site: "Did you get paid ₹X?" for every worked day not answered yet (and a "Nahi mila" can still become "Paisa mila")
+      for (final c in confirms.where((c) => c['status'] != 'paid')) ...[
+        const SizedBox(height: 12),
+        PaisaMilaPrompt(confirm: c, busy: _busy, onAnswer: (paid) => _answerWage(c['day'] as String, paid)),
+      ],
+      if (!refix) ...[
+        const SizedBox(height: 12),
+        const PriceLockedLine(),
+        const SizedBox(height: 8),
+        YouGet100Banner(amount: a['price_inr'] as num),
+        if (cash || job['insured'] == true) ...[const SizedBox(height: 8), MoneyTags(cash: cash, insured: job['insured'] == true)],
+      ],
       if (a['rework_open'] == true && a['rework'] is Map) ...[const SizedBox(height: 12), _ReworkCard(rework: (a['rework'] as Map).cast<String, dynamic>(), round: (a['rework_count'] as num?)?.toInt() ?? 1, total: (((a['rework_count'] as num?) ?? 0) + ((a['rework_left'] as num?) ?? 0)).toInt())],
       if (status == 'completed' && a['auto_confirmed'] == true && escrow == 'released') ...[const SizedBox(height: 12), InfoBanner(icon: Icons.timer_rounded, color: BC.money, text: l.autoPaidWorker)],
       const SizedBox(height: 12),

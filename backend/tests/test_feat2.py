@@ -305,10 +305,13 @@ def test_customer_referral_discount_and_credit():
     worker = tok("9200000003")
     jid = post_job(new_h)
     acc = hire(new_h, worker, jid, 1500)
-    assert acc["payment"]["amount_inr"] == 1530 - 100 and acc["payment"]["referral_discount_inr"] == 100
+    # plumber Rs 1500: quote + Govt GST on work 270 + fee 30 + fee GST 5.40; the Rs 100 referral beats the first-booking
+    # offer (Rs 30 fee waiver) - offers never stack with a referral, the larger one applies
+    assert acc["payment"]["amount_inr"] == 1805.4 - 100 and acc["payment"]["referral_discount_inr"] == 100
+    assert acc["payment"]["offer_code"] is None and acc["payment"]["offer_discount_inr"] == 0
     assert client.get("/me/referral", headers=new_h).json()["pending_credit_inr"] == 0  # reserved on this payment
     paid = pay(new_h, jid)
-    assert paid["amount_inr"] == 1430 and paid["worker_payout_inr"] == 1500  # worker unaffected; platform absorbs
+    assert paid["amount_inr"] == 1705.4 and paid["worker_payout_inr"] == 1500  # worker unaffected; platform absorbs
     # referrer: nothing until the friend's job completes
     assert client.get("/me/referral", headers=ref_h).json()["pending_credit_inr"] == 0
     finish(new_h, worker, jid, acc["assignment_id"])
@@ -317,9 +320,9 @@ def test_customer_referral_discount_and_credit():
     # referrer's next job gets 100 off, and only one job
     jid2 = post_job(ref_h)
     acc2 = hire(ref_h, worker, jid2, 1000)
-    assert acc2["payment"]["amount_inr"] == 930
+    assert acc2["payment"]["amount_inr"] == 1000 + 180 + 35.4 - 100
     jid3 = post_job(ref_h)
-    assert hire(ref_h, tok("9200000004"), jid3, 1000)["payment"]["amount_inr"] == 1030
+    assert hire(ref_h, tok("9200000004"), jid3, 1000)["payment"]["amount_inr"] == 1000 + 180 + 35.4  # not a first booking
     # ending the unpaid hire hands the credit back
     client.post(f"/customer/jobs/{jid2}/cancel", headers=ref_h)
     assert client.get("/me/referral", headers=ref_h).json()["pending_credit_inr"] == 100
@@ -364,14 +367,17 @@ def test_single_job_bill_numbers_totals_and_gst():
     assert r.status_code == 409 and r.json()["error"]["code"] == "err.bill_not_ready"  # unpaid
     pay(cust, jid)
     b = client.get(f"/customer/jobs/{jid}/bill", headers=cust).json()
-    assert b["bill_no"].startswith("BC-") and b["scope"] == "job" and b["total_paise"] == 153000
+    # plumber (gst_on_labour trade, worker without GSTIN): labour + Govt GST on work + fee + 18% GST on the fee (exclusive)
+    assert b["bill_no"].startswith("BC-") and b["scope"] == "job" and b["total_paise"] == 150000 + 27000 + 3000 + 540
     assert b["labour_paise"] == 150000 and b["platform_fee_paise"] == 3000 and b["discount_paise"] == 0
-    assert b["gst"]["type"] == "cgst_sgst" and b["gst"]["taxable_paise"] + b["gst"]["cgst_paise"] + b["gst"]["sgst_paise"] == 3000
-    assert b["gst"]["base_paise"] == 3000, "GST only on the platform fee, never on labour"
+    assert b["labour_gst_paise"] == 27000 and b["fee_gst_paise"] == 540 and b["gst"]["inclusive"] is False
+    assert b["gst"]["type"] == "cgst_sgst" and b["gst"]["cgst_paise"] == 270 and b["gst"]["sgst_paise"] == 270
+    assert b["gst"]["fee_taxable_paise"] == 3000 and b["gst"]["labour_gst"]["cgst_paise"] + b["gst"]["labour_gst"]["sgst_paise"] == 27000
+    assert [l["kind"] for l in b["lines"]] == ["labour", "labour_gst", "platform_fee", "fee_gst"]
     assert sum(l["amount_paise"] for l in b["lines"]) == b["total_paise"]
     assert b["lines"][0]["kind"] == "labour" and b["lines"][0]["unit"] == "job" and b["lines"][0]["worker"].startswith("Imran")
     assert b["verify_url"].endswith("/" + b["bill_no"]) and b["site_address"] == "B-402 Wakad, Pune"
-    assert "not GST-registered" in b["note"]
+    assert "Govt GST on work" in b["note"]
     # same number every time; next job gets the next number
     assert client.get(f"/customer/jobs/{jid}/bill", headers=cust).json()["bill_no"] == b["bill_no"]
     jid2 = post_job(cust)
@@ -397,9 +403,10 @@ def test_bill_shows_referral_discount_line_and_balances():
     hire(new_h, tok("9200000003"), jid, 1000)
     pay(new_h, jid)
     b = client.get(f"/customer/jobs/{jid}/bill", headers=new_h).json()
-    assert b["discount_paise"] == 10000 and b["total_paise"] == 100000 + 3000 - 10000
-    assert [l["kind"] for l in b["lines"]] == ["labour", "platform_fee", "discount"] and b["lines"][2]["amount_paise"] == -10000
-    assert b["labour_paise"] + b["platform_fee_paise"] - b["discount_paise"] == b["total_paise"]
+    assert b["discount_paise"] == 10000 and b["total_paise"] == 100000 + 18000 + 3000 + 540 - 10000
+    assert [l["kind"] for l in b["lines"]] == ["labour", "labour_gst", "platform_fee", "fee_gst", "discount"]
+    assert b["lines"][4]["amount_paise"] == -10000
+    assert b["labour_paise"] + b["labour_gst_paise"] + b["platform_fee_paise"] + b["fee_gst_paise"] - b["discount_paise"] == b["total_paise"]
     assert b["gst"]["base_paise"] == 3000  # tax is on the full fee; the discount is BuildCrew's cost
 
 
@@ -410,7 +417,11 @@ def test_igst_when_customer_gstin_is_from_another_state():
     hire(h, tok("9200000003"), jid, 1000)
     pay(h, jid)
     b = client.get(f"/customer/jobs/{jid}/bill", headers=h).json()
-    assert b["gst"]["type"] == "igst" and b["gst"]["cgst_paise"] == 0 and b["gst"]["igst_paise"] == 458
+    # a brand-new account: first booking -> the Rs 30 fee is waived (offer line), so no fee GST; Govt GST on work is IGST
+    assert b["gst"]["type"] == "igst" and b["gst"]["cgst_paise"] == 0 and b["gst"]["igst_paise"] == 0 and b["offer_paise"] == 3000
+    assert b["gst"]["labour_gst"]["igst_paise"] == 18000 and b["gst"]["labour_gst"]["cgst_paise"] == 0
+    assert [l["kind"] for l in b["lines"]] == ["labour", "labour_gst", "platform_fee", "offer"]
+    assert b["lines"][3]["description"] == "First booking offer" and b["total_paise"] == 100000 + 18000
     assert b["customer"]["gstin"] == "07AAACG2115R1ZN" and b["customer"]["business"] == "Delhi Builders"
 
 
@@ -432,14 +443,17 @@ def test_team_site_consolidated_and_per_worker_bill():
     assert client.get(f"/customer/jobs/{jid}/bill", headers=anil).status_code == 409
     assert client.post(f"/customer/jobs/{jid}/pay", headers=anil, json={"method": "upi"}).status_code == 200
     b = client.get(f"/customer/jobs/{jid}/bill", headers=anil).json()
-    assert b["scope"] == "team_site" and b["labour_paise"] == 1000 * 3 * 100 + 800 * 2 * 100 and b["platform_fee_paise"] == 6000
+    # Anil's first team hire was < 7 days ago (seed): contractor trial -> every per-worker + per-day fee is waived
+    assert b["scope"] == "team_site" and b["labour_paise"] == 1000 * 3 * 100 + 800 * 2 * 100 and b["platform_fee_paise"] == 0
+    assert b["base_fee_paise"] == (3000 + 2 * 500) + (3000 + 1 * 500) and b["offer_paise"] == b["base_fee_paise"]
     labour = [l for l in b["lines"] if l["kind"] == "labour"]
     assert [(l["unit"], l["qty"], l["rate_paise"], l["amount_paise"]) for l in labour] == [("day", 3, 100000, 300000), ("day", 2, 80000, 160000)]
-    assert b["total_paise"] == 300000 + 160000 + 6000 and b["gst"]["base_paise"] == 6000
+    assert b["total_paise"] == 300000 + 160000 and b["fee_gst_paise"] == 0 and b["labour_gst_paise"] == 0  # mason/helper: no labour GST
+    assert [l["kind"] for l in b["lines"]][2:] == ["platform_fee", "offer"] and b["lines"][3]["description"] == "Contractor 7-day trial"
     assert b["customer"]["business"] == "Deshmukh Constructions" and b["customer"]["gstin"] == "27AABCD1234E1Z5"
     # per-worker settlement bill: own number, own totals
     w = client.get(f"/customer/jobs/{jid}/bill?assignment_id={asgs[1]}", headers=anil).json()
-    assert w["scope"] == "worker" and w["bill_no"] != b["bill_no"] and w["labour_paise"] == 160000 and w["platform_fee_paise"] == 3000
+    assert w["scope"] == "worker" and w["bill_no"] != b["bill_no"] and w["labour_paise"] == 160000 and w["base_fee_paise"] == 3500
     assert client.get(f"/customer/jobs/{jid}/bill?assignment_id={uuid.uuid4()}", headers=anil).status_code == 404
     # receipts carry what the app needs to ask for the right bill
     rows = [p for p in client.get("/customer/payments", headers=anil).json() if p["job_id"] == jid]

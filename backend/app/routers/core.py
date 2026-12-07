@@ -37,12 +37,25 @@ def trades(lang: str = "hi"):
 @meta.get("/config")
 def public_config():
     s = get_settings()
-    return {"platform_fee_flat_inr": s.platform_fee_flat_inr, "platform_take_rate_pct": s.platform_take_rate_pct,
+    return {"fee_per_worker_inr": s.fee_per_worker_inr, "fee_per_day_inr": s.fee_per_day_inr, "platform_take_rate_pct": 0,
+            "worker_keeps_pct": 100, "gst_rate_pct": s.gst_rate_pct, "fee_gst_exclusive": True, "card_charge_pct": s.card_charge_pct,
+            "offers": {"first_booking_cap_inr": s.offer_first_booking_cap_inr, "second_booking_inr": s.offer_second_booking_inr,
+                       "second_booking_days": s.offer_second_booking_days, "contractor_trial_days": s.contractor_trial_days},
+            "insurance": {"enabled": s.insurance_enabled, "partner_live": s.insurance_partner_live,
+                          "cover_inr": s.insurance_cover_inr, "pmsby_premium_inr": s.pmsby_premium_inr},
+            "wallet": {"min_inr": s.wallet_topup_min_inr, "max_inr": s.wallet_topup_max_inr, "chips_inr": [500, 1000, 2000]},
             "audio_max_seconds": s.audio_max_seconds, "audio_soft_prompt_seconds": s.audio_soft_prompt_seconds,
             "audio_target_kbps": s.audio_target_kbps, "kyc_l2_earnings_cap_inr": s.kyc_l2_earnings_cap_inr,
             "support_phone": s.support_phone, "urgent_fee_inr": s.urgent_fee_inr,
             "urgent_window_minutes": s.urgent_window_minutes, "urgent_quote_ttl_minutes": s.urgent_quote_ttl_minutes,
             "urgent_radius_km": s.urgent_radius_km}
+
+
+@meta.get("/city-config")
+def city_config(city: str | None = None, db: Session = Depends(get_db)):  # get_db refreshes the admin-edited rows
+    """Fees (per worker / per extra day, GST on top) + minimum daily wages for a city (unknown city -> default row)."""
+    from ..domain import cities
+    return cities.public_config(city)
 
 
 class TtsIn(BaseModel):

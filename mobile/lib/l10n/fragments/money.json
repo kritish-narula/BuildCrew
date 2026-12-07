@@ -1,0 +1,394 @@
+{
+  "mWorkerPrice": {
+    "en": "Worker's price",
+    "hi": "कारीगर का दाम",
+    "hinglish": "Karigar ka daam"
+  },
+  "mGovtGstOnWork": {
+    "en": "Govt GST on work (18%)",
+    "hi": "काम पर सरकारी GST (18%)",
+    "hinglish": "Kaam par sarkari GST (18%)"
+  },
+  "mPlatformFee": {
+    "en": "BuildCrew fee",
+    "hi": "BuildCrew फीस",
+    "hinglish": "BuildCrew fee"
+  },
+  "mFeeGst": {
+    "en": "GST 18% on BuildCrew fee",
+    "hi": "BuildCrew फीस पर 18% GST",
+    "hinglish": "BuildCrew fee par 18% GST"
+  },
+  "mOfferFirst": {
+    "en": "First booking offer",
+    "hi": "पहली बुकिंग ऑफ़र",
+    "hinglish": "Pehli booking offer"
+  },
+  "mOfferSecond": {
+    "en": "Second booking offer",
+    "hi": "दूसरी बुकिंग ऑफ़र",
+    "hinglish": "Doosri booking offer"
+  },
+  "mOfferTrial": {
+    "en": "Contractor 7-day trial",
+    "hi": "ठेकेदार 7 दिन फ़्री",
+    "hinglish": "Thekedar 7 din free"
+  },
+  "mPaymentCharges": {
+    "en": "Payment charges (card)",
+    "hi": "भुगतान शुल्क (कार्ड)",
+    "hinglish": "Payment charges (card)"
+  },
+  "mNoExtraCharge": {
+    "en": "No extra charge",
+    "hi": "कोई अतिरिक्त शुल्क नहीं",
+    "hinglish": "Koi extra charge nahi"
+  },
+  "mCardExtra": {
+    "placeholders": {
+      "amount": "String"
+    },
+    "en": "+{amount} payment charges",
+    "hi": "+{amount} भुगतान शुल्क",
+    "hinglish": "+{amount} payment charges"
+  },
+  "mFeeNote": {
+    "en": "The worker gets his full price. GST is added only on BuildCrew's fee (and, for some trades, Govt GST on work).",
+    "hi": "कारीगर को पूरा दाम मिलता है। GST सिर्फ़ BuildCrew फीस पर (और कुछ कामों पर सरकारी GST) जुड़ता है।",
+    "hinglish": "Karigar ko poora daam milta hai. GST sirf BuildCrew fee par (aur kuch kaam par sarkari GST) judta hai."
+  },
+  "mTotalToPay": {
+    "en": "Total to pay",
+    "hi": "कुल भुगतान",
+    "hinglish": "Kul payment"
+  },
+  "mFirstBookingBanner": {
+    "en": "First booking: no platform fee",
+    "hi": "पहली बुकिंग: कोई प्लेटफ़ॉर्म फीस नहीं",
+    "hinglish": "Pehli booking: koi platform fee nahi"
+  },
+  "mFirstBookingSub": {
+    "placeholders": {
+      "amount": "String"
+    },
+    "en": "BuildCrew fee waived, up to {amount}.",
+    "hi": "BuildCrew फीस माफ़, {amount} तक।",
+    "hinglish": "BuildCrew fee maaf, {amount} tak."
+  },
+  "mTrialBanner": {
+    "placeholders": {
+      "date": "String"
+    },
+    "en": "Contractor trial: no platform fees till {date}",
+    "hi": "ठेकेदार ट्रायल: {date} तक कोई प्लेटफ़ॉर्म फीस नहीं",
+    "hinglish": "Thekedar trial: {date} tak koi platform fee nahi"
+  },
+  "mYouGet100": {
+    "placeholders": {
+      "amount": "String"
+    },
+    "en": "You get 100% — {amount}",
+    "hi": "आपको पूरा 100% मिलेगा — {amount}",
+    "hinglish": "Aapko poora 100% milega — {amount}"
+  },
+  "mYouGet100Sub": {
+    "en": "BuildCrew takes no commission from you.",
+    "hi": "BuildCrew आपसे कोई कमीशन नहीं लेता।",
+    "hinglish": "BuildCrew aapse koi commission nahi leta."
+  },
+  "mPriceLocked": {
+    "en": "Price locked 🔒 — can't be changed at site",
+    "hi": "दाम पक्का 🔒 — साइट पर नहीं बदलेगा",
+    "hinglish": "Daam pakka 🔒 — site par nahi badlega"
+  },
+  "mCashTag": {
+    "en": "Cash payment",
+    "hi": "नकद भुगतान",
+    "hinglish": "Cash payment"
+  },
+  "mPaysDigitally": {
+    "en": "Pays digitally ✓",
+    "hi": "ऑनलाइन पैसे देता है ✓",
+    "hinglish": "Online paise deta hai ✓"
+  },
+  "mInsuredJob": {
+    "en": "Insured job 🛡",
+    "hi": "बीमा वाला काम 🛡",
+    "hinglish": "Bima wala kaam 🛡"
+  },
+  "mPaisaQuestion": {
+    "placeholders": {
+      "amount": "String",
+      "day": "String"
+    },
+    "en": "Did you get paid {amount} for {day}?",
+    "hi": "क्या आपको {day} के {amount} मिले?",
+    "hinglish": "Kya aapko {day} ke {amount} mile?"
+  },
+  "mPaisaMila": {
+    "en": "Paisa mila ✓",
+    "hi": "पैसा मिला ✓",
+    "hinglish": "Paisa mila ✓"
+  },
+  "mNahiMila": {
+    "en": "Nahi mila",
+    "hi": "नहीं मिला",
+    "hinglish": "Nahi mila"
+  },
+  "mPaisaSaved": {
+    "en": "Thank you. Saved.",
+    "hi": "धन्यवाद। सेव हो गया।",
+    "hinglish": "Dhanyavaad. Save ho gaya."
+  },
+  "mNahiMilaSent": {
+    "en": "BuildCrew support is told. We will call the contractor.",
+    "hi": "BuildCrew सहायता को बता दिया। हम ठेकेदार को फ़ोन करेंगे।",
+    "hinglish": "BuildCrew support ko bata diya. Hum thekedar ko phone karenge."
+  },
+  "mReportedUnpaid": {
+    "en": "You said: not paid",
+    "hi": "आपने कहा: पैसा नहीं मिला",
+    "hinglish": "Aapne kaha: paisa nahi mila"
+  },
+  "mCashWagesTitle": {
+    "en": "Cash wages",
+    "hi": "नकद मज़दूरी",
+    "hinglish": "Cash mazdoori"
+  },
+  "mInsuranceTitle": {
+    "en": "Insurance",
+    "hi": "बीमा",
+    "hinglish": "Bima"
+  },
+  "mInsuranceCover": {
+    "placeholders": {
+      "amount": "String"
+    },
+    "en": "Accident cover of {amount}",
+    "hi": "{amount} का दुर्घटना बीमा",
+    "hinglish": "{amount} ka accident bima"
+  },
+  "mInsuranceOnlyCheckin": {
+    "en": "You are covered only on days you check in through BuildCrew.",
+    "hi": "बीमा सिर्फ़ उन दिनों का है जब आप BuildCrew से हाज़िरी लगाते हैं।",
+    "hinglish": "Bima sirf un dino ka hai jab aap BuildCrew se hazri lagate hain."
+  },
+  "mInsuranceClaim": {
+    "placeholders": {
+      "phone": "String"
+    },
+    "en": "To claim, call or WhatsApp {phone}.",
+    "hi": "क्लेम के लिए {phone} पर फ़ोन या WhatsApp करें।",
+    "hinglish": "Claim ke liye {phone} par phone ya WhatsApp karein."
+  },
+  "mInsurancePending": {
+    "en": "Cover starts when our insurance partner goes live.",
+    "hi": "बीमा तब शुरू होगा जब हमारा बीमा साथी चालू होगा।",
+    "hinglish": "Bima tab shuru hoga jab hamara insurance partner chalu hoga."
+  },
+  "mInsuredDays": {
+    "placeholders": {
+      "n": "int"
+    },
+    "en": "{n, plural, =0{No insured days yet} =1{1 insured day so far} other{{n} insured days so far}}",
+    "hi": "अब तक {n} बीमा वाले दिन",
+    "hinglish": "Ab tak {n} bima wale din"
+  },
+  "mPmsbyTip": {
+    "placeholders": {
+      "amount": "String"
+    },
+    "en": "Tip: join PMSBY at your bank — government accident cover for just {amount} a year.",
+    "hi": "सलाह: बैंक में PMSBY से जुड़ें — सरकारी दुर्घटना बीमा, सिर्फ़ {amount} साल का।",
+    "hinglish": "Salah: bank mein PMSBY se judein — sarkari accident bima, sirf {amount} saal ka."
+  },
+  "mWorkerGstinTitle": {
+    "en": "Your GSTIN (optional)",
+    "hi": "आपका GSTIN (ज़रूरी नहीं)",
+    "hinglish": "Aapka GSTIN (zaroori nahi)"
+  },
+  "mWorkerGstinHelp": {
+    "en": "Only if you are GST-registered. Then BuildCrew adds no Govt GST on your work.",
+    "hi": "सिर्फ़ अगर आप GST में रजिस्टर हैं। तब BuildCrew आपके काम पर सरकारी GST नहीं जोड़ता।",
+    "hinglish": "Sirf agar aap GST mein registered hain. Tab BuildCrew aapke kaam par sarkari GST nahi jodta."
+  },
+  "mSave": {
+    "en": "Save",
+    "hi": "सेव करें",
+    "hinglish": "Save karein"
+  },
+  "mSaved": {
+    "en": "Saved",
+    "hi": "सेव हो गया",
+    "hinglish": "Save ho gaya"
+  },
+  "mPayWorkersHow": {
+    "en": "How will you pay the workers?",
+    "hi": "मज़दूरों को पैसे कैसे देंगे?",
+    "hinglish": "Mazdooron ko paise kaise denge?"
+  },
+  "mPayViaApp": {
+    "en": "Pay workers via BuildCrew (UPI)",
+    "hi": "BuildCrew से पैसे दें (UPI)",
+    "hinglish": "BuildCrew se paise dein (UPI)"
+  },
+  "mPayViaAppSub": {
+    "en": "Money is held safely and paid after your rating. Workers see \"Pays digitally ✓\".",
+    "hi": "पैसा सुरक्षित रहता है, रेटिंग के बाद मिलता है। मज़दूर देखते हैं \"ऑनलाइन पैसे देता है ✓\"।",
+    "hinglish": "Paisa safe rehta hai, rating ke baad milta hai. Mazdoor dekhte hain \"Online paise deta hai ✓\"."
+  },
+  "mPayCash": {
+    "en": "Pay workers in cash myself",
+    "hi": "मैं खुद नकद पैसे दूँगा",
+    "hinglish": "Main khud cash paise doonga"
+  },
+  "mPayCashSub": {
+    "placeholders": {
+      "fee": "String",
+      "day": "String"
+    },
+    "en": "Only BuildCrew fees from your fee wallet: {fee} per worker, {day} per extra day (+GST).",
+    "hi": "सिर्फ़ BuildCrew फीस आपके फीस वॉलेट से: हर मज़दूर {fee}, हर अगले दिन {day} (+GST)।",
+    "hinglish": "Sirf BuildCrew fee aapke fee wallet se: har mazdoor {fee}, har agle din {day} (+GST)."
+  },
+  "mCashBlocked": {
+    "en": "Cash is paused: workers reported unpaid wages.",
+    "hi": "नकद रुका है: मज़दूरों ने कहा पैसा नहीं मिला।",
+    "hinglish": "Cash ruka hai: mazdooron ne kaha paisa nahi mila."
+  },
+  "mFeeWallet": {
+    "en": "Fee wallet",
+    "hi": "फीस वॉलेट",
+    "hinglish": "Fee wallet"
+  },
+  "mWalletBalance": {
+    "en": "Balance",
+    "hi": "बैलेंस",
+    "hinglish": "Balance"
+  },
+  "mTopUp": {
+    "en": "Top up",
+    "hi": "पैसे डालें",
+    "hinglish": "Top up"
+  },
+  "mTopUpTitle": {
+    "en": "Top up your fee wallet",
+    "hi": "फीस वॉलेट में पैसे डालें",
+    "hinglish": "Fee wallet top up karein"
+  },
+  "mTopUpOther": {
+    "en": "Other amount (₹)",
+    "hi": "दूसरी रकम (₹)",
+    "hinglish": "Doosri rakam (₹)"
+  },
+  "mTopUpAmount": {
+    "placeholders": {
+      "amount": "String"
+    },
+    "en": "Add {amount}",
+    "hi": "{amount} डालें",
+    "hinglish": "{amount} daalein"
+  },
+  "mWalletExplain": {
+    "en": "You pay wages in cash. Only BuildCrew fees come from this wallet: the hire fee when a worker is confirmed, then a day fee at each later check-in. Every checked-in day is insured.",
+    "hi": "मज़दूरी आप नकद देते हैं। इस वॉलेट से सिर्फ़ BuildCrew फीस कटती है: मज़दूर पक्का होने पर भर्ती फीस, फिर हर अगली हाज़िरी पर दिन की फीस। हर हाज़िरी वाला दिन बीमा वाला है।",
+    "hinglish": "Mazdoori aap cash dete hain. Is wallet se sirf BuildCrew fee katti hai: mazdoor pakka hone par hire fee, phir har agli hazri par din ki fee. Har hazri wala din bima wala hai."
+  },
+  "mLedgerTitle": {
+    "en": "Fee history",
+    "hi": "फीस का हिसाब",
+    "hinglish": "Fee ka hisaab"
+  },
+  "mLedgerEmpty": {
+    "en": "No entries yet",
+    "hi": "अभी कोई एंट्री नहीं",
+    "hinglish": "Abhi koi entry nahi"
+  },
+  "mLedgerTopup": {
+    "en": "Top-up",
+    "hi": "पैसे डाले",
+    "hinglish": "Top-up"
+  },
+  "mLedgerHireFee": {
+    "en": "Hire fee",
+    "hi": "भर्ती फीस",
+    "hinglish": "Hire fee"
+  },
+  "mLedgerDayFee": {
+    "en": "Day fee",
+    "hi": "दिन की फीस",
+    "hinglish": "Din ki fee"
+  },
+  "mLedgerWaived": {
+    "en": "Waived (trial)",
+    "hi": "माफ़ (ट्रायल)",
+    "hinglish": "Maaf (trial)"
+  },
+  "mFeePlusGst": {
+    "placeholders": {
+      "fee": "String",
+      "gst": "String"
+    },
+    "en": "Fee {fee} + GST {gst}",
+    "hi": "फीस {fee} + GST {gst}",
+    "hinglish": "Fee {fee} + GST {gst}"
+  },
+  "mMarkPresent": {
+    "en": "Mark present",
+    "hi": "हाज़िर लगाएँ",
+    "hinglish": "Hazir lagayein"
+  },
+  "mHireFeeLine": {
+    "placeholders": {
+      "amount": "String"
+    },
+    "en": "Hire fee per worker: {amount} (incl. GST)",
+    "hi": "हर मज़दूर की भर्ती फीस: {amount} (GST सहित)",
+    "hinglish": "Har mazdoor ki hire fee: {amount} (GST ke saath)"
+  },
+  "mSortBestMatch": {
+    "en": "Best match",
+    "hi": "सबसे सही",
+    "hinglish": "Best match"
+  },
+  "mSortLowest": {
+    "en": "Lowest price",
+    "hi": "सबसे कम दाम",
+    "hinglish": "Sabse kam daam"
+  },
+  "mErrWalletLow": {
+    "en": "Top up your fee wallet to continue.",
+    "hi": "आगे बढ़ने के लिए फीस वॉलेट में पैसे डालें।",
+    "hinglish": "Aage badhne ke liye fee wallet top up karein."
+  },
+  "mErrSiteWalletLow": {
+    "en": "The contractor must top up their BuildCrew fee wallet before today's check-in. Please tell them.",
+    "hi": "आज की हाज़िरी से पहले ठेकेदार को BuildCrew फीस वॉलेट में पैसे डालने होंगे। कृपया उन्हें बताएं।",
+    "hinglish": "Aaj ki hazri se pehle thekedar ko BuildCrew fee wallet top up karna hoga. Unhe batayein."
+  },
+  "mErrCashBlocked": {
+    "en": "Cash hiring is paused: workers reported unpaid wages. Pay them, or pay through BuildCrew.",
+    "hi": "नकद भर्ती रुकी है: मज़दूरों ने कहा पैसा नहीं मिला। उन्हें पैसे दें, या BuildCrew से भुगतान करें।",
+    "hinglish": "Cash hiring ruki hai: mazdooron ne kaha paisa nahi mila. Unhe paise dein, ya BuildCrew se pay karein."
+  },
+  "mErrWageModeLocked": {
+    "en": "Payment mode can't be changed now: money has already moved for this site.",
+    "hi": "भुगतान का तरीका अब नहीं बदल सकता: इस साइट का पैसा पहले ही जा चुका है।",
+    "hinglish": "Payment ka tareeka ab nahi badal sakta: is site ka paisa pehle hi ja chuka hai."
+  },
+  "mErrCashNoEscrow": {
+    "en": "You pay these workers in cash. Only fees are paid, from your fee wallet.",
+    "hi": "आप इन मज़दूरों को नकद देते हैं। सिर्फ़ फीस आपके फीस वॉलेट से जाती है।",
+    "hinglish": "Aap in mazdooron ko cash dete hain. Sirf fee aapke fee wallet se jaati hai."
+  },
+  "mErrTopupRange": {
+    "en": "Top up between ₹100 and ₹50,000.",
+    "hi": "₹100 से ₹50,000 के बीच पैसे डालें।",
+    "hinglish": "₹100 se ₹50,000 ke beech top up karein."
+  },
+  "mErrGstinInvalid": {
+    "en": "GSTIN must be 15 characters, like 07ABCDE1234F1Z5.",
+    "hi": "GSTIN 15 अक्षरों का होना चाहिए, जैसे 07ABCDE1234F1Z5।",
+    "hinglish": "GSTIN 15 akshar ka hona chahiye, jaise 07ABCDE1234F1Z5."
+  }
+}

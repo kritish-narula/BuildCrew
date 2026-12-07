@@ -138,5 +138,13 @@
  "notif.job_edited.title": "Job updated",
  "notif.job_edited.body": "{name} updated the job — check before your price stands.",
  "err.job_not_editable": "This job can no longer be edited. Edits are only possible before a worker is hired.",
- "err.prefs_invalid": "Unknown notification setting."
+ "err.prefs_invalid": "Unknown notification setting.",
+ "err.wallet_low": "Your fee wallet has ₹{balance}. ₹{need} is needed. Top up your fee wallet.",
+ "err.site_wallet_low": "The contractor must top up their BuildCrew fee wallet before today's check-in. Please tell them.",
+ "err.wallet_topup_range": "Top up between ₹{min} and ₹{max}.",
+ "err.cash_blocked": "Cash hiring is paused: {count} workers reported unpaid wages. Pay them, or pay through BuildCrew.",
+ "err.wage_mode_locked": "Payment mode can't be changed now: money has already moved for this site.",
+ "err.cash_job_no_escrow": "You pay these workers in cash. Only fees are paid, from your fee wallet.",
+ "notif.wage_unpaid.title": "Worker says wage not paid",
+ "notif.wage_unpaid.body": "{name} says the ₹{amount} wage was not paid. Please pay today."
 }

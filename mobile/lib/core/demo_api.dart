@@ -10,9 +10,11 @@ import 'connectivity.dart';
 import 'feat2_logic.dart';
 import 'imp2_logic.dart';
 import 'location.dart';
+import 'money.dart';
 import 'routing.dart';
 
 part 'demo_feat2.dart';
+part 'demo_money.dart';
 part 'demo_imp1.dart';
 part 'demo_imp2.dart';
 
@@ -48,7 +50,8 @@ class DemoApi implements Api {
 
   DemoApi();
 
-  static const _key = 'demo_db_v6'; // v6: urgent jobs, customer reliability baseline
+  static const _key = 'demo_db_v7'; // v7: money v2 (per-worker + per-day city fees, GST on top, offers, fee wallet)
+  /// Default-city platform fee per worker (rupees). Real fees: MoneyRules.baseFee(days, city) + 18% GST (see demo_money.dart).
   static const fee = 30;
   /// Urgent / same-day jobs (mirror of backend config URGENT_FEE / URGENT_WINDOW_MINUTES / URGENT_QUOTE_TTL_MINUTES / URGENT_RADIUS_KM).
   static const urgentFee = 49;
@@ -128,6 +131,26 @@ class DemoApi implements Api {
   @override
   Future<Json> setBillingDetails({String? businessName, String? gstin, String? billingAddress}) =>
       _f2SetBillingDetails(businessName: businessName, gstin: gstin, billingAddress: billingAddress);
+
+  // ---------------------------------------------------------------- money v2: city fees, offers, fee wallet, cash sites (see demo_money.dart)
+  @override
+  Future<Json> cityConfig(String? city) => _mCityConfig(city);
+  @override
+  Future<Json> customerOffers() => _mOffers();
+  @override
+  Future<Json> feeWallet() => _mWallet();
+  @override
+  Future<Json> topupWallet(int amountInr) => _mTopup(amountInr);
+  @override
+  Future<Json> topupWalletVerify({required String orderId, required String paymentId, required String signature}) => _mWallet();
+  @override
+  Future<Json> setWageMode(String jobId, String mode) => _mSetWageMode(jobId, mode);
+  @override
+  Future<Json> markPresent(String jobId, String assignmentId) => _mMarkPresent(jobId, assignmentId);
+  @override
+  Future<Json> wageConfirm(String assignmentId, String day, bool paid) => _mWageConfirm(assignmentId, day, paid);
+  @override
+  Future<Json> setWorkerGstin(String gstin) => _mSetGstin(gstin);
 
   // ---------------------------------------------------------------- hide / save jobs, earnings insights (see demo_imp2.dart)
   @override
@@ -307,6 +330,7 @@ class DemoApi implements Api {
 
   Json _jobCard(Json j) => {
         'kind': j['kind'] ?? 'single', 'scheduled_for': j['scheduled_for'], 'time_slot': j['time_slot'],
+        'wage_mode': (j['wage_mode'] as String?) ?? 'escrow', 'insured': _db != null && _mInsured(_db!, j),
         'team': _db == null ? null : _teamSummary(_db!, j),
         'id': j['id'], 'customer_id': j['customer_id'], 'status': j['status'], 'locality': j['locality'], 'city': (j['city'] as String?) ?? '', 'address': j['address'],
         'lat': j['lat'], 'lng': j['lng'], 'start_date': j['start_date'], 'created_at': j['created_at'], 'edited_at': j['edited_at'],
@@ -325,6 +349,7 @@ class DemoApi implements Api {
         'id': p['id'], 'amount_inr': p['amount'], 'platform_fee_inr': p['fee'], 'worker_payout_inr': p['payout'],
         'urgent_fee_inr': p['urgent_fee'] ?? 0, 'refund_inr': p['refund'] ?? 0, 'escrow_state': p['state'], 'released_at': p['released_at'], 'ref': 'BC-${(p['id'] as String).toUpperCase()}',
         'method': p['method'], 'paid_at': p['paid_at'], 'referral_discount_inr': p['discount'] ?? 0,
+        ..._mPaymentExtra(p),
       };
 
   Json _assignmentView(Json d, Json a, {String viewer = 'admin'}) {
@@ -415,16 +440,27 @@ class DemoApi implements Api {
         due += p['amount'] as num;
         dueN++;
       }
+      final cash = _mIsCash(j);
       rows.add({
+        'cash': cash, 'insured_days': _mWorked(d, a).length, 'wage_confirms': _mConfirms(d, a),
         'assignment_id': a['id'], 'worker': _workerSummary(d, a['worker_id'] as String), 'trade': it['trade'], 'daily_wage_inr': wage,
         'days_planned': days, 'days_worked': worked, 'present_today': _presentToday(d, a), 'amount_due_inr': wage * worked,
         'total_inr': wage * days, 'payment': p == null ? null : _paymentView(p),
         'rated': (d['ratings'] as List).cast<Map>().any((r) => r['assignment_id'] == a['id'] && r['direction'] == 'customer_to_worker'),
-        'settled': p != null && const ['released', 'refunded', 'split'].contains(p['state']),
+        'settled': p != null ? const ['released', 'refunded', 'split'].contains(p['state']) : (cash && a['completed_at'] != null),
         'start_code': _teamDayCode(d, a), 'warranty': _warrantyView(d, a),
       });
     }
-    return {'summary': _teamSummary(d, j), 'workers': rows, 'payment_due_inr': due, 'payment_due_count': dueN};
+    final cust = _user(d, j['customer_id'] as String);
+    final (hCode, hOff, hBase) = _mHireQuote(d, cust, j);
+    final blocked = MoneyRules.cashBlocked(_mOpenUnpaid(d, j['customer_id'] as String));
+    return {'summary': _teamSummary(d, j), 'workers': rows, 'payment_due_inr': due, 'payment_due_count': dueN,
+      'wage_mode': (j['wage_mode'] as String?) ?? 'escrow', 'card_charge_if_card_inr': MoneyRules.inr(MoneyRules.cardCharge(MoneyRules.paise(due))),
+      'card_charge_pct': MoneyRules.cardChargePct, 'cash_blocked': blocked,
+      'can_choose_cash': !blocked && rows.every((r) => r['payment'] == null || (r['payment'] as Map)['escrow_state'] == 'created'),
+      'hire_fee': {'base_inr': MoneyRules.inr(hBase), 'offer_code': hCode, 'offer_inr': MoneyRules.inr(hOff), 'fee_inr': MoneyRules.inr(hBase - hOff),
+        'gst_inr': MoneyRules.inr(MoneyRules.pctOf(hBase - hOff, MoneyRules.gstRatePct)), 'total_inr': MoneyRules.inr(MoneyRules.withGst(hBase - hOff))},
+      'wallet_balance_inr': MoneyRules.inr(_mBalance(d, j['customer_id'] as String))};
   }
 
   /// Accept one applicant of a team job: his own assignment + escrow (wage x days + fee). Several per trade, up to headcount.
@@ -432,12 +468,23 @@ class DemoApi implements Api {
     final it = (job['items'] as List).cast<Map>().where((x) => x['id'] == bid['item_id']).firstOrNull ?? _err('err.not_found');
     if (!const ['open', 'bidding', 'assigned', 'in_progress'].contains(job['status'])) _err('err.job_closed');
     if (_filled(d, it['id'] as String) >= ((it['headcount'] as int?) ?? 1)) _err('err.team_full');
+    final cash = _mIsCash(job);
+    final cust = _user(d, job['customer_id'] as String);
+    if (cash) {
+      // wages in cash: >= 3 open "Nahi mila" reports block new hires; the hire fee comes out of the fee wallet
+      if (MoneyRules.cashBlocked(_mOpenUnpaid(d, cust['id'] as String))) _err('err.cash_blocked');
+      final (_, off, base) = _mHireQuote(d, cust, job);
+      if (_mBalance(d, cust['id'] as String) < MoneyRules.withGst(base - off)) _err('err.wallet_low');
+    }
     if (job['status'] == 'open' || job['status'] == 'bidding') job['status'] = 'assigned';
     bid['status'] = 'accepted';
     final aid = _id('a'), days = (it['days'] as int?) ?? 1;
     _t(d, 'assignments')[aid] = {'id': aid, 'job_id': job['id'], 'worker_id': bid['worker_id'], 'bid_id': bid['id'], 'item_id': it['id'], 'days': days};
-    final pid = _id('p'), total = (bid['price'] as num) * days;
-    _t(d, 'payments')[pid] = {'id': pid, 'assignment_id': aid, 'amount': total + fee, 'fee': fee, 'payout': total, 'state': 'created'};
+    if (cash) {
+      _mChargeHire(d, cust, job, _row(d, 'assignments', aid));
+    } else {
+      _mNewPayment(d, job, _row(d, 'assignments', aid), bid, withReferral: false);
+    }
     if (_openSlots(d, job) == 0) {
       for (final o in _all(d, 'bids').where((x) => x['job_id'] == job['id'] && x['status'] == 'pending')) {
         o['status'] = 'rejected';
@@ -738,6 +785,11 @@ class DemoApi implements Api {
       counted++;
       if (delay <= const Duration(hours: payOnTimeHours)) onTime++;
     }
+    // cash sites: each worker's "Paisa mila" counts as on time, each "Nahi mila" as late
+    final (cashPaid, cashUnpaid) = _mPayFacts(d, cid);
+    counted += cashPaid + cashUnpaid;
+    onTime += cashPaid;
+    final openUnpaid = _mOpenUnpaid(d, cid);
     String? pay;
     if (counted >= 1 && onTime / counted >= 0.8) {
       pay = 'on_time';
@@ -760,10 +812,12 @@ class DemoApi implements Api {
     } else if (pay == 'late') {
       risk = 'late_pay';
     }
+    if (cashUnpaid > 0 && openUnpaid > 0) risk ??= 'unpaid_cash';
     return {
       'name': first.isEmpty ? 'Customer' : first, 'rating': cnt == 0 ? null : double.parse((sum / cnt).toStringAsFixed(1)), 'rating_count': cnt,
       'jobs_completed': completed, 'cancelled_recent': cancelled, 'recent_total': recent.length, 'pay': pay, 'disputes': disputes,
       'is_new': cnt == 0 && completed == 0 && asg.isEmpty, 'risk': risk,
+      'unpaid_reports': openUnpaid, 'pays_digitally': _mPaysDigitally(d, cid),
     };
   }
 
@@ -775,13 +829,10 @@ class DemoApi implements Api {
     bid['status'] = 'accepted';
     final aid = _id('a');
     _t(d, 'assignments')[aid] = {'id': aid, 'job_id': job['id'], 'worker_id': bid['worker_id'], 'bid_id': bid['id']};
-    final pid = _id('p');
-    final price = bid['price'] as num;
     final uf = _urgentLive(job) ? urgentFee : 0; // the urgent fee rides on the payment (and is refunded with it)
-    // Escrow waits for the customer's payment page unless this is the simulated customer.
-    _t(d, 'payments')[pid] = {'id': pid, 'assignment_id': aid, 'amount': price + fee + uf, 'fee': fee + uf, 'payout': price, 'urgent_fee': uf,
-      'state': paid ? 'held' : 'created', 'created_at': _now(), if (paid) 'method': 'upi', if (paid) 'paid_at': _now()};
-    _f2ApplyDiscount(d, job, _row(d, 'payments', pid), price); // referral credit: one per job, platform absorbs it
+    // Escrow waits for the customer's payment page unless this is the simulated customer. Fee model v2 (city fee + GST on top,
+    // Govt GST on work, launch offer OR referral credit - the larger one) lives in demo_money.dart.
+    _mNewPayment(d, job, _row(d, 'assignments', aid), bid, urgentPaise: uf * 100, paid: paid);
     if (paid) _t(d, 'assignments')[aid]!['nonce'] = _id('n');
   }
 
@@ -887,6 +938,9 @@ class DemoApi implements Api {
     p['refund'] = amount;
     p['payout'] = 0;
     p['fee'] = 0;
+    p['fee_gst'] = 0;
+    p['labour_gst'] = 0;
+    p['card'] = 0;
     p['released_at'] = _now();
     return amount;
   }
@@ -958,9 +1012,15 @@ class DemoApi implements Api {
     final p = _paymentFor(d, a['id'] as String);
     final j = _row(d, 'jobs', a['job_id'] as String);
     if (p == null || p['state'] != 'held') return;
+    // 50/50: the worker gets half his price (+ the matching half of Govt GST on work); BuildCrew keeps its own charges
     final payout = p['payout'] as num;
     final half = (payout / 2).round();
-    p['refund'] = (p['amount'] as num) - half - (p['fee'] as num);
+    final labGst = MoneyRules.paise((p['labour_gst'] as num?) ?? 0) ~/ 2;
+    final kept = MoneyRules.paise(half) + labGst + MoneyRules.paise((p['fee'] as num?) ?? 0) + MoneyRules.paise((p['fee_gst'] as num?) ?? 0) +
+        MoneyRules.paise((p['urgent_fee'] as num?) ?? 0) + MoneyRules.paise((p['card'] as num?) ?? 0) - MoneyRules.paise((p['discount'] as num?) ?? 0);
+    p['refund'] = MoneyRules.inr(max(0, MoneyRules.paise(p['amount'] as num) - kept));
+    p['labour'] = half;
+    p['labour_gst'] = MoneyRules.inr(labGst);
     p['payout'] = half;
     p['state'] = 'split';
     p['released_at'] = _now();
@@ -990,7 +1050,9 @@ class DemoApi implements Api {
     if (uu != null) dj['urgent_until'] = uu.subtract(by).toIso8601String();
     final created = _at(dj['created_at']);
     if (dj['urgent'] == true && created != null) dj['created_at'] = created.subtract(by).toIso8601String(); // the scripted quotes key off the age
-    if (a != null) {
+    if (dj['kind'] == 'team') {
+      _mSkipTime(d, jobId, by); // every hire of the site: payments, check-ins, fee-wallet entries, wage answers
+    } else if (a != null) {
       for (final k in ['worker_done_at', 'completed_at', 'expected_arrival_at']) {
         final t = _at(a[k]);
         if (t != null) a[k] = t.subtract(by).toIso8601String();
@@ -1103,7 +1165,8 @@ class DemoApi implements Api {
   Json? _customerCode(Json d, Json a) {
     if (a['nonce'] == null || a['released_at'] != null) return null;
     final p = _paymentFor(d, a['id'] as String);
-    final paid = a['kind'] == 'refix' || const ['held', 'released', 'split'].contains(p?['state']);
+    final paid = a['kind'] == 'refix' || const ['held', 'released', 'split'].contains(p?['state']) ||
+        _mIsCash(_row(d, 'jobs', a['job_id'] as String)); // cash site: the hire fee came from the fee wallet
     if (!paid) return null;
     final need = _codeRequired(d, a);
     return {'code': need ? _codeFor(a) : null, 'needed': need, 'state': _codeState(d, a),
@@ -1497,6 +1560,9 @@ class DemoApi implements Api {
         'work_count': (j['items'] as List).length, 'distance_km': double.parse(_dist(me, j).toStringAsFixed(1)),
         'posted_at': j['created_at'], 'start_date': j['start_date'], 'already_bid': mine != null, 'my_price_inr': mine?['price'],
         'kind': j['kind'] ?? 'single', 'team': tsum, 'scheduled_for': j['scheduled_for'], 'time_slot': j['time_slot'],
+        'cash_payment': _mIsCash(j), // "Cash payment" tag: the contractor pays wages himself
+        'pays_digitally': j['kind'] == 'team' && !_mIsCash(j) && _mPaysDigitally(d, j['customer_id'] as String),
+        'insured': _mInsured(d, j),
       });
     }
     await _save();
@@ -1531,6 +1597,7 @@ class DemoApi implements Api {
           ? DemoPricing.scaleRange({'low': dw['low'], 'median': dw['median'], 'high': dw['high'], 'min_wage_total': dw['min_wage'], 'est_days': 1}, mult)
           : DemoPricing.fairRange(_pricingItems(j), _cityOf(d, j), myTrades, mult),
       'level': lvl['code'], 'level_multiplier': mult,
+      'you_get_pct': MoneyRules.workerKeepsPct, 'cash_payment': _mIsCash(j), 'price_locked': mine?['status'] == 'accepted',
       'direct': j['direct_worker'] == _me
           ? {'customer_name': _user(d, j['customer_id'] as String)['name'], 'until': j['direct_until'], 'state': _directState(j)}
           : null,
@@ -1620,6 +1687,8 @@ class DemoApi implements Api {
           ..._assignmentView(d, a, viewer: 'worker'),
           'job': {..._jobCard(_row(d, 'jobs', a['job_id'] as String)), 'address': _row(d, 'jobs', a['job_id'] as String)['address']},
           'customer_name': _user(d, _row(d, 'jobs', a['job_id'] as String)['customer_id'] as String)['name'],
+          'cash_payment': _mIsCash(_row(d, 'jobs', a['job_id'] as String)), 'wage_confirms': _mConfirms(d, a),
+          'insured_days': a['item_id'] != null ? _mWorked(d, a).length : (a['started_at'] != null ? 1 : 0),
         }
     ]..sort((x, y) => ((y['job'] as Json)['created_at'] as String).compareTo((x['job'] as Json)['created_at'] as String));
   }
@@ -1646,9 +1715,12 @@ class DemoApi implements Api {
         rethrow;
       }
     }
-    // an earlier offline check-in that was only "pending" is verified now
-    for (final x in (d['attendance'] as List).cast<Map>().where((x) => x['assignment_id'] == a['id'] && (x['code_status'] == 'pending' || x['code_status'] == 'failed'))) {
-      if (a['item_id'] == null || _sameDay(DateTime.parse(x['in'] as String).toLocal(), DateTime.now())) x['code_status'] = 'verified';
+    // an earlier offline check-in that was only "pending" is verified now (cash site: it becomes a charged, insured day)
+    for (final x in (d['attendance'] as List).cast<Map>().where((x) => x['assignment_id'] == a['id'] && (x['code_status'] == 'pending' || x['code_status'] == 'failed')).toList()) {
+      if (a['item_id'] == null || _sameDay(DateTime.parse(x['in'] as String).toLocal(), DateTime.now())) {
+        if (a['item_id'] != null) _mChargeDay(d, a, _mDay(DateTime.parse(x['in'] as String).toLocal()), allowNegative: true);
+        x['code_status'] = 'verified';
+      }
     }
     _startNow(d, a);
     await _save();
@@ -1671,6 +1743,9 @@ class DemoApi implements Api {
     if (body['kind'] == 'in') {
       final at = body['at'] == null ? null : DateTime.tryParse('${body['at']}');
       final code = body['start_code'] as String?;
+      final day = _mDay((at ?? DateTime.now()).toLocal());
+      // cash site: the contractor's fee wallet must cover today's per-day fee (checked before any code attempt)
+      if (body['offline'] != true) _mPrecheckDay(d, a, day, forWorker: true);
       if (_codeRequired(d, a, at)) {
         if (body['offline'] == true) {
           // typed without a connection: verified when it syncs (same attempt counting); a wrong one never starts the work
@@ -1686,6 +1761,8 @@ class DemoApi implements Api {
           codeStatus = 'verified';
         }
       }
+      // an insured day: per-day fee from the wallet (an offline replay may take it below zero; never charged twice)
+      if (codeStatus == 'verified' || codeStatus == 'not_required') _mChargeDay(d, a, day, allowNegative: body['offline'] == true);
       list.add({'assignment_id': a['id'], 'in': body['at'] ?? _now(), 'out': null, 'offline': body['offline'] == true,
         'geofence_ok': ok, 'client_ref': body['client_ref'], 'selfie': body['selfie_key'], 'code_status': codeStatus});
       if (codeStatus == 'verified' || codeStatus == 'not_required') _startNow(d, a);
@@ -1881,7 +1958,8 @@ class DemoApi implements Api {
     return {..._workerSummary(d, _me!), 'phone': u['phone'], 'upi': _maskUpi(u['upi'] as String?), 'is_online': u['online'],
       'breakdown': _breakdown(d, _me!), 'history': _history(d, _me!), 'kyc': _kyc(u), 'eshram_registered': u['eshram'] == true, 'strikes': (u['strikes'] as int?) ?? 0,
       'level_card': _levelCard(u), 'streak': _streak(d, _me!), 'warranty_record': _warrantyRecord(u),
-      'police': {'status': (u['police'] as String?) ?? 'none', 'note': u['police_note'], 'requested_at': u['police_requested_at']}};
+      'police': {'status': (u['police'] as String?) ?? 'none', 'note': u['police_note'], 'requested_at': u['police_requested_at']},
+      'gstin': _mWorkerGstin(d, _me!), 'insurance': _mInsurance(d, _me!)};
   }
 
   @override
@@ -2042,7 +2120,8 @@ class DemoApi implements Api {
         {...it, 'samples': 9 + _rnd.nextInt(6), 'scope': 'locality', 'city': c, 'city_multiplier': DemoPricing.cityMultiplier(c)}
     ];
     return {'items': items, 'total_low_inr': est['total_low_inr'], 'total_median_inr': est['total_median_inr'],
-      'total_high_inr': est['total_high_inr'], 'city': c, 'platform_fee_inr': fee, 'urgent_fee_inr': urgentFee};
+      'total_high_inr': est['total_high_inr'], 'city': c, 'platform_fee_inr': MoneyRules.inr(MoneyRules.hireFee(c)),
+      'fee_per_day_inr': MoneyRules.inr(MoneyRules.dayFee(c)), 'gst_rate_pct': MoneyRules.gstRatePct, 'fee_gst_exclusive': true, 'urgent_fee_inr': urgentFee};
   }
 
   @override
@@ -2066,7 +2145,10 @@ class DemoApi implements Api {
       if ((w['photo_keys'] as List).length < 2) _err('err.photos_required');
       if (((w['text_description'] as String?) ?? '').trim().length < 50) _err('err.description_short');
       if (requireVoice && ((w['audio_key'] as String?) ?? '').trim().isEmpty) _err('err.voice_required'); // most workers can't read
-      if (isTeam && ((w['daily_wage_inr'] as num?) ?? 0) < DemoPricing.minWagePerDay(w['trade'] as String)) _err('err.wage_below_minimum');
+      // Fair Wage Shield: the floor of the JOB'S city row (Delhi, Gurugram, Noida... or the default row)
+      if (isTeam && ((w['daily_wage_inr'] as num?) ?? 0) < DemoPricing.minWagePerDay(w['trade'] as String, (body['city'] as String?) ?? (d['city'] as String?))) {
+        _err('err.wage_below_minimum');
+      }
     }
     if (isTeam && items.cast<Map>().map((w) => w['trade']).toSet().length != items.length) _err('err.validation');
     final id = _id('j');
@@ -2134,12 +2216,14 @@ class DemoApi implements Api {
     Json teamBid(Json b) {
       final it = (items.cast<Map>()).where((x) => x['id'] == b['item_id']).firstOrNull;
       return {'trade': it?['trade'], 'work_item_id': it?['id'], 'daily_wage_inr': b['price'], 'days': it?['days'] ?? 1,
-        'min_wage': it == null ? null : DemoPricing.minWagePerDay(it['trade'] as String)};
+        'min_wage': it == null ? null : DemoPricing.minWagePerDay(it['trade'] as String, _mJobCity(d, j))};
     }
+    final (offerCode, offerPaise) = _mBestOffer(d, _user(d, j['customer_id'] as String), j, MoneyRules.baseFee(1, _mJobCity(d, j)));
+    final offerPreview = offerCode == null ? null : {'code': offerCode, 'amount_inr': MoneyRules.inr(offerPaise)};
     return {
       ..._jobCard(j),
       'work_items': [for (var i = 0; i < items.length; i++) _item((items[i] as Map).cast<String, dynamic>(), i, _lang)],
-      'bids': _withMatching(d, j, isTeam, [
+      'bids': _bestMatchFirst(isTeam, _withMatching(d, j, isTeam, [
         for (final b in bids)
           {'id': b['id'], 'price_inr': b['price'], 'status': b['status'], 'created_at': b['created_at'], 'worker': _workerSummary(d, b['worker_id'] as String),
             'expires_at': b['expires_at'], 'expired': _quoteExpired(b),
@@ -2147,12 +2231,29 @@ class DemoApi implements Api {
             'warranty_days': _warrantyDays(_quoteTrades(d, j, b['worker_id'] as String)),
             'fair': DemoPricing.fairCheck(b['price'] as num, _pricingItems(j), _cityOf(d, j), _user(d, b['worker_id'] as String)['trades'] as List,
                 (_levelOf(_user(d, b['worker_id'] as String))['fair_multiplier'] as num).toDouble())}
-      ]),
+      ])),
       'direct': _directView(d, j), 'can_edit': _i1CanEdit(d, j),
-      'assignment': a == null ? null : _assignmentView(d, a, viewer: 'customer'), 'fee_inr': fee,
+      'assignment': a == null ? null : _assignmentView(d, a, viewer: 'customer'),
+      'fee_inr': MoneyRules.inr(MoneyRules.hireFee(_mJobCity(d, j))), 'fee_per_day_inr': MoneyRules.inr(MoneyRules.dayFee(_mJobCity(d, j))),
+      'gst_rate_pct': MoneyRules.gstRatePct, 'card_charge_pct': MoneyRules.cardChargePct,
+      'offer_preview': offerPreview,
       'no_quotes_24h': _noQuotes24h(d, j), 'nudged_at': j['nudged_at'],
       if (isTeam) 'team': _roster(d, j),
     };
+  }
+
+  /// Quotes list order (mirror of backend job_detail): accepted first, then best match (score), then price. NOT cheapest first;
+  /// the app keeps an optional "Lowest price" sort chip.
+  List<Json> _bestMatchFirst(bool isTeam, List<Json> rows) {
+    if (isTeam) return rows;
+    int rank(Json r) => r['status'] == 'accepted' ? 0 : (r['status'] == 'pending' ? 1 : 2);
+    return rows.toList()
+      ..sort((x, y) {
+        final c = rank(x).compareTo(rank(y));
+        if (c != 0) return c;
+        final s = ((y['match_score'] as num?) ?? 0).compareTo((x['match_score'] as num?) ?? 0);
+        return s != 0 ? s : (x['price_inr'] as num).compareTo(y['price_inr'] as num);
+      });
   }
 
   // ---- best match (mirror of backend routers/customer.py `_add_matching`; scoring lives in DemoMatching) ----
@@ -2213,7 +2314,10 @@ class DemoApi implements Api {
     if (j['kind'] == 'team') {
       final a = _acceptTeam(d, j, b);
       await _save();
-      return {'assignment_id': a['id']};
+      final tp = _paymentFor(d, a['id'] as String);
+      // cash site: no escrow order, the hire fee was taken from the fee wallet
+      return {'assignment_id': a['id'], 'payment': tp == null ? null : _paymentView(tp),
+        if (tp == null) ...{'wage_mode': 'cash', 'wallet': _mWalletView(d, _me!)}};
     }
     _doAccept(d, j, b);
     final asg = _assignmentFor(d, jobId)!;
@@ -2230,28 +2334,40 @@ class DemoApi implements Api {
     final j = _row(d, 'jobs', jobId);
     if (j['customer_id'] != _me) _err('err.not_your_job');
     if (j['kind'] == 'team') {
-      // ONE checkout for the whole team: every unpaid worker's escrow is funded.
-      num paid = 0;
+      if (_mIsCash(j)) _err('err.cash_job_no_escrow'); // wages in cash: only fees, from the fee wallet
+      // ONE checkout for the whole team: every unpaid worker's escrow is funded (card adds "Payment charges" per worker).
+      var paid = 0, fees = 0, payout = 0, feeGst = 0, labGst = 0, card = 0, offer = 0;
       var n = 0;
       for (final ta in _asgOf(d, jobId)) {
         final tp = _paymentFor(d, ta['id'] as String);
         if (tp != null && tp['state'] == 'created') {
+          _mReprice(d, ta, tp, method);
           tp['state'] = 'held';
           tp['method'] = method;
           tp['paid_at'] = _now();
           ta['nonce'] = _id('n');
-          paid += tp['amount'] as num;
+          int p(String k) => MoneyRules.paise((tp[k] as num?) ?? 0);
+          paid += p('amount');
+          fees += p('fee');
+          payout += p('payout');
+          feeGst += p('fee_gst');
+          labGst += p('labour_gst');
+          card += p('card');
+          offer += p('offer');
           n++;
         }
       }
       await _save();
-      return {'paid_inr': paid, 'count': n, 'method': method, 'amount_inr': paid, 'platform_fee_inr': fee * n, 'worker_payout_inr': paid - fee * n,
+      return {'paid_inr': MoneyRules.inr(paid), 'count': n, 'method': method, 'amount_inr': MoneyRules.inr(paid), 'platform_fee_inr': MoneyRules.inr(fees),
+        'worker_payout_inr': MoneyRules.inr(payout), 'fee_gst_inr': MoneyRules.inr(feeGst), 'labour_gst_inr': MoneyRules.inr(labGst),
+        'card_charge_inr': MoneyRules.inr(card), 'offer_discount_inr': MoneyRules.inr(offer), 'wage_mode': 'escrow',
         'refund_inr': 0, 'escrow_state': 'held', 'released_at': null, 'ref': 'BC-TEAM-${jobId.toUpperCase()}', 'paid_at': _now()};
     }
     final a = _assignmentFor(d, jobId) ?? _err('err.hire_cancelled'); // a stale payment page after a cancel / change of worker
     final p = _paymentFor(d, a['id'] as String) ?? _err('err.hire_cancelled');
     if (p['state'] == 'created' && j['status'] != 'assigned') _err('err.job_closed');
     if (p['state'] == 'created') {
+      _mReprice(d, a, p, method); // card adds "Payment charges"; launch offers are re-checked at payment time
       p['state'] = 'held';
       p['method'] = method;
       p['paid_at'] = _now();
@@ -2504,10 +2620,12 @@ class DemoApi implements Api {
     if (j['customer_id'] != _me) _err('err.not_your_job');
     final a = _row(d, 'assignments', assignmentId);
     if (a['job_id'] != jobId) _err('err.not_found');
-    final p = _paymentFor(d, assignmentId) ?? _err('err.not_found');
+    final cash = _mIsCash(j);
+    final Json? pOrNull = _paymentFor(d, assignmentId);
+    if (!cash && pOrNull == null) _err('err.not_found');
     final rs = d['ratings'] as List;
     if (rs.cast<Map>().any((r) => r['assignment_id'] == assignmentId && r['direction'] == 'customer_to_worker')) _err('err.already_rated');
-    if (p['state'] != 'held') _err('err.payment_not_held');
+    if (!cash && pOrNull!['state'] != 'held') _err('err.payment_not_held');
     final v = [stars['quality'], stars['timeliness'], stars['behaviour'], stars['value_for_money']].cast<int>();
     if (v.any((x) => x < 1 || x > 5)) _err('err.validation');
     final wage = _row(d, 'bids', a['bid_id'] as String)['price'] as num;
@@ -2521,24 +2639,46 @@ class DemoApi implements Api {
       w['rating_count'] = (w['rating_count'] as int) + 1;
       w['completed'] = (w['completed'] as int) + 1;
     }
-    if (worked == 0) {
+    num refundOut = 0, payoutOut = wage * worked; // cash site: wages were paid in cash by the contractor, nothing moves here
+    if (!cash && worked == 0) {
       // nobody turned up: everything goes back to the contractor
+      final p = pOrNull!;
       p['refund'] = p['amount'];
       p['payout'] = 0;
       p['fee'] = 0;
+      p['fee_gst'] = 0;
+      p['labour_gst'] = 0;
+      p['card'] = 0;
       p['state'] = 'refunded';
-    } else {
-      p['refund'] = wage * (days - worked);
-      p['payout'] = wage * worked;
+      p['released_at'] = _now();
+      refundOut = p['refund'] as num;
+      payoutOut = 0;
+    } else if (!cash) {
+      // pay the days worked; the unworked days' wage, Govt GST on work and per-day fees (+GST) go back (mirror of team.settle_worker)
+      final p = pOrNull!;
+      final charged = p['amount'] as num;
+      final f = MoneyRules.compute(MoneyRules.paise(wage) * worked, days: worked, city: _mJobCity(d, j),
+          labourGst: ((p['labour_gst'] as num?) ?? 0) > 0, urgentFeePaise: MoneyRules.paise((p['urgent_fee'] as num?) ?? 0),
+          offerPaise: MoneyRules.paise((p['offer'] as num?) ?? 0), offerCode: p['offer_code'] as String?,
+          referralPaise: MoneyRules.paise((p['discount'] as num?) ?? 0), method: (p['method'] as String?) ?? 'upi');
+      p.addAll(f.toDemoRow());
+      p['amount'] = charged; // amount = what was charged; refund = what went back
+      p['refund'] = MoneyRules.inr(max(0, MoneyRules.paise(charged) - f.totalPaise));
       p['state'] = 'released';
+      p['released_at'] = _now();
+      refundOut = p['refund'] as num;
       w['earned'] = ((w['earned'] as num?) ?? 0) + wage * worked;
       _autoPayout(d, a, wage * worked);
       _f2OnJobDone(d, a);
     }
-    p['released_at'] = _now();
     a['completed_at'] = _now();
     final asg = _asgOf(d, jobId);
-    if (asg.every((x) => const ['released', 'refunded', 'split'].contains(_paymentFor(d, x['id'] as String)?['state']))) {
+    bool settled(Json x) {
+      final xp = _paymentFor(d, x['id'] as String);
+      if (xp == null) return x['released_at'] != null || (cash && x['completed_at'] != null);
+      return const ['released', 'refunded', 'split'].contains(xp['state']);
+    }
+    if (asg.every(settled)) {
       j['status'] = 'completed';
       for (final o in _all(d, 'bids').where((b) => b['job_id'] == jobId && b['status'] == 'pending')) {
         o['status'] = 'rejected';
@@ -2547,7 +2687,7 @@ class DemoApi implements Api {
       j['status'] = 'in_progress';
     }
     await _save();
-    return {'days_worked': worked, 'days_planned': days, 'payout_inr': p['payout'], 'refund_inr': p['refund'], 'overall': overall};
+    return {'days_worked': worked, 'days_planned': days, 'payout_inr': payoutOut, 'refund_inr': refundOut, 'overall': overall, 'cash': cash};
   }
 
   @override
@@ -2926,6 +3066,13 @@ class DemoApi implements Api {
           'value_for_money': v[3], 'overall': v.reduce((a, b) => a + b) / 4, 'comment': comments[h % comments.length], 'created_at': when.add(const Duration(hours: 3)).toIso8601String()});
       }
     }
+    // Fee model v2 on every seeded payment: labour + per-worker/per-day fee (Pune = default city) + 18% GST on top.
+    for (final k in payments.keys.toList()) {
+      final p = (payments[k] as Map).cast<String, dynamic>();
+      final a = (assignments[p['assignment_id']] as Map?) ?? const {};
+      final f = MoneyRules.compute(MoneyRules.paise(p['payout'] as num), days: (a['days'] as int?) ?? 1, city: 'Pune');
+      payments[k] = <String, dynamic>{...p, ...f.toDemoRow(), 'created_at': p['paid_at'] ?? ago(const Duration(days: 3))};
+    }
     return {
       'city': 'Pune', 'users': users, 'jobs': jobs, 'bids': bids, 'assignments': assignments, 'payments': payments, 'ratings': ratings,
       'payouts': [
@@ -3150,12 +3297,11 @@ class DemoPricing {
     return best;
   }
 
-  // PLACEHOLDER minimum wages (approx. central-sphere construction, per 8-hour day).
-  // Must be verified against the current Chief Labour Commissioner / state notification before launch.
+  // Minimum wages come from the job's CITY row (MoneyRules.cities = the server's city_configs seed; admin-editable there).
+  // `minWage` = the default row (cities without their own row). Placeholder values must be confirmed before launch.
   static const minWage = {'unskilled': 783, 'semi_skilled': 868, 'skilled': 954};
-  static const tradeSkill = {'helper': 'unskilled', 'painter': 'semi_skilled', 'mason': 'skilled', 'carpenter': 'skilled',
-    'plumber': 'skilled', 'electrician': 'skilled'};
-  static int minWagePerDay(String trade) => minWage[tradeSkill[trade] ?? 'skilled']!;
+  static const tradeSkill = MoneyRules.tradeSkill;
+  static int minWagePerDay(String trade, [String? city]) => MoneyRules.minWagePerDay(trade, city);
 
   static const _dayRate = <String, List<num>>{'mason': [650, 850, 1000], 'carpenter': [900, 1300, 1800], 'plumber': [650, 800, 1000],
     'electrician': [700, 900, 1200], 'painter': [700, 900, 1100], 'helper': [500, 600, 700]};
@@ -3208,7 +3354,7 @@ class DemoPricing {
   static Map<String, dynamic> dayWageRange(String trade, String? city) {
     final r = _dayRate[trade] ?? _dayRate['helper']!;
     final m = cityMultiplier(city);
-    final mw = minWagePerDay(trade);
+    final mw = minWagePerDay(trade, city);
     final (lo, md, hi) = spread(max(_r50(r[0] * m), (mw / 50).ceil() * 50), r[1] * m, r[2] * m);
     return {'trade': trade, 'low': lo, 'median': md, 'high': hi, 'min_wage': mw};
   }
@@ -3274,7 +3420,7 @@ class DemoPricing {
   static Map<String, dynamic> estimateItem(String trade, String? text, String? city) {
     final (rates, days, basis) = _base(trade, text ?? '');
     final m = cityMultiplier(city);
-    final mw = minWagePerDay(trade) * days;
+    final mw = minWagePerDay(trade, city) * days;
     final step = _step(max(rates[0] * m, mw));
     final lo0 = max(_round(rates[0] * m, step), _ceil(mw, step)); // never below the legal wage for the estimated days
     final (lo, med, hi) = spread(lo0, rates[1] * m, rates[2] * m);

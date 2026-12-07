@@ -3655,6 +3655,233 @@
       }
     }
   },
+  "mWorkerPrice": "Worker's price",
+  "@mWorkerPrice": {},
+  "mGovtGstOnWork": "Govt GST on work (18%)",
+  "@mGovtGstOnWork": {},
+  "mPlatformFee": "BuildCrew fee",
+  "@mPlatformFee": {},
+  "mFeeGst": "GST 18% on BuildCrew fee",
+  "@mFeeGst": {},
+  "mOfferFirst": "First booking offer",
+  "@mOfferFirst": {},
+  "mOfferSecond": "Second booking offer",
+  "@mOfferSecond": {},
+  "mOfferTrial": "Contractor 7-day trial",
+  "@mOfferTrial": {},
+  "mPaymentCharges": "Payment charges (card)",
+  "@mPaymentCharges": {},
+  "mNoExtraCharge": "No extra charge",
+  "@mNoExtraCharge": {},
+  "mCardExtra": "+{amount} payment charges",
+  "@mCardExtra": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mFeeNote": "The worker gets his full price. GST is added only on BuildCrew's fee (and, for some trades, Govt GST on work).",
+  "@mFeeNote": {},
+  "mTotalToPay": "Total to pay",
+  "@mTotalToPay": {},
+  "mFirstBookingBanner": "First booking: no platform fee",
+  "@mFirstBookingBanner": {},
+  "mFirstBookingSub": "BuildCrew fee waived, up to {amount}.",
+  "@mFirstBookingSub": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mTrialBanner": "Contractor trial: no platform fees till {date}",
+  "@mTrialBanner": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mYouGet100": "You get 100% — {amount}",
+  "@mYouGet100": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mYouGet100Sub": "BuildCrew takes no commission from you.",
+  "@mYouGet100Sub": {},
+  "mPriceLocked": "Price locked 🔒 — can't be changed at site",
+  "@mPriceLocked": {},
+  "mCashTag": "Cash payment",
+  "@mCashTag": {},
+  "mPaysDigitally": "Pays digitally ✓",
+  "@mPaysDigitally": {},
+  "mInsuredJob": "Insured job 🛡",
+  "@mInsuredJob": {},
+  "mPaisaQuestion": "Did you get paid {amount} for {day}?",
+  "@mPaisaQuestion": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "mPaisaMila": "Paisa mila ✓",
+  "@mPaisaMila": {},
+  "mNahiMila": "Nahi mila",
+  "@mNahiMila": {},
+  "mPaisaSaved": "Thank you. Saved.",
+  "@mPaisaSaved": {},
+  "mNahiMilaSent": "BuildCrew support is told. We will call the contractor.",
+  "@mNahiMilaSent": {},
+  "mReportedUnpaid": "You said: not paid",
+  "@mReportedUnpaid": {},
+  "mCashWagesTitle": "Cash wages",
+  "@mCashWagesTitle": {},
+  "mInsuranceTitle": "Insurance",
+  "@mInsuranceTitle": {},
+  "mInsuranceCover": "Accident cover of {amount}",
+  "@mInsuranceCover": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mInsuranceOnlyCheckin": "You are covered only on days you check in through BuildCrew.",
+  "@mInsuranceOnlyCheckin": {},
+  "mInsuranceClaim": "To claim, call or WhatsApp {phone}.",
+  "@mInsuranceClaim": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "mInsurancePending": "Cover starts when our insurance partner goes live.",
+  "@mInsurancePending": {},
+  "mInsuredDays": "{n, plural, =0{No insured days yet} =1{1 insured day so far} other{{n} insured days so far}}",
+  "@mInsuredDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mPmsbyTip": "Tip: join PMSBY at your bank — government accident cover for just {amount} a year.",
+  "@mPmsbyTip": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mWorkerGstinTitle": "Your GSTIN (optional)",
+  "@mWorkerGstinTitle": {},
+  "mWorkerGstinHelp": "Only if you are GST-registered. Then BuildCrew adds no Govt GST on your work.",
+  "@mWorkerGstinHelp": {},
+  "mSave": "Save",
+  "@mSave": {},
+  "mSaved": "Saved",
+  "@mSaved": {},
+  "mPayWorkersHow": "How will you pay the workers?",
+  "@mPayWorkersHow": {},
+  "mPayViaApp": "Pay workers via BuildCrew (UPI)",
+  "@mPayViaApp": {},
+  "mPayViaAppSub": "Money is held safely and paid after your rating. Workers see \"Pays digitally ✓\".",
+  "@mPayViaAppSub": {},
+  "mPayCash": "Pay workers in cash myself",
+  "@mPayCash": {},
+  "mPayCashSub": "Only BuildCrew fees from your fee wallet: {fee} per worker, {day} per extra day (+GST).",
+  "@mPayCashSub": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "mCashBlocked": "Cash is paused: workers reported unpaid wages.",
+  "@mCashBlocked": {},
+  "mFeeWallet": "Fee wallet",
+  "@mFeeWallet": {},
+  "mWalletBalance": "Balance",
+  "@mWalletBalance": {},
+  "mTopUp": "Top up",
+  "@mTopUp": {},
+  "mTopUpTitle": "Top up your fee wallet",
+  "@mTopUpTitle": {},
+  "mTopUpOther": "Other amount (₹)",
+  "@mTopUpOther": {},
+  "mTopUpAmount": "Add {amount}",
+  "@mTopUpAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mWalletExplain": "You pay wages in cash. Only BuildCrew fees come from this wallet: the hire fee when a worker is confirmed, then a day fee at each later check-in. Every checked-in day is insured.",
+  "@mWalletExplain": {},
+  "mLedgerTitle": "Fee history",
+  "@mLedgerTitle": {},
+  "mLedgerEmpty": "No entries yet",
+  "@mLedgerEmpty": {},
+  "mLedgerTopup": "Top-up",
+  "@mLedgerTopup": {},
+  "mLedgerHireFee": "Hire fee",
+  "@mLedgerHireFee": {},
+  "mLedgerDayFee": "Day fee",
+  "@mLedgerDayFee": {},
+  "mLedgerWaived": "Waived (trial)",
+  "@mLedgerWaived": {},
+  "mFeePlusGst": "Fee {fee} + GST {gst}",
+  "@mFeePlusGst": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      },
+      "gst": {
+        "type": "String"
+      }
+    }
+  },
+  "mMarkPresent": "Mark present",
+  "@mMarkPresent": {},
+  "mHireFeeLine": "Hire fee per worker: {amount} (incl. GST)",
+  "@mHireFeeLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mSortBestMatch": "Best match",
+  "@mSortBestMatch": {},
+  "mSortLowest": "Lowest price",
+  "@mSortLowest": {},
+  "mErrWalletLow": "Top up your fee wallet to continue.",
+  "@mErrWalletLow": {},
+  "mErrSiteWalletLow": "The contractor must top up their BuildCrew fee wallet before today's check-in. Please tell them.",
+  "@mErrSiteWalletLow": {},
+  "mErrCashBlocked": "Cash hiring is paused: workers reported unpaid wages. Pay them, or pay through BuildCrew.",
+  "@mErrCashBlocked": {},
+  "mErrWageModeLocked": "Payment mode can't be changed now: money has already moved for this site.",
+  "@mErrWageModeLocked": {},
+  "mErrCashNoEscrow": "You pay these workers in cash. Only fees are paid, from your fee wallet.",
+  "@mErrCashNoEscrow": {},
+  "mErrTopupRange": "Top up between ₹100 and ₹50,000.",
+  "@mErrTopupRange": {},
+  "mErrGstinInvalid": "GSTIN must be 15 characters, like 07ABCDE1234F1Z5.",
+  "@mErrGstinInvalid": {},
   "uixIncrease": "Increase {name}",
   "@uixIncrease": {
     "placeholders": {

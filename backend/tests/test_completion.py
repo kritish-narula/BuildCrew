@@ -66,6 +66,11 @@ def photo(h, name="x.jpg"):
     return r.json()["key"]
 
 
+# Paid in full for a Rs 1,500 plumber quote (fee model v2): quote + "Govt GST on work" 18% (plumber is a gst_on_labour
+# trade, worker has no GSTIN) + Rs 30 platform fee (default city) + 18% GST on the fee.
+FULL = 1500 + 270 + 30 + 5.4
+
+
 class Hire:
     def __init__(self, worker=PLUMBER, price=1500, pay=True, extra_bidder=None):
         self.c, self.w = tok(CUST), tok(worker)
@@ -299,10 +304,10 @@ def test_cancel_after_payment_before_start_refunds_in_full():
     h = Hire()
     assert h.pay_state() == "held"
     r = client.post(f"/customer/jobs/{h.jid}/cancel", headers=h.c).json()
-    assert r["status"] == "cancelled" and r["refunded_inr"] == 1530  # quote + platform fee
+    assert r["status"] == "cancelled" and r["refunded_inr"] == FULL  # quote + labour GST + platform fee + fee GST
     with SessionLocal() as db:
         p = db.query(Payment).filter(Payment.assignment_id == uuid.UUID(h.asg)).one()
-        assert p.escrow_state.value == "refunded" and p.refund_paise == 153000 and p.worker_payout_paise == 0
+        assert p.escrow_state.value == "refunded" and p.refund_paise == 180540 and p.worker_payout_paise == 0
     pays = client.get("/customer/payments", headers=h.c).json()
     assert any(x["job_id"] == h.jid and x["escrow_state"] == "refunded" for x in pays)
     assert all(x["id"] != h.asg for x in client.get("/worker/assignments", headers=h.w).json())  # gone from the worker's list
@@ -323,7 +328,7 @@ def test_change_worker_refunds_and_brings_earlier_quotes_back():
     h = Hire(extra_bidder=PLUMBER2)
     assert h.job()["status"] == "assigned"
     r = client.post(f"/customer/jobs/{h.jid}/reopen", headers=h.c).json()
-    assert r["status"] == "bidding" and r["refunded_inr"] == 1530
+    assert r["status"] == "bidding" and r["refunded_inr"] == FULL
     j = h.job()
     assert j["assignment"] is None and [b["status"] for b in j["bids"]] == ["pending"]  # the other worker's quote is back; the old one is gone
     assert client.post(f"/customer/jobs/{h.jid}/reopen", headers=h.c).json()["status"] == "bidding"  # double tap
@@ -341,7 +346,7 @@ def test_change_worker_refunds_and_brings_earlier_quotes_back():
 def test_worker_withdraws_after_being_hired():
     h = Hire(worker=PLUMBER2)
     r = client.post(f"/worker/assignments/{h.asg}/withdraw", headers=h.w)
-    assert r.status_code == 200 and r.json()["refunded_inr"] == 1530
+    assert r.status_code == 200 and r.json()["refunded_inr"] == FULL
     assert h.job()["status"] == "open" and h.job()["assignment"] is None
     assert client.post(f"/worker/assignments/{h.asg}/withdraw", headers=h.w).status_code == 200  # idempotent
     prof = client.get("/worker/profile", headers=h.w).json()
@@ -362,7 +367,7 @@ def test_no_show_needs_the_eta_plus_60_minutes():
     backdate(h.asg, expected_arrival_at=2)  # ETA was 2 h ago -> 60 min grace is over
     assert h.a()["can_report_no_show"] is True
     r = client.post(f"/customer/jobs/{h.jid}/no-show", headers=h.c)
-    assert r.status_code == 200 and r.json()["refunded_inr"] == 1530 and r.json()["status"] in ("open", "bidding")
+    assert r.status_code == 200 and r.json()["refunded_inr"] == FULL and r.json()["status"] in ("open", "bidding")
     assert client.get("/worker/profile", headers=h.w).json()["strikes"] == 1
     assert error(client.post(f"/customer/jobs/{h.jid}/no-show", headers=h.c)) == "err.hire_cancelled"
 
@@ -466,4 +471,4 @@ def test_suspended_worker_is_blocked_but_customer_is_told_and_can_replace_them()
     assert client.post(f"/worker/assignments/{h.asg}/done", headers=h.w, json={"photos": ["k"]}).status_code == 403
     assert h.a()["worker_suspended"] is True
     r = client.post(f"/customer/jobs/{h.jid}/reopen", headers=h.c)
-    assert r.status_code == 200 and r.json()["refunded_inr"] == 1530
+    assert r.status_code == 200 and r.json()["refunded_inr"] == FULL

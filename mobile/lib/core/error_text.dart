@@ -36,6 +36,13 @@ String? errorMessageFor(L l, String code, [String param = '']) => switch (code) 
       'err.direct_only' => l.errDirectOnly,
       'err.job_not_editable' => l.imp1ErrNotEditable,
       'err.urgent_not_allowed' => l.imp1ErrUrgentNotAllowed,
+      'err.wallet_low' => l.mErrWalletLow,
+      'err.site_wallet_low' => l.mErrSiteWalletLow,
+      'err.cash_blocked' => l.mErrCashBlocked,
+      'err.wage_mode_locked' => l.mErrWageModeLocked,
+      'err.cash_job_no_escrow' => l.mErrCashNoEscrow,
+      'err.wallet_topup_range' => l.mErrTopupRange,
+      'err.gstin_invalid' => l.mErrGstinInvalid,
       _ => null,
     };
 

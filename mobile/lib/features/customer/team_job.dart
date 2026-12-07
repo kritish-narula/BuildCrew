@@ -14,6 +14,8 @@ import '../../widgets/trust_widgets.dart';
 import '../common/chat.dart';
 import 'customer_home.dart' show customerRoute, bookingStatus;
 import '../../widgets/feat2_widgets.dart';
+import '../../core/money.dart';
+import 'fee_wallet.dart';
 import 'payment.dart';
 
 /// Contractor view of ONE team job: applicants per trade (accept several, up to the headcount),
@@ -70,10 +72,72 @@ class _TeamJobScreenState extends State<TeamJobScreen> {
       HapticFeedback.mediumImpact();
       await _load();
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (mounted) _showMoneyError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// "Top up your fee wallet" errors get a Top up button right on the message.
+  void _showMoneyError(Object e) {
+    final l = L.of(context);
+    if (e is ApiException && e.code == 'err.wallet_low') {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          backgroundColor: BC.ink,
+          content: Text(errorText(l, e), style: const TextStyle(fontSize: 15, color: Colors.white)),
+          action: SnackBarAction(label: l.mTopUp, textColor: BC.brandSoft, onPressed: _openWallet),
+        ));
+      return;
+    }
+    showError(context, e);
+  }
+
+  Future<void> _openWallet() async {
+    await Navigator.of(context).push(customerRoute<void>(builder: (_) => FeeWalletScreen(state: _s)));
+    await _load();
+  }
+
+  Future<void> _setMode(String mode) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _s.api.setWageMode(widget.jobId, mode);
+      HapticFeedback.selectionClick();
+      await _load();
+    } catch (e) {
+      if (mounted) _showMoneyError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _markPresent(Json row) async {
+    try {
+      await _s.api.markPresent(widget.jobId, row['assignment_id'] as String);
+      HapticFeedback.mediumImpact();
+      await _load();
+    } catch (e) {
+      if (mounted) _showMoneyError(e);
+    }
+  }
+
+  /// One payment view for the whole unpaid team (sum of each worker's breakdown) for the payment screen.
+  static Json teamPaymentView(List<Json> workers) {
+    final keys = ['labour_inr', 'labour_gst_inr', 'base_fee_inr', 'offer_discount_inr', 'fee_gst_inr', 'urgent_fee_inr', 'referral_discount_inr',
+      'upi_total_inr', 'card_charge_if_card_inr', 'amount_inr', 'worker_payout_inr', 'platform_fee_inr'];
+    final sums = <String, int>{for (final k in keys) k: 0};
+    String? offerCode;
+    for (final w in workers) {
+      final p = (w['payment'] as Map?)?.cast<String, dynamic>();
+      if (p == null || p['escrow_state'] != 'created') continue;
+      for (final k in keys) {
+        sums[k] = sums[k]! + MoneyRules.paise((p[k] as num?) ?? 0);
+      }
+      offerCode ??= p['offer_code'] as String?;
+    }
+    return {for (final e in sums.entries) e.key: MoneyRules.inr(e.value), 'offer_code': offerCode, 'escrow_state': 'created'};
   }
 
   Future<void> _payTeam(Json team) async {
@@ -81,8 +145,9 @@ class _TeamJobScreenState extends State<TeamJobScreen> {
     final due = team['payment_due_inr'] as num;
     final n = team['payment_due_count'] as int;
     final fee = (_job?['fee_inr'] as num? ?? 30) * n;
+    final pv = teamPaymentView(((team['workers'] as List?) ?? const []).cast<Json>());
     await Navigator.of(context).push(customerRoute<void>(
-      builder: (_) => PaymentScreen(state: _s, jobId: widget.jobId, workerName: l.teamOfN(n), price: due - fee, fee: fee),
+      builder: (_) => PaymentScreen(state: _s, jobId: widget.jobId, workerName: l.teamOfN(n), price: due - fee, fee: fee, payment: pv),
     ));
     await _load();
   }
@@ -119,6 +184,7 @@ class _TeamJobScreenState extends State<TeamJobScreen> {
     final (label, fg, bg, icon) = bookingStatus(l, job);
     final filled = (summary['filled'] as int?) ?? 0, total = (summary['headcount'] as int?) ?? 0;
     final open = status == 'open' || status == 'bidding' || status == 'assigned' || status == 'in_progress';
+    final cash = (team['wage_mode'] ?? job['wage_mode']) == 'cash';
     return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
       AppCard(
         shadow: true,
@@ -147,7 +213,18 @@ class _TeamJobScreenState extends State<TeamJobScreen> {
           ],
         ]),
       ),
-      if (dueN > 0) ...[
+      // ------------------------------------------------ how the workers are paid: BuildCrew UPI (escrow) or cash + fee wallet
+      if (open && (cash || team['can_choose_cash'] == true || team['cash_blocked'] == true)) ...[
+        const SizedBox(height: 12),
+        WageModeChooser(team: team, cityFeeInr: (job['fee_inr'] as num?) ?? 30, dayFeeInr: (job['fee_per_day_inr'] as num?) ?? 5,
+            busy: _busy, onChoose: _setMode),
+      ],
+      if (cash) ...[
+        const SizedBox(height: 12),
+        WalletSummaryCard(balanceInr: (team['wallet_balance_inr'] as num?) ?? 0, hireFee: (team['hire_fee'] as Map?)?.cast<String, dynamic>(),
+            onOpen: _openWallet),
+      ],
+      if (dueN > 0 && !cash) ...[
         const SizedBox(height: 12),
         InfoBanner(icon: Icons.account_balance_wallet_rounded, color: BC.brandDark, text: l.teamPayBanner(dueN)),
         const SizedBox(height: 10),
@@ -178,7 +255,7 @@ class _TeamJobScreenState extends State<TeamJobScreen> {
       if (workers.isNotEmpty) ...[
         SectionHeader(l.teamRoster, padding: const EdgeInsets.fromLTRB(2, 20, 2, 6)),
         for (final w in workers) ...[
-          _RosterTile(row: w, billButton: w['settled'] == true && w['assignment_id'] != null ? BillButton(state: _s, jobId: widget.jobId, assignmentId: w['assignment_id'] as String, label: L.of(context).f2SettlementBill, compact: true) : null, onSettle: () => _settle(w), onChat: () {
+          _RosterTile(row: w, onPresent: () => _markPresent(w), billButton: w['settled'] == true && w['assignment_id'] != null && w['payment'] != null ? BillButton(state: _s, jobId: widget.jobId, assignmentId: w['assignment_id'] as String, label: L.of(context).f2SettlementBill, compact: true) : null, onSettle: () => _settle(w), onChat: () {
             final wk = w['worker'] as Json;
             openChat(context, _s, jobId: widget.jobId, withUser: wk['id'] as String, title: wk['name'] as String);
           }),
@@ -275,16 +352,17 @@ String _initials(String name) {
 
 /// One person on the roster: attendance today, days worked, amount due, payment state, Rate & pay.
 class _RosterTile extends StatelessWidget {
-  const _RosterTile({required this.row, required this.onSettle, required this.onChat, this.billButton});
+  const _RosterTile({required this.row, required this.onSettle, required this.onChat, required this.onPresent, this.billButton});
   final Json row;
   final Widget? billButton;
-  final VoidCallback onSettle, onChat;
+  final VoidCallback onSettle, onChat, onPresent;
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final w = row['worker'] as Json;
     final pay = row['payment'] as Json?;
-    final state = pay?['escrow_state'] as String? ?? 'created';
+    final cash = row['cash'] == true; // cash site: no escrow; the hire fee came from the fee wallet
+    final state = cash ? 'held' : (pay?['escrow_state'] as String? ?? 'created');
     final trade = row['trade'] as String? ?? 'helper';
     final settled = row['settled'] == true;
     final present = row['present_today'] == true;
@@ -321,7 +399,18 @@ class _RosterTile extends StatelessWidget {
           Text(l.teamDaysWorked(worked, planned), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: BC.tabular)),
           Text(settled && pay != null ? l.teamPaidOut(inr(pay['worker_payout_inr'] as num)) : l.teamDue(inr(row['amount_due_inr'] as num)),
               style: const TextStyle(fontWeight: FontWeight.w700, color: BC.money, fontFeatures: BC.tabular)),
+          if (cash) StatusPill(label: l.mCashTag, color: BC.pendingInk, bg: BC.pendingSoft, icon: Icons.payments_outlined),
+          if (((row['insured_days'] as num?) ?? 0) > 0)
+            StatusPill(label: l.mInsuredDays(((row['insured_days'] as num?) ?? 0).toInt()), color: BC.info, bg: BC.infoSoft, icon: Icons.health_and_safety_outlined),
         ]),
+        if (cash && ((row['wage_confirms'] as List?) ?? const []).any((c) => (c as Map)['status'] == 'not_paid')) ...[
+          const SizedBox(height: 8),
+          InfoBanner(icon: Icons.report_gmailerrorred_rounded, color: BC.danger, text: l.mCashBlocked),
+        ],
+        if (!settled && state == 'held' && !present) ...[
+          const SizedBox(height: 8),
+          SecondaryButton(key: ValueKey('present-${row['assignment_id']}'), onPressed: onPresent, icon: Icons.how_to_reg_rounded, label: l.mMarkPresent, compact: true),
+        ],
         // One start code per worker per day: the contractor tells it to him when he arrives on site.
         if (!settled && state == 'held' && row['start_code'] is Map && (row['start_code'] as Map)['verified_today'] != true) ...[
           const SizedBox(height: 10),

@@ -205,8 +205,8 @@ void main() {
       expect(job['status'], 'bidding');
       final bids = (job['bids'] as List).cast<Map>();
       expect(bids.length, 2);
-      expect(bids.first['price_inr'], 3000, reason: 'sorted by price');
-      expect((bids.first['fair'] as Map)['verdict'], 'below_min_wage');
+      expect(bids.first['price_inr'], 15000, reason: 'best match first (fair price, rating), not cheapest');
+      expect((bids.last['fair'] as Map)['verdict'], 'below_min_wage');
       final good = bids.firstWhere((b) => b['price_inr'] == 15000);
       expect((good['fair'] as Map)['verdict'], 'fair');
       expect((good['worker'] as Map)['id'], ramesh.id);
@@ -240,7 +240,7 @@ void main() {
       final pay = await api.payJob(jobId, 'upi');
       expect(pay['escrow_state'], 'held');
       expect(pay['method'], 'upi');
-      expect(pay['amount_inr'], 15030);
+      expect(pay['amount_inr'], 15035.4); // quote + Rs 30 fee + 18% GST on the fee (mason: no Govt GST on work)
       expect(pay['platform_fee_inr'], 30);
       expect(pay['worker_payout_inr'], 15000);
       expect(pay['paid_at'], isNotNull);
@@ -333,7 +333,7 @@ void main() {
       final payments = await api.payments();
       final rec = payments.firstWhere((p) => p['job_id'] == jobId);
       expect(rec['escrow_state'], 'released');
-      expect(rec['amount_inr'], 15030);
+      expect(rec['amount_inr'], 15035.4);
       expect(rec['platform_fee_inr'], 30);
       expect(rec['worker_payout_inr'], 15000);
       expect(rec['ref'], pay['ref']);
@@ -671,11 +671,11 @@ void main() {
       final h = await hire();
       expect(await escrow(h.jobId), 'held');
       final out = await api.cancelJob(h.jobId);
-      expect(out['refunded_inr'], 15030);
+      expect(out['refunded_inr'], 15035.4);
       expect((await api.customerJob(h.jobId))['status'], 'cancelled');
       final rec = (await api.payments()).firstWhere((p) => p['job_id'] == h.jobId);
       expect(rec['escrow_state'], 'refunded');
-      expect(rec['refund_inr'], 15030);
+      expect(rec['refund_inr'], 15035.4);
       expect(rec['worker_payout_inr'], 0);
       expect((await api.cancelJob(h.jobId))['status'], 'cancelled', reason: 'double tap');
     });
@@ -706,7 +706,7 @@ void main() {
       final h = await hire(rival: _sunil);
       final out = await api.reopenJob(h.jobId);
       expect(out['status'], 'bidding');
-      expect(out['refunded_inr'], 15030);
+      expect(out['refunded_inr'], 15035.4);
       expect((await api.reopenJob(h.jobId))['status'], 'bidding', reason: 'double tap');
       final j = await api.customerJob(h.jobId);
       expect(j['assignment'], isNull);
@@ -730,7 +730,7 @@ void main() {
       await signInAs(_ramesh);
       final before = (await api.workerProfile())['strikes'] as int;
       final out = await api.withdrawHire(h.aid);
-      expect(out['refunded_inr'], 15030);
+      expect(out['refunded_inr'], 15035.4);
       expect((await api.workerProfile())['strikes'], before + 1);
       expect((await api.assignments()).any((x) => x['id'] == h.aid), false);
       await api.withdrawHire(h.aid); // idempotent, no second strike
@@ -754,7 +754,7 @@ void main() {
       await api.demoSkipTime(h.jobId, const Duration(hours: 2));
       expect((await asg(h.jobId))['can_report_no_show'], true);
       final out = await api.reportNoShow(h.jobId);
-      expect(out['refunded_inr'], 15030);
+      expect(out['refunded_inr'], 15035.4);
       expect(['open', 'bidding'].contains(out['status']), true);
       await expectLater(api.reportNoShow(h.jobId), _apiError('err.hire_cancelled'));
       await signInAs(_ramesh);
@@ -972,10 +972,12 @@ void main() {
       expect(a1, isNot(a2));
       await expectLater(api.acceptBid(jobId, third['id'] as String), _apiError('err.team_full'));
 
-      // a single checkout funds the whole team: wage x days + fee for each worker
+      // a single checkout funds the whole team: wage x days (+ fee per worker + per extra day, + GST) for each worker.
+      // Anil's first team hire (seed) was < 7 days ago: contractor trial, so the fees are waived here.
       final pay = await api.payJob(jobId, 'upi');
       expect(pay['count'], 2);
-      expect(pay['paid_inr'], (950 * 3 + 30) + (1000 * 3 + 30));
+      expect(pay['paid_inr'], 950 * 3 + 1000 * 3);
+      expect(pay['offer_discount_inr'], 2 * (30 + 2 * 5));
       expect(pay['escrow_state'], 'held');
 
       // attendance: Ramesh turns up, Sunil never does
@@ -1006,7 +1008,7 @@ void main() {
       await expectLater(api.settleTeamWorker(jobId, a1, stars), _apiError('err.already_rated'));
       final s2 = await api.settleTeamWorker(jobId, a2, stars);
       expect(s2['payout_inr'], 0);
-      expect(s2['refund_inr'], 1000 * 3 + 30, reason: 'no-show: everything incl. the fee comes back');
+      expect(s2['refund_inr'], 1000 * 3, reason: 'no-show: everything comes back (the fee was waived by the trial)');
       expect((await api.customerJob(jobId))['status'], 'completed');
       roster = await api.teamRoster(jobId);
       expect((roster['workers'] as List).cast<Map>().every((r) => r['settled'] == true), true);

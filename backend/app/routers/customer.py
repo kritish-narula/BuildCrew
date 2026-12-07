@@ -11,7 +11,7 @@ from .. import services
 from ..audit import audit
 from ..config import get_settings
 from ..db import get_db
-from ..domain import availability, flows, job_edit, levels, matching, pricing, team, trust, urgent
+from ..domain import availability, cash, fees, flows, job_edit, levels, matching, offers, pricing, team, trust, urgent, wallet
 from ..domain.notify import notify_nearby_workers
 from ..domain.state import transition
 from ..enums import AudioUploadState, BidStatus, EscrowState, JobStatus, Role, Trade
@@ -363,7 +363,8 @@ def price_estimate(trades: str | None = None, locality: str | None = None, city:
     if out:
         low_sum, med_sum, high_sum = pricing.spread(low_sum, med_sum, high_sum)
     return {"items": out, "total_low_inr": low_sum, "total_median_inr": med_sum, "total_high_inr": high_sum,
-            "city": city, "platform_fee_inr": get_settings().platform_fee_flat_inr,
+            "city": city, "platform_fee_inr": fees.hire_fee(city) / 100, "fee_per_day_inr": fees.day_fee(city) / 100,
+            "gst_rate_pct": get_settings().gst_rate_pct, "fee_gst_exclusive": True,
             "urgent_fee_inr": get_settings().urgent_fee_inr}
 
 
@@ -423,16 +424,22 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends
                                                 _level_mult(b.worker))} for b in bids],
            "direct": trust.direct_view(db, job), "can_edit": job_edit.can_edit(db, job),
            "assignment": assignment_view(db, a, user.language_code, viewer="customer") if job.kind != "team" else None,
-           "fee_inr": get_settings().platform_fee_flat_inr}
+           "fee_inr": fees.hire_fee(job.city) / 100, "fee_per_day_inr": fees.day_fee(job.city) / 100,
+           "gst_rate_pct": get_settings().gst_rate_pct, "card_charge_pct": get_settings().card_charge_pct}
+    code, off = offers.best(db, user, job, fees.base_fee(1, job.city))
+    out["offer_preview"] = {"code": code, "amount_inr": off / 100} if code else None  # "First booking: no platform fee"
     if job.kind != "team":
         _add_matching(db, job, bids, out["bids"])
+        # Best match first (match score: fair price, rating, distance...), NOT cheapest; the app has a "Lowest price" chip.
+        rank = {"accepted": 0, "pending": 1}
+        out["bids"].sort(key=lambda b: (rank.get(b["status"], 2), -(b.get("match_score") or 0), b["price_inr"]))
     if job.kind == "team":
         out["team"] = team.roster(db, job, user.language_code)
         for b_out, b in zip(out["bids"], bids):
             wi = db.get(WorkItem, b.work_item_id) if b.work_item_id else None
             b_out.update({"trade": wi.trade.value if wi else None, "work_item_id": str(wi.id) if wi else None,
                           "daily_wage_inr": b.quoted_price_paise / 100, "days": wi.days if wi else 1,
-                          "min_wage": pricing.min_wage_per_day(wi.trade.value) if wi else None})
+                          "min_wage": pricing.min_wage_per_day(wi.trade.value, job.city) if wi else None})
     db.commit()
     return out
 
@@ -448,6 +455,9 @@ def accept(job_id: uuid.UUID, bid_id: uuid.UUID, user: User = Depends(C), db: Se
     a = flows.accept_bid(db, user, job, bid)
     db.commit()
     p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
+    if p is None:  # cash-wage team site: the hire fee came out of the fee wallet, there is nothing to pay here
+        return {"assignment_id": str(a.id), "payment": None, "checkout": None, "wage_mode": "cash",
+                "wallet": wallet.view(db, user)}
     # Checkout params for the client (key_id is PUBLIC; the secret never leaves the server).
     return {"assignment_id": str(a.id), "payment": payment_view(p),
             "checkout": {"order_id": p.razorpay_ref, "key_id": services.payment().checkout_key_id(),
@@ -476,7 +486,12 @@ def pay(job_id: uuid.UUID, body: PayIn, user: User = Depends(C), db: Session = D
     if job.kind == "team":
         unpaid = [p for a in team._assignments(db, job)
                   if (p := db.scalar(select(Payment).where(Payment.assignment_id == a.id))) and p.escrow_state == EscrowState.created]
+        if cash.is_cash(job):
+            raise AppError("err.cash_job_no_escrow", 409)
         if live and not body.razorpay_payment_id and unpaid:  # start the NEXT worker's checkout
+            a0 = db.get(Assignment, unpaid[0].assignment_id)
+            flows.prepare_checkout(db, a0, unpaid[0], body.method)
+            db.commit()
             return _checkout(unpaid[0], len(unpaid))
         out = team.pay_team(db, user, job, method=body.method, razorpay_payment_id=body.razorpay_payment_id,
                             signature=body.razorpay_signature, razorpay_order_id=body.razorpay_order_id)
@@ -488,6 +503,8 @@ def pay(job_id: uuid.UUID, body: PayIn, user: User = Depends(C), db: Session = D
     if live and not body.razorpay_payment_id:
         p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
         if p and p.escrow_state == EscrowState.created and a.job.customer_id == user.id:
+            flows.prepare_checkout(db, a, p, body.method)  # card adds "Payment charges": a new order when the amount changes
+            db.commit()
             return _checkout(p, 1)
     p = flows.pay_escrow(db, user, a, method=body.method,
                          razorpay_payment_id=body.razorpay_payment_id, signature=body.razorpay_signature)
@@ -740,3 +757,66 @@ def refix(job_id: uuid.UUID, body: RefixIn, user: User = Depends(C), db: Session
     r = trust.request_refix(db, user, a, body.reason, body.photos)
     db.commit()
     return {"job_id": str(r.job_id), "assignment_id": str(r.id)}
+
+
+# ------------------------------------------------------------------ money v2: offers, wage mode, fee wallet, mark present
+@router.get("/offers")
+def my_offers(user: User = Depends(C), db: Session = Depends(get_db)):
+    """Customer Home banner: "First booking: no platform fee" until used; contractor trial."""
+    return offers.home_banner(db, user)
+
+
+class WageModeIn(BaseModel):
+    mode: str = Field(pattern="^(escrow|cash)$")
+
+
+@router.post("/jobs/{job_id}/wage-mode")
+def set_wage_mode(job_id: uuid.UUID, body: WageModeIn, user: User = Depends(C), db: Session = Depends(get_db)):
+    """Team site: "Pay workers via BuildCrew (UPI)" (escrow) or "Pay workers in cash myself" (fees from the fee wallet)."""
+    out = cash.set_wage_mode(db, user, _own(db, user, job_id), body.mode)
+    db.commit()
+    return out
+
+
+@router.get("/wallet")
+def fee_wallet(user: User = Depends(C), db: Session = Depends(get_db)):
+    out = wallet.view(db, user)
+    db.commit()
+    return out
+
+
+class TopupIn(BaseModel):
+    amount_inr: int = Field(ge=1, le=1_000_000)
+
+
+@router.post("/wallet/topup")
+def wallet_topup(body: TopupIn, user: User = Depends(C), db: Session = Depends(get_db)):
+    """Mock provider: credited at once. Live: Razorpay Checkout params; then POST /wallet/topup/verify."""
+    out = wallet.topup(db, user, body.amount_inr)
+    db.commit()
+    return out
+
+
+class TopupVerifyIn(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+
+
+@router.post("/wallet/topup/verify")
+def wallet_topup_verify(body: TopupVerifyIn, user: User = Depends(C), db: Session = Depends(get_db)):
+    out = wallet.confirm_topup(db, user, body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature)
+    db.commit()
+    return out
+
+
+@router.post("/jobs/{job_id}/team/{assignment_id}/present")
+def team_mark_present(job_id: uuid.UUID, assignment_id: uuid.UUID, user: User = Depends(C), db: Session = Depends(get_db)):
+    """Contractor marks a worker present today (instead of the start code). Cash site: charges the per-day fee."""
+    job = _own(db, user, job_id)
+    a = db.get(Assignment, assignment_id)
+    if not a or a.job_id != job.id:
+        raise AppError("err.not_found", 404)
+    out = cash.mark_present(db, user, job, a)
+    db.commit()
+    return out

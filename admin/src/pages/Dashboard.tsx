@@ -32,7 +32,7 @@ export default function Dashboard() {
             <Stat label="Workers online" value={`${k.data.workers_online} / ${k.data.workers_total}`} tone="text-emerald-700" />
             <Stat label="Bids today" value={k.data.bids_today} hint={`${k.data.pending_bids} waiting for customers`} />
             <Stat label="In escrow now" value={inr(k.data.in_escrow_inr)} tone="text-amber-700" hint={`GMV all-time ${inr(k.data.gmv_inr)}`} />
-            <Stat label="Platform revenue" value={inr(k.data.platform_revenue_inr)} tone="text-brand-dark" hint="fees on released payments" />
+            <Stat label="Platform revenue" value={inr(k.data.platform_revenue_inr)} tone="text-brand-dark" hint={`fees, GST excluded · GST collected ${inr(k.data.gst_collected_inr ?? 0)}`} />
           </div>
         </>
       )}

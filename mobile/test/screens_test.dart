@@ -24,6 +24,9 @@ import 'package:buildcrew/features/customer/customer_job.dart';
 import 'package:buildcrew/features/customer/customer_shell.dart';
 import 'package:buildcrew/features/customer/finding_worker.dart';
 import 'package:buildcrew/features/customer/payment.dart';
+import 'package:buildcrew/features/customer/fee_wallet.dart';
+import 'package:buildcrew/features/worker/insurance_screen.dart';
+import 'package:buildcrew/widgets/money_widgets.dart';
 import 'package:buildcrew/features/customer/team_job.dart';
 import 'package:buildcrew/features/customer/post_job.dart';
 import 'package:buildcrew/features/customer/workers.dart';
@@ -692,6 +695,62 @@ List<_Screen> _imp1Screens() => [
 
 Json? _f2Payment;
 
+// ------------------------------------------------------------------ money v2 (fixed JSON: the same shapes the server / DemoApi send)
+const Json _mPayOffer = {
+  'labour_inr': 1000, 'base_fee_inr': 50, 'offer_code': 'first_booking', 'offer_discount_inr': 50, 'fee_gst_inr': 0, 'labour_gst_inr': 0,
+  'urgent_fee_inr': 0, 'referral_discount_inr': 0, 'card_charge_inr': 0, 'upi_total_inr': 1000, 'card_charge_if_card_inr': 20,
+  'amount_inr': 1000, 'worker_payout_inr': 1000, 'platform_fee_inr': 0, 'escrow_state': 'created',
+};
+const Json _mReceiptLabourGst = {
+  'id': 'pm1', 'amount_inr': 1805.4, 'platform_fee_inr': 30, 'worker_payout_inr': 1500, 'refund_inr': 0, 'escrow_state': 'held',
+  'released_at': null, 'urgent_fee_inr': 0, 'ref': 'BC-PM1', 'method': 'upi', 'referral_discount_inr': 0, 'paid_at': '2026-12-07T10:00:00',
+  'labour_inr': 1500, 'days': 1, 'base_fee_inr': 30, 'offer_code': null, 'offer_discount_inr': 0, 'fee_gst_inr': 5.4, 'labour_gst_inr': 270,
+  'card_charge_inr': 0, 'upi_total_inr': 1805.4, 'card_charge_if_card_inr': 36.11,
+};
+const Json _mWallet = {
+  'balance_inr': 458.7, 'chips_inr': [500, 1000, 2000], 'min_inr': 100, 'max_inr': 50000, 'gst_rate_pct': 18, 'fees_paid_inr': 41.3,
+  'items': [
+    {'id': 't3', 'kind': 'day_fee', 'amount_inr': -5.9, 'fee_inr': 5, 'gst_inr': 0.9, 'offer_code': null, 'offer_inr': 0, 'day': '2026-12-07', 'status': 'done', 'at': '2026-12-07T09:10:00'},
+    {'id': 't2', 'kind': 'hire_fee', 'amount_inr': -35.4, 'fee_inr': 30, 'gst_inr': 5.4, 'offer_code': null, 'offer_inr': 0, 'day': null, 'status': 'done', 'at': '2026-12-06T18:00:00'},
+    {'id': 't1', 'kind': 'hire_fee', 'amount_inr': 0, 'fee_inr': 0, 'gst_inr': 0, 'offer_code': 'contractor_trial', 'offer_inr': 30, 'day': null, 'status': 'done', 'at': '2026-12-01T18:00:00'},
+    {'id': 't0', 'kind': 'topup', 'amount_inr': 500, 'fee_inr': 0, 'gst_inr': 0, 'offer_code': null, 'offer_inr': 0, 'day': null, 'status': 'done', 'at': '2026-12-06T17:55:00'},
+  ],
+};
+const Json _mProfile = {
+  'gstin': null,
+  'insurance': {'enabled': true, 'partner_live': false, 'cover_inr': 200000, 'support_phone': '+917973493558', 'pmsby_premium_inr': 20, 'insured_days': 12},
+};
+
+List<_Screen> _moneyScreens() => [
+      _Screen('m_payment_offer_upi', _priya, () => PaymentScreen(state: state, jobId: 'j6', workerName: 'Venkat Rao', price: 1000, fee: 50, payment: _mPayOffer),
+          scrollBottom: true),
+      _Screen('m_payment_card', _priya, () => PaymentScreen(state: state, jobId: 'j6', workerName: 'Venkat Rao', price: 1000, fee: 50, payment: _mPayOffer),
+          act: (t) => _tap(t, find.byIcon(Icons.credit_card_rounded))),
+      _Screen('m_receipt_labour_gst', _priya, () => ReceiptScreen(payment: _mReceiptLabourGst, workerName: 'Imran Shaikh', trades: const ['plumber']),
+          scrollBottom: true),
+      _Screen('m_fee_wallet', _anil, () => FeeWalletScreen(state: state, initial: _mWallet), scrollBottom: true),
+      _Screen('m_fee_wallet_other', _anil, () => FeeWalletScreen(state: state, initial: _mWallet), act: (t) => _tap(t, find.byKey(const ValueKey('topup-other')))),
+      _Screen('m_cash_choice', _anil, () => TeamJobScreen(state: state, jobId: 't2'), scrollBottom: true),
+      _Screen('m_worker_paisa_mila', _ramesh, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [
+              PaisaMilaPrompt(confirm: const {'day': '2026-12-07', 'amount_inr': 900, 'status': null}, onAnswer: (_) async {}),
+              const SizedBox(height: 12),
+              PaisaMilaPrompt(confirm: const {'day': '2026-12-06', 'amount_inr': 900, 'status': 'not_paid'}, onAnswer: (_) async {}),
+              const SizedBox(height: 12),
+              const MoneyTags(cash: true, paysDigitally: true, insured: true),
+              const SizedBox(height: 12),
+              const PriceLockedLine(),
+              const SizedBox(height: 12),
+              const YouGet100Banner(amount: 2700),
+            ]),
+          )),
+      _Screen('m_worker_job_you_get', _ramesh, () => JobDetailScreen(state: state, jobId: 'j1'), scrollBottom: true),
+      _Screen('m_insurance', _ramesh, () => WorkerInsuranceScreen(state: state, initial: _mProfile), scrollBottom: true),
+      _Screen('m_offer_banner', _priya, () => const Scaffold(body: Padding(padding: EdgeInsets.all(16),
+          child: OfferBanner(offers: {'first_booking': true, 'first_booking_cap_inr': 50})))),
+    ];
+
 List<_Screen> _feat2Screens() => [
       _Screen('f2_availability', _ramesh, () => AvailabilityScreen(state: state), scrollBottom: true),
       _Screen('f2_invite_worker', _ramesh, () => InviteScreen(state: state), scrollBottom: true),
@@ -814,6 +873,21 @@ void main() {
       }, timeout: const Timeout(Duration(minutes: 5)));
     }
   }
+
+  // ---- money v2: payment with offer + UPI/card, receipt with Govt GST on work, fee wallet, cash choice, Paisa mila, insurance
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('money screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _moneyScreens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 6)));
+    }
+    testWidgets('money screens at 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _moneyScreens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 6)));
+  }
+  testWidgets('money screens at 1.5x: en 360x800', (t) async {
+    await _runScreens(t, _moneyScreens(), 'en', 360, 800, 2, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 6)));
 
   // ---- availability calendar, invite & earn, GST bills
   for (final lang in const ['en', 'hi']) {

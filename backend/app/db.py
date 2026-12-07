@@ -16,6 +16,8 @@ class Base(DeclarativeBase):
 def get_db() -> Iterator[Session]:
     db = SessionLocal()
     try:
+        from .domain import cities  # local import: domain modules import db
+        cities.ensure_fresh(db)  # city fees / wage floors / trade GST flags edited in admin (cached <= 30 s)
         yield db
     finally:
         db.close()
