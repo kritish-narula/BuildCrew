@@ -130,12 +130,11 @@ class WorkCardEditor extends StatelessWidget {
                     Positioned(
                       top: 2,
                       right: 2,
-                      child: GestureDetector(
+                      child: RemoveBadge(
                         onTap: () {
                           draft.photos.removeAt(i);
                           onChanged();
                         },
-                        child: const CircleAvatar(radius: 13, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 16, color: Colors.white)),
                       ),
                     ),
                   ]),

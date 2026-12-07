@@ -1229,5 +1229,6 @@
   "uixIncrease": "Increase {name}",
   "uixDecrease": "Decrease {name}",
   "uixRemoveWork": "Remove this work",
-  "uixSendMessage": "Send message"
+  "uixSendMessage": "Send message",
+  "uixRemovePhoto": "Remove photo"
 }

@@ -1229,5 +1229,6 @@
   "uixIncrease": "{name} badhao",
   "uixDecrease": "{name} kam karo",
   "uixRemoveWork": "Yeh kaam hatao",
-  "uixSendMessage": "Message bhejo"
+  "uixSendMessage": "Message bhejo",
+  "uixRemovePhoto": "Photo hatao"
 }

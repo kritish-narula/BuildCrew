@@ -110,10 +110,7 @@ class PhotoPickerRow extends StatelessWidget {
           Positioned(
             top: -6,
             right: -6,
-            child: GestureDetector(
-              onTap: () => onChanged([...photos]..remove(p)),
-              child: const CircleAvatar(radius: 12, backgroundColor: BC.ink, child: Icon(Icons.close_rounded, size: 16, color: Colors.white)),
-            ),
+            child: RemoveBadge(onTap: () => onChanged([...photos]..remove(p)), color: BC.ink, radius: 12),
           ),
         ]),
       if (photos.length < max)
@@ -130,7 +127,7 @@ class PhotoPickerRow extends StatelessWidget {
                 color: BC.brandSoft, borderRadius: BorderRadius.circular(BC.rSm), border: Border.all(color: BC.brand.withValues(alpha: 0.4))),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Icon(Icons.add_a_photo_rounded, color: BC.brandDark),
-              Text(l.addPhotoBtn, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: BC.brandDark, fontWeight: FontWeight.w700)),
+              Text(l.addPhotoBtn, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: BC.brandDark, fontWeight: FontWeight.w700)),
             ]),
           ),
         ),

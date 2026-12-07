@@ -638,3 +638,27 @@ class InfoBanner extends StatelessWidget {
         ),
       );
 }
+
+/// Small round "x" on a photo thumbnail: the visible circle is small, but the tap area is 48dp and it is announced
+/// as "Remove photo" by screen readers. Place it in a `Positioned` at the thumbnail's top-right corner.
+class RemoveBadge extends StatelessWidget {
+  const RemoveBadge({super.key, required this.onTap, this.color = Colors.black54, this.radius = 13});
+  final VoidCallback onTap;
+  final Color color;
+  final double radius;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: L.of(context).uixRemovePhoto,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(48 - radius * 2, 0, 0, 48 - radius * 2),
+            child: CircleAvatar(radius: radius, backgroundColor: color, child: const Icon(Icons.close_rounded, size: 16, color: Colors.white)),
+          ),
+        ),
+      );
+}

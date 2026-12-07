@@ -390,10 +390,7 @@ class _EditJobScreenState extends State<EditJobScreen> {
           Positioned(
             top: 2,
             right: 2,
-            child: GestureDetector(
-              onTap: onRemove,
-              child: const CircleAvatar(radius: 13, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 16, color: Colors.white)),
-            ),
+            child: RemoveBadge(onTap: onRemove),
           ),
         ]),
       );

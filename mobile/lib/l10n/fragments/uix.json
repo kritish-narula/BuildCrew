@@ -1,6 +1,33 @@
 {
-  "uixIncrease": {"en": "Increase {name}", "hi": "{name} बढ़ाएँ", "hinglish": "{name} badhao", "placeholders": {"name": "String"}},
-  "uixDecrease": {"en": "Decrease {name}", "hi": "{name} घटाएँ", "hinglish": "{name} kam karo", "placeholders": {"name": "String"}},
-  "uixRemoveWork": {"en": "Remove this work", "hi": "यह काम हटाएँ", "hinglish": "Yeh kaam hatao"},
-  "uixSendMessage": {"en": "Send message", "hi": "संदेश भेजें", "hinglish": "Message bhejo"}
+  "uixIncrease": {
+    "en": "Increase {name}",
+    "hi": "{name} बढ़ाएँ",
+    "hinglish": "{name} badhao",
+    "placeholders": {
+      "name": "String"
+    }
+  },
+  "uixDecrease": {
+    "en": "Decrease {name}",
+    "hi": "{name} घटाएँ",
+    "hinglish": "{name} kam karo",
+    "placeholders": {
+      "name": "String"
+    }
+  },
+  "uixRemoveWork": {
+    "en": "Remove this work",
+    "hi": "यह काम हटाएँ",
+    "hinglish": "Yeh kaam hatao"
+  },
+  "uixSendMessage": {
+    "en": "Send message",
+    "hi": "संदेश भेजें",
+    "hinglish": "Message bhejo"
+  },
+  "uixRemovePhoto": {
+    "en": "Remove photo",
+    "hi": "फ़ोटो हटाएँ",
+    "hinglish": "Photo hatao"
+  }
 }

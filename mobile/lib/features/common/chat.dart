@@ -198,9 +198,9 @@ class _ChatScreenState extends State<ChatScreen> {
           if (pending != null) ...[
             Icon(pending.failed ? Icons.error_outline_rounded : Icons.schedule_rounded, size: 12, color: sub),
             const SizedBox(width: 3),
-            Text(pending.failed ? l.chatNotSent : l.chatSending, style: TextStyle(fontSize: 11, color: sub)),
+            Flexible(child: Text(pending.failed ? l.chatNotSent : l.chatSending, style: TextStyle(fontSize: 13, color: sub))),
           ] else if (at != null)
-            Text(_stamp(at, withDate: true), style: TextStyle(fontSize: 11, color: sub)),
+            Text(_stamp(at, withDate: true), style: TextStyle(fontSize: 13, color: sub)),
         ]),
       ]),
     );
@@ -441,7 +441,7 @@ class _ChatInboxViewState extends State<ChatInboxView> {
                           child: Text(name,
                               maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600)),
                         ),
-                        if (at != null) Text(_stamp(at), style: TextStyle(fontSize: 12, color: unread > 0 ? BC.brandDark : BC.inkMuted)),
+                        if (at != null) Text(_stamp(at), style: TextStyle(fontSize: 13, color: unread > 0 ? BC.brandDark : BC.inkMuted)),
                       ]),
                       Text('$trades · ${t['locality'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: BC.inkSoft)),
                       const SizedBox(height: 2),

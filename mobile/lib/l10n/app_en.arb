@@ -3674,5 +3674,7 @@
   "uixRemoveWork": "Remove this work",
   "@uixRemoveWork": {},
   "uixSendMessage": "Send message",
-  "@uixSendMessage": {}
+  "@uixSendMessage": {},
+  "uixRemovePhoto": "Remove photo",
+  "@uixRemovePhoto": {}
 }

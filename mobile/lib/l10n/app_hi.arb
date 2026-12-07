@@ -1229,5 +1229,6 @@
   "uixIncrease": "{name} बढ़ाएँ",
   "uixDecrease": "{name} घटाएँ",
   "uixRemoveWork": "यह काम हटाएँ",
-  "uixSendMessage": "संदेश भेजें"
+  "uixSendMessage": "संदेश भेजें",
+  "uixRemovePhoto": "फ़ोटो हटाएँ"
 }

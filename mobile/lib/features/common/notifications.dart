@@ -180,7 +180,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   ]),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(_when(n['at'] as String?), style: const TextStyle(color: BC.inkMuted, fontSize: 12)),
+                                Text(_when(n['at'] as String?), style: const TextStyle(color: BC.inkMuted, fontSize: 13)),
                               ]),
                             ),
                           ),
