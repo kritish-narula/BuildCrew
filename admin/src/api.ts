@@ -56,7 +56,21 @@ export type Kpis = {
   jobs_today?: number; open_jobs?: number; urgent_jobs?: number; avg_first_quote_min?: number | null; hire_rate_pct?: number;
   gmv_today_inr?: number; gmv_7d_inr?: number; payouts_pending_count?: number; payouts_pending_inr?: number; payouts_failed_count?: number;
   top_localities?: { locality: string; city: string; jobs: number }[];
+  // money v2: revenue excludes GST; GST collected (fee GST + Govt GST on work) is a liability
+  gst_collected_inr?: number; labour_gst_collected_inr?: number; fee_gst_collected_inr?: number; offers_given_inr?: number;
+  wallet_balances_inr?: number; cash_complaints_open?: number;
 };
+export type CityRow = {
+  key: string; display_name: string; state_code: string | null; fee_per_worker_inr: number; fee_per_day_inr: number;
+  min_wage: { unskilled: number; semi_skilled: number; skilled: number }; note: string | null; placeholder: boolean;
+};
+export type TradeFlag = { trade: string; gst_on_labour: boolean; note: string | null };
+export type WalletTxn = { id: string; kind: string; amount_inr: number; fee_inr: number; gst_inr: number; offer_code: string | null; offer_inr: number; day: string | null; at: string };
+export type WalletRow = {
+  user_id: string; name: string | null; phone: string; business: string | null; balance_inr: number; topups_inr: number; fees_inr: number; gst_inr: number;
+  open_complaints: number; cash_blocked: boolean; recent: WalletTxn[];
+};
+export const put = <T,>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) });
 export type WorkerRow = {
   id: string; name: string; phone: string; trades: string[]; rating: number; rating_count: number; completed_jobs: number; badges: string[];
   kyc_level: number; city: string; suspended: boolean; strikes: number; online: boolean; aadhaar: string; pan: string; eshram: boolean; earned_inr: number;

@@ -5,6 +5,7 @@ import { ageText, ask, Avatar, Btn, CallLink, Card, Chip, Drawer, Empty, ErrorBo
 type DisputeRow = {
   id: string; status: string; reason: string; created_at: string; age_hours?: number; raised_by: string; job_id: string; locality: string; worker: string; customer: string;
   amount_inr: number; resolution: string | null; escrow_state?: string | null; kind?: string; urgent?: boolean;
+  dispute_kind?: string; cash_payment?: boolean;
 };
 type Rate = { is_auto?: boolean; overall: number; quality?: number | null; timeliness?: number | null; behaviour?: number | null; value_for_money?: number | null; clarity?: number | null; timely_payment?: number | null; comment: string | null };
 type Evidence = DisputeRow & {
@@ -142,7 +143,7 @@ export default function Disputes() {
               <tr key={d.id} onClick={() => setOpen(d.id)} className="border-b border-stone-100 hover:bg-stone-50 cursor-pointer">
                 <td className="py-3 whitespace-nowrap">{fmtTime(d.created_at)}</td>
                 <td className={`whitespace-nowrap font-bold tabular-nums ${d.status !== "resolved" && (d.age_hours ?? 0) > 48 ? "text-red-600" : ""}`}>{d.age_hours != null ? ageText(d.age_hours) : "—"}</td>
-                <td className="max-w-md truncate">{d.urgent && <Urgent />} {d.kind === "team" && <Chip tone="bg-indigo-100 text-indigo-800">team</Chip>} {d.reason}</td>
+                <td className="max-w-md truncate">{d.urgent && <Urgent />} {d.kind === "team" && <Chip tone="bg-indigo-100 text-indigo-800">team</Chip>} {d.dispute_kind === "cash_unpaid" && <Chip tone="bg-red-100 text-red-700">cash wage: Nahi mila</Chip>} {d.reason}</td>
                 <td>{d.customer} → {d.worker}<div className="text-xs text-stone-400">{d.locality}</div></td>
                 <td className="tabular-nums font-bold">{inr(d.amount_inr)}</td>
                 <td><Pill s={d.status} /></td>
