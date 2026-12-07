@@ -1,8 +1,8 @@
 {
   "minSupportedBuild": 0,
   "notes": {
-    "en": "Smarter start time: for today, times that are already over are hidden (at 2 PM no morning), and Exact time only lists times still ahead. Contractors: workers and days now start at 0 — tap + or tap the number to type it.",
-    "hi": "समय चुनना आसान: आज के लिए बीता हुआ समय नहीं दिखता (दोपहर 2 बजे सुबह का विकल्प नहीं), और सही समय में सिर्फ़ आगे के समय दिखते हैं। ठेकेदार: मज़दूर और दिन अब 0 से शुरू — + दबाएँ या संख्या पर दबाकर लिखें।",
-    "en_IN": "Time chunna aasaan: aaj ke liye beeta hua time nahi dikhta (2 baje subah ka option nahi), aur Exact time mein sirf aage ke time dikhte hain. Contractor: workers aur din ab 0 se shuru — + dabao ya number par dabakar likho."
+    "en": "New pricing: workers keep 100% of their price. Customers pay a small BuildCrew fee per worker (₹50 in Delhi-NCR) + GST, and UPI has no extra charge. First booking: no platform fee. Contractors can pay wages in cash and pay BuildCrew fees from a prepaid wallet, and workers confirm \"Paisa mila\". Insured jobs, price locked after hiring, and a cleaner design.",
+    "hi": "नया दाम: कारीगर को उसका पूरा 100% दाम मिलेगा। ग्राहक हर कारीगर पर छोटी BuildCrew फ़ीस (दिल्ली-NCR में ₹50) + GST देगा, UPI पर कोई अतिरिक्त चार्ज नहीं। पहली बुकिंग पर कोई प्लेटफ़ॉर्म फ़ीस नहीं। ठेकेदार मज़दूरी नकद दे सकते हैं और BuildCrew फ़ीस प्रीपेड वॉलेट से, कारीगर \"पैसा मिला\" बताएँगे। बीमा वाले काम, हायर के बाद दाम पक्का, और साफ़ डिज़ाइन।",
+    "en_IN": "Naya pricing: worker ko uska pura 100% daam milega. Customer har worker par chhoti BuildCrew fee (Delhi-NCR mein ₹50) + GST dega, UPI par koi extra charge nahi. Pehli booking par koi platform fee nahi. Contractor wages cash mein de sakte hain aur BuildCrew fee prepaid wallet se, worker \"Paisa mila\" batayenge. Insured kaam, hire ke baad daam pakka, aur saaf design."
   }
 }
