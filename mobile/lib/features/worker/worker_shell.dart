@@ -16,6 +16,7 @@ import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/imp2_widgets.dart';
 import '../../widgets/media.dart';
+import '../../widgets/money_widgets.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
 import '../../widgets/trust_widgets.dart';
@@ -601,6 +602,8 @@ class JobCard extends StatelessWidget {
               const SizedBox(height: 10),
               TeamNeedsBanner(team: job['team'] as Map?),
             ],
+            // "Cash payment" (contractor pays wages himself) / "Pays digitally ✓" / "Insured job 🛡"
+            if (MoneyTags.any(job)) ...[const SizedBox(height: 10), MoneyTags.of(job)],
             const SizedBox(height: 12),
             Row(children: [
               const Icon(Icons.place_rounded, size: 18, color: kInkMuted),

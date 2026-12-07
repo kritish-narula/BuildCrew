@@ -16,7 +16,9 @@ import '../onboarding/onboarding.dart';
 import '../onboarding/walkthrough.dart';
 import '../../core/feat2_logic.dart';
 import '../customer/business_details.dart';
+import '../customer/fee_wallet.dart';
 import '../worker/availability_screen.dart';
+import '../worker/insurance_screen.dart';
 import 'help.dart';
 import 'invite_screen.dart';
 import 'notification_prefs.dart';
@@ -57,6 +59,10 @@ List<Widget> settingsTiles(BuildContext context, AppState state) {
   void open(Widget w) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
   return [
     if (role == 'worker') tile(Icons.event_available_rounded, BC.money, l.f2AvailTitle, sub: l.f2AvailTileSub, onTap: () => open(AvailabilityScreen(state: state))),
+    if (role == 'worker')
+      tile(Icons.health_and_safety_rounded, BC.info, l.mInsuranceTitle, sub: l.mInsuranceOnlyCheckin, onTap: () => open(WorkerInsuranceScreen(state: state))),
+    if (state.user?.isContractor == true)
+      tile(Icons.account_balance_wallet_rounded, BC.brandDark, l.mFeeWallet, sub: l.mPayCash, onTap: () => open(FeeWalletScreen(state: state))),
     if (role == 'customer') tile(Icons.receipt_long_rounded, BC.info, l.f2BusinessDetails, sub: l.f2BusinessDetailsSub, onTap: () => open(BusinessDetailsScreen(state: state))),
     tile(Icons.card_giftcard_rounded, BC.brand, l.f2InviteTitle,
         sub: role == 'worker' ? l.f2InviteTileWorker('${rr.referrerInr}') : l.f2InviteTileCustomer('${rr.referrerInr}'), onTap: () => open(InviteScreen(state: state))),

@@ -234,6 +234,28 @@ abstract class Api {
   /// "Edit summary": the customer's own wording wins for every worker (empty [text] = back to the AI summary). Returns `{ai}`.
   Future<Json> setJobSummary(String jobId, String itemId, String text, {String? lang});
 
+  // ---- money v2 (see core/money.dart): city fees, launch offers, contractor fee wallet + cash wages, worker GSTIN
+  /// Fees + minimum daily wages of a city: `{key, display_name, state_code, fee_per_worker_inr, fee_per_day_inr,
+  /// min_wage: {unskilled, semi_skilled, skilled}, gst_rate_pct, card_charge_pct, placeholder}`.
+  Future<Json> cityConfig(String? city);
+  /// Customer Home banner: `{first_booking: bool, first_booking_cap_inr, second_booking_inr, contractor_trial_until?, contractor_trial_active?}`.
+  Future<Json> customerOffers();
+  /// Contractor's prepaid fee wallet: `{balance_inr, chips_inr, min_inr, max_inr, fees_paid_inr, items: [{kind: topup|hire_fee|day_fee,
+  /// amount_inr, fee_inr, gst_inr, offer_code, day, at}]}`.
+  Future<Json> feeWallet();
+  /// Demo / mock provider: credited at once (returns the wallet). Live Razorpay: Checkout params `{provider: 'razorpay', order_id, ...}`,
+  /// then [topupWalletVerify].
+  Future<Json> topupWallet(int amountInr);
+  Future<Json> topupWalletVerify({required String orderId, required String paymentId, required String signature});
+  /// Team site: `escrow` ("Pay workers via BuildCrew (UPI)") or `cash` ("Pay workers in cash myself"). Returns `{wage_mode, wallet}`.
+  Future<Json> setWageMode(String jobId, String mode);
+  /// Contractor marks a team worker present today (cash site: charges the per-day fee).
+  Future<Json> markPresent(String jobId, String assignmentId);
+  /// Cash site, worker: "Paisa mila" ([paid] = true) / "Nahi mila" (false) for one worked [day] (yyyy-MM-dd).
+  Future<Json> wageConfirm(String assignmentId, String day, bool paid);
+  /// Worker's optional GSTIN ('' clears it). A valid GSTIN means BuildCrew adds no "Govt GST on work" to his jobs.
+  Future<Json> setWorkerGstin(String gstin);
+
   static Api create() => AppConfig.isDemo ? DemoApi() : HttpApi(AppConfig.apiBaseUrl);
 }
 
@@ -501,6 +523,29 @@ class HttpApi implements Api {
       _map(await _wrap(() => _dio.put('/me/notification-prefs', data: {if (categories != null) 'categories': categories, if (quiet != null) 'quiet': quiet}, options: _o)));
   @override
   Future<void> registerPushToken(String token) => _post('/me/push-token', {'token': token, 'platform': 'android'});
+
+  @override
+  Future<Json> cityConfig(String? city) async => _map(await _get('/meta/city-config', {if (city != null && city.isNotEmpty) 'city': city}));
+  @override
+  Future<Json> customerOffers() async => _map(await _get('/customer/offers'));
+  @override
+  Future<Json> feeWallet() async => _map(await _get('/customer/wallet'));
+  @override
+  Future<Json> topupWallet(int amountInr) async => _map(await _post('/customer/wallet/topup', {'amount_inr': amountInr}));
+  @override
+  Future<Json> topupWalletVerify({required String orderId, required String paymentId, required String signature}) async =>
+      _map(await _post('/customer/wallet/topup/verify',
+          {'razorpay_order_id': orderId, 'razorpay_payment_id': paymentId, 'razorpay_signature': signature}));
+  @override
+  Future<Json> setWageMode(String jobId, String mode) async => _map(await _post('/customer/jobs/$jobId/wage-mode', {'mode': mode}));
+  @override
+  Future<Json> markPresent(String jobId, String assignmentId) async =>
+      _map(await _post('/customer/jobs/$jobId/team/$assignmentId/present'));
+  @override
+  Future<Json> wageConfirm(String assignmentId, String day, bool paid) async =>
+      _map(await _post('/worker/assignments/$assignmentId/wage-confirm', {'day': day, 'paid': paid}));
+  @override
+  Future<Json> setWorkerGstin(String gstin) async => _map(await _patch('/worker/profile', {'gstin': gstin}));
 
   @override
   Future<Json> upload(String kind, String filePath) async {

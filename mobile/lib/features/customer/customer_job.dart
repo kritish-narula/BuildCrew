@@ -14,6 +14,8 @@ import '../../widgets/fair_price.dart';
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/feat2_widgets.dart';
 import '../../widgets/job_progress.dart';
+import '../../widgets/money_widgets.dart';
+import '../../core/money.dart';
 import 'customer_home.dart' show customerRoute;
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
@@ -134,16 +136,25 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
     final fee = job['fee_inr'] as num? ?? 30;
     final uf = job['urgent'] == true ? ((job['urgent_fee_inr'] as num?) ?? 0) : 0; // urgent fee is added at payment
     final w = bid['worker'] as Json;
+    // Preview of fee model v2 (the payment screen then shows the server's exact figures): BuildCrew fee minus a launch
+    // offer, 18% GST on top; Govt GST on work for flagged trades.
+    final offer = (job['offer_preview'] as Map?)?['amount_inr'] as num? ?? 0;
+    final f = MoneyRules.compute(MoneyRules.paise(price), baseFeePaise: MoneyRules.paise(fee), offerPaise: MoneyRules.paise(offer),
+        offerCode: (job['offer_preview'] as Map?)?['code'] as String?, urgentFeePaise: MoneyRules.paise(uf),
+        labourGst: MoneyRules.gstOnLabour([for (final t in (job['trades'] as List? ?? const [])) '$t']));
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l.hireName(w['name'] as String)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _line(l.workerPrice, price),
-          _line(l.platformFee, fee),
+          _line(l.mWorkerPrice, price),
+          if (f.labourGstPaise > 0) _line(l.mGovtGstOnWork, MoneyRules.inr(f.labourGstPaise)),
+          _line(l.mPlatformFee, fee),
+          if (f.offerPaise > 0) _line(offerLabel(l, f.offerCode), MoneyRules.inr(f.offerPaise), minus: true),
+          if (f.feeGstPaise > 0) _line(l.mFeeGst, MoneyRules.inr(f.feeGstPaise)),
           if (uf > 0) _line(l.f1UrgentFeeLabel, uf),
           const Divider(height: 24),
-          _line(l.youPay, price + fee + uf, bold: true),
+          _line(l.youPay, MoneyRules.inr(f.totalPaise), bold: true),
           const SizedBox(height: 14),
           InfoBanner(icon: Icons.lock_rounded, color: BC.money, text: l.escrowExplain),
         ]),
@@ -159,24 +170,27 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
       if (!mounted) return;
       final charged = ((r['payment'] as Map?)?['urgent_fee_inr'] as num?) ?? uf; // the server's figure wins (the window may have just ended)
       final discount = ((r['payment'] as Map?)?['referral_discount_inr'] as num?) ?? 0;
-      await _openPayment(job, w['name'] as String, price, fee, urgentFee: charged, discount: discount);
+      await _openPayment(job, w['name'] as String, price, fee, urgentFee: charged, discount: discount,
+          payment: (r['payment'] as Map?)?.cast<String, dynamic>());
     } catch (e) {
       if (mounted) showError(context, e);
     }
   }
 
-  Future<void> _openPayment(Json job, String worker, num price, num fee, {num urgentFee = 0, num discount = 0}) async {
+  Future<void> _openPayment(Json job, String worker, num price, num fee, {num urgentFee = 0, num discount = 0, Json? payment}) async {
     await Navigator.of(context).push(customerRoute<void>(
-        builder: (_) => PaymentScreen(state: state, jobId: job['id'] as String, workerName: worker, price: price, fee: fee, urgentFee: urgentFee, discount: discount)));
+        builder: (_) => PaymentScreen(state: state, jobId: job['id'] as String, workerName: worker, price: price, fee: fee, urgentFee: urgentFee,
+            discount: discount, payment: payment)));
     await _load();
   }
 
-  Widget _line(String a, num amount, {bool bold = false}) => Padding(
+  Widget _line(String a, num amount, {bool bold = false, bool minus = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
-          Text(a, style: TextStyle(fontSize: 16, fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
-          const Spacer(),
-          MoneyText(amount, size: bold ? MoneySize.m : MoneySize.s),
+          Expanded(child: Text(a, style: TextStyle(fontSize: 16, fontWeight: bold ? FontWeight.w700 : FontWeight.w500))),
+          const SizedBox(width: 8),
+          if (minus) const Text('- ', style: TextStyle(color: BC.money, fontWeight: FontWeight.w700)),
+          Flexible(child: MoneyText(amount, size: bold ? MoneySize.m : MoneySize.s, color: minus ? BC.money : null, alignment: AlignmentDirectional.centerEnd)),
         ]),
       );
 
@@ -324,7 +338,8 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
               state: state, job: job, a: a, busy: _acting, acting: acting,
               onPay: () => _openPayment(job, (a['worker'] as Json)['name'] as String, a['price_inr'] as num, job['fee_inr'] as num? ?? 30,
                   urgentFee: ((a['payment'] as Map?)?['urgent_fee_inr'] as num?) ?? 0,
-                  discount: ((a['payment'] as Map?)?['referral_discount_inr'] as num?) ?? 0),
+                  discount: ((a['payment'] as Map?)?['referral_discount_inr'] as num?) ?? 0,
+                  payment: (a['payment'] as Map?)?.cast<String, dynamic>()),
               reload: _load),
         ),
       ] else if (status == 'open' || status == 'bidding') ...[
@@ -496,7 +511,7 @@ class _NextStep extends StatelessWidget {
           ]),
         );
 
-    final workerRow = Row(children: [
+    final workerHead = Row(children: [
       CircleAvatar(radius: 22, backgroundColor: BC.brand, child: Text(initials(name), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
       const SizedBox(width: 10),
       Expanded(
@@ -507,6 +522,10 @@ class _NextStep extends StatelessWidget {
       ),
       MoneyText(a['price_inr'] as num, size: MoneySize.l),
     ]);
+    // accepted quote: the price can't be changed at the site (trust label, same text on the worker side)
+    final workerRow = refix
+        ? workerHead
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [workerHead, const SizedBox(height: 8), const PriceLockedLine()]);
 
     late final Widget main;
     if (status == 'disputed') {

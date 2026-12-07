@@ -17,6 +17,7 @@ import '../../widgets/imp2_widgets.dart';
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
+import '../../widgets/money_widgets.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
 import '../common/chat.dart';
@@ -355,6 +356,17 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       for (final it in items) ...[
         WorkItemView(item: it, lang: lang),
         const SizedBox(height: 16),
+      ],
+      // "Cash payment" / "Insured job" tags, then the no-commission promise with the worker's own number
+      if (job['cash_payment'] == true || job['insured'] == true) ...[MoneyTags.of(job), const SizedBox(height: 12)],
+      if (myBid != null && myBid['status'] == 'accepted') ...[
+        const PriceLockedLine(),
+        const SizedBox(height: 10),
+        YouGet100Banner(amount: (myBid['price_inr'] as num) * (isTeam ? ((myItem?['days'] as num?) ?? 1) : 1)),
+        const SizedBox(height: 12),
+      ] else if (open && (_amount ?? 0) >= 100) ...[
+        YouGet100Banner(amount: _amount! * (isTeam ? ((myItem?['days'] as num?) ?? 1) : 1)),
+        const SizedBox(height: 12),
       ],
       if (myBid != null && myBid['status'] != 'pending')
         Align(

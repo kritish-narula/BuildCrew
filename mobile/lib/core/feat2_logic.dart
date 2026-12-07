@@ -187,21 +187,39 @@ String billNumber(String fy, int seq) => 'BC-$fy-${seq.toString().padLeft(6, '0'
 String billVerifyUrl(String billNo) => 'https://buildcrew.app/b/$billNo';
 
 /// Validates a bill JSON (from the server or the demo) and returns the problems found: [] = the bill adds up.
-/// Rules: labour + platform fee + urgent fee - discount == total; GST only on platform charges; tax lines add up.
+/// Fee model v2 (GST-exclusive fee): labour + Govt GST on work + platform fee (after offer) + fee GST + urgent fee - referral
+/// discount + card charges == total. GST-inclusive bills from before v2 (`gst.inclusive == true`) are checked the old way.
 List<String> billProblems(J bill) {
   final out = <String>[];
   int n(String k) => (bill[k] as num?)?.toInt() ?? 0;
   final lines = ((bill['lines'] as List?) ?? const []).cast<Map>();
   final sum = lines.fold<int>(0, (s, l) => s + (l['amount_paise'] as num).toInt());
   if (sum != n('total_paise')) out.add('lines sum $sum != total ${n('total_paise')}');
-  if (n('labour_paise') + n('platform_fee_paise') + n('urgent_fee_paise') - n('discount_paise') != n('total_paise')) out.add('parts do not add up to the total');
   final g = (bill['gst'] as Map?)?.cast<String, dynamic>() ?? const {};
-  final base = (g['base_paise'] as num?)?.toInt() ?? 0;
+  int gi(String k) => (g[k] as num?)?.toInt() ?? 0;
+  final inclusive = g['inclusive'] != false; // v2 bills say `inclusive: false`; older ones are GST-inclusive
+  final parts = n('labour_paise') + n('labour_gst_paise') + n('platform_fee_paise') + n('fee_gst_paise') + n('urgent_fee_paise') -
+      n('discount_paise') + n('card_charge_paise');
+  if (parts != n('total_paise')) out.add('parts do not add up to the total');
+  final base = gi('base_paise');
   if (base != n('platform_fee_paise') + n('urgent_fee_paise')) out.add('GST base must be the platform charges only');
-  final tax = ((g['cgst_paise'] as num?)?.toInt() ?? 0) + ((g['sgst_paise'] as num?)?.toInt() ?? 0) + ((g['igst_paise'] as num?)?.toInt() ?? 0);
-  if (((g['taxable_paise'] as num?)?.toInt() ?? 0) + tax != base) out.add('taxable + tax != GST base');
-  final ci = (g['cgst_paise'] as num?)?.toInt() ?? 0, si = (g['sgst_paise'] as num?)?.toInt() ?? 0;
-  if (g['type'] == 'igst' ? (ci != 0 || si != 0) : ((g['igst_paise'] as num?) ?? 0) != 0 || (ci - si).abs() > 1) out.add('tax split is inconsistent');
+  final tax = gi('cgst_paise') + gi('sgst_paise') + gi('igst_paise');
+  if (inclusive) {
+    if (gi('taxable_paise') + tax != base) out.add('taxable + tax != GST base');
+  } else {
+    if (gi('fee_taxable_paise') != n('platform_fee_paise')) out.add('fee GST must be on the platform fee only');
+    if (gi('fee_gst_paise') != n('fee_gst_paise')) out.add('fee GST does not match');
+  }
+  final ci = gi('cgst_paise'), si = gi('sgst_paise');
+  // two halved amounts (fee GST + urgent fee GST) can each leave a paisa on the SGST side
+  if (g['type'] == 'igst' ? (ci != 0 || si != 0) : gi('igst_paise') != 0 || (ci - si).abs() > (inclusive ? 1 : 2)) out.add('tax split is inconsistent');
+  final lg = (g['labour_gst'] as Map?)?.cast<String, dynamic>();
+  if (lg != null) {
+    final lt = ((lg['cgst_paise'] as num?) ?? 0) + ((lg['sgst_paise'] as num?) ?? 0) + ((lg['igst_paise'] as num?) ?? 0);
+    if (lt != n('labour_gst_paise')) out.add('labour GST lines do not add up');
+  } else if (n('labour_gst_paise') != 0) {
+    out.add('labour GST without its tax lines');
+  }
   return out;
 }
 

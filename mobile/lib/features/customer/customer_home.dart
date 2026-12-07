@@ -10,6 +10,7 @@ import '../../widgets/feat2_widgets.dart';
 import '../../widgets/imp1_widgets.dart' show UpdatedAgo;
 import '../../widgets/job_progress.dart';
 import '../../widgets/media.dart';
+import '../../widgets/money_widgets.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/trust_widgets.dart';
 import '../worker/worker_shell.dart' show initials;
@@ -382,6 +383,8 @@ class CustomerHomeTab extends StatelessWidget {
               InfoBanner(icon: Icons.business_rounded, color: BC.info, text: l.bizNameBanner, action: l.bizNameAdd, onTap: onAddBusiness),
               const SizedBox(height: 16),
             ],
+            // "First booking: no platform fee" (until used) / contractor 7-day trial
+            OfferBannerLoader(state: state),
             // 2. THEN: START SOMETHING NEW
             if (contractor) _PostHero(onTap: onPostTeam!, team: true) else _PostHero(onTap: onPost),
             const SizedBox(height: 12),
