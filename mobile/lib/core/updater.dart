@@ -85,7 +85,10 @@ class Updater extends ChangeNotifier {
       return available;
     }
     try {
-      final res = await _dio.get<Map<String, dynamic>>(AppConfig.updateManifestUrl,
+      // cache-buster: GitHub's "latest" redirect and proxies can serve a stale manifest for a few
+      // minutes right after a release; a unique query string forces a fresh copy.
+      final url = '${AppConfig.updateManifestUrl}?t=${DateTime.now().millisecondsSinceEpoch}';
+      final res = await _dio.get<Map<String, dynamic>>(url,
           options: Options(responseType: ResponseType.json, headers: {'Cache-Control': 'no-cache'}));
       _lastCheck = DateTime.now();
       final m = res.data!;
