@@ -59,9 +59,28 @@ export type Kpis = {
   // money v2: revenue excludes GST; GST collected (fee GST + Govt GST on work) is a liability
   gst_collected_inr?: number; labour_gst_collected_inr?: number; fee_gst_collected_inr?: number; offers_given_inr?: number;
   wallet_balances_inr?: number; cash_complaints_open?: number;
+  // payment v3 (25% advance, single jobs): revenue = platform fees + visiting fees - workers' visit bonuses (GST excluded)
+  visiting_fees_inr?: number; visit_bonus_cost_inr?: number; advances_held_inr?: number; balance_disputes_open?: number;
+  direct_balances?: Record<string, { count: number; amount_inr: number }>;
+  visit_bonus?: VisitBonusSummary;
+};
+export type VisitBonusSummary = {
+  month: string; pending_inr: number; pending_count: number; earned_this_month_inr: number; earned_this_month_count: number;
+  payable_now_inr: number; payable_now_count: number; paid_inr: number; paid_count: number; forfeited_inr: number; forfeited_count: number;
+};
+export type VisitBonusRow = {
+  id: string; job_id: string | null; locality: string | null; customer_name: string | null; amount_inr: number;
+  status: "pending" | "earned" | "forfeited" | "paid"; reason: string | null; month: string | null; date: string; pay_on: string | null;
+  worker: string | null; worker_id: string;
+};
+export type BalanceView = {
+  state: "due" | "marked" | "confirmed" | "auto" | "not_paid" | "settled"; amount_inr: number; advance_inr: number; price_inr: number;
+  marked_at: string | null; method: string | null; utr: string | null; answer: string | null; answered_at: string | null;
+  advance_state: string; advance_outcome: string | null; dispute_open: boolean;
 };
 export type CityRow = {
   key: string; display_name: string; state_code: string | null; fee_per_worker_inr: number; fee_per_day_inr: number;
+  visiting_fee_inr?: number; visit_bonus_inr?: number;
   min_wage: { unskilled: number; semi_skilled: number; skilled: number }; note: string | null; placeholder: boolean;
 };
 export type TradeFlag = { trade: string; gst_on_labour: boolean; note: string | null };
@@ -87,6 +106,7 @@ export type Payment = {
   id: string; amount_inr: number; platform_fee_inr: number; worker_payout_inr: number; refund_inr: number; escrow_state: string; released_at: string | null; ref: string | null;
   method?: string | null; paid_at?: string | null; razorpay_payment_id?: string | null; refund_ref?: string | null; transfer_ref?: string | null;
   urgent_fee_inr?: number | null; referral_discount_inr?: number | null;
+  scheme?: "full" | "advance"; advance_inr?: number; balance_inr?: number; visiting_fee_inr?: number; labour_gst_inr?: number; fee_gst_inr?: number;
 };
 export type TimelineEvent = { kind: string; by: string; at: string; reasons: string[]; note: string | null; photos: (string | null)[] };
 export type JobRow = {

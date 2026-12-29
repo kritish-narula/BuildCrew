@@ -5,6 +5,7 @@ type J = Record<string, any>;
 
 const city = (key: string, display_name: string, state_code: string | null, fw: number, fd: number, u: number, s: number, k: number, note: string | null = null): J => ({
   key, display_name, state_code, fee_per_worker_inr: fw, fee_per_day_inr: fd, fee_per_worker_paise: fw * 100, fee_per_day_paise: fd * 100,
+  visiting_fee_inr: 50, visit_bonus_inr: 30, visiting_fee_paise: 5000, visit_bonus_paise: 3000,
   min_wage: { unskilled: u, semi_skilled: s, skilled: k }, note, placeholder: (note ?? "").toLowerCase().includes("placeholder"),
 });
 
@@ -32,7 +33,28 @@ const wallets: J[] = [
     ] },
 ];
 
-export const moneyKpis = { gst_collected_inr: 1243.8, labour_gst_collected_inr: 1080, fee_gst_collected_inr: 163.8, offers_given_inr: 250, wallet_balances_inr: 458.7, cash_complaints_open: 1 };
+const thisMonth = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 7);
+const bonuses: J[] = [
+  { id: "vb1", job_id: "j6", locality: "Salt Lake", customer_name: "Anil", amount_inr: 30, status: "earned", reason: null, month: thisMonth, date: ago(30).slice(0, 10), pay_on: null, worker: "Imran Shaikh", worker_id: "w3" },
+  { id: "vb2", job_id: "j3", locality: "Wakad", customer_name: "Priya", amount_inr: 30, status: "pending", reason: null, month: null, date: ago(5).slice(0, 10), pay_on: null, worker: "Ramesh Patil", worker_id: "w1" },
+  { id: "vb3", job_id: "j8", locality: "Kothrud", customer_name: "Priya", amount_inr: 30, status: "forfeited", reason: "refix", month: thisMonth, date: ago(80).slice(0, 10), pay_on: null, worker: "Suresh Yadav", worker_id: "w2" },
+  { id: "vb4", job_id: "j2", locality: "Baner", customer_name: "Neha", amount_inr: 30, status: "earned", reason: null, month: "2026-11", date: ago(900).slice(0, 10), pay_on: null, worker: "Imran Shaikh", worker_id: "w3" },
+];
+const bonusSummary = (): J => {
+  const sum = (f: (b: J) => boolean) => bonuses.filter(f).reduce((s, b) => s + b.amount_inr, 0);
+  const cnt = (f: (b: J) => boolean) => bonuses.filter(f).length;
+  const due = (b: J) => b.status === "earned" && b.month < thisMonth;
+  return { month: thisMonth, pending_inr: sum((b) => b.status === "pending"), pending_count: cnt((b) => b.status === "pending"),
+    earned_this_month_inr: sum((b) => b.status === "earned" && b.month === thisMonth), earned_this_month_count: cnt((b) => b.status === "earned" && b.month === thisMonth),
+    payable_now_inr: sum(due), payable_now_count: cnt(due), paid_inr: sum((b) => b.status === "paid"), paid_count: cnt((b) => b.status === "paid"),
+    forfeited_inr: sum((b) => b.status === "forfeited"), forfeited_count: cnt((b) => b.status === "forfeited") };
+};
+
+export const moneyKpis = (): J => ({ gst_collected_inr: 1243.8, labour_gst_collected_inr: 1080, fee_gst_collected_inr: 163.8, offers_given_inr: 250,
+  wallet_balances_inr: 458.7, cash_complaints_open: 1, visiting_fees_inr: 350, visit_bonus_cost_inr: bonuses.filter((b) => ["earned", "paid"].includes(b.status)).length * 30,
+  advances_held_inr: 925, balance_disputes_open: 1,
+  direct_balances: { due: { count: 2, amount_inr: 2100 }, marked: { count: 1, amount_inr: 975 }, confirmed: { count: 6, amount_inr: 7350 }, auto: { count: 1, amount_inr: 600 }, not_paid: { count: 1, amount_inr: 1125 } },
+  visit_bonus: bonusSummary() });
 
 export function handleMoney(p: string, body: J, method: string): unknown {
   let m: RegExpMatchArray | null;
@@ -49,6 +71,10 @@ export function handleMoney(p: string, body: J, method: string): unknown {
     if (body.state_code !== undefined) c.state_code = body.state_code || null;
     if (body.fee_per_worker_inr != null) { c.fee_per_worker_inr = Number(body.fee_per_worker_inr); c.fee_per_worker_paise = Math.round(c.fee_per_worker_inr * 100); }
     if (body.fee_per_day_inr != null) { c.fee_per_day_inr = Number(body.fee_per_day_inr); c.fee_per_day_paise = Math.round(c.fee_per_day_inr * 100); }
+    const visit = body.visiting_fee_inr != null ? Number(body.visiting_fee_inr) : c.visiting_fee_inr;
+    const vbonus = body.visit_bonus_inr != null ? Number(body.visit_bonus_inr) : c.visit_bonus_inr;
+    if (vbonus > visit) throw Object.assign(new Error("The visit bonus cannot be more than the visiting fee"), { code: "err.validation" });
+    c.visiting_fee_inr = visit; c.visit_bonus_inr = vbonus; c.visiting_fee_paise = Math.round(visit * 100); c.visit_bonus_paise = Math.round(vbonus * 100);
     for (const k of ["unskilled", "semi_skilled", "skilled"]) if (body[`min_wage_${k}_inr`] != null) c.min_wage[k] = Number(body[`min_wage_${k}_inr`]);
     if (body.note !== undefined) { c.note = body.note; c.placeholder = (body.note ?? "").toLowerCase().includes("placeholder"); }
     return c;
@@ -61,5 +87,20 @@ export function handleMoney(p: string, body: J, method: string): unknown {
     return t;
   }
   if (p === "/admin/wallets") return wallets;
+  if (p.startsWith("/admin/visit-bonuses") && method === "GET") {
+    const st = new URLSearchParams(p.split("?")[1] ?? "").get("status");
+    return { summary: bonusSummary(), rows: st ? bonuses.filter((b) => b.status === st) : bonuses };
+  }
+  if (p === "/admin/visit-bonuses/run" && method === "POST") {
+    const due = bonuses.filter((b) => b.status === "earned" && b.month < thisMonth);
+    due.forEach((b) => { b.status = "paid"; });
+    return { workers: new Set(due.map((b) => b.worker_id)).size, jobs: due.length, amount_inr: due.reduce((s, b) => s + b.amount_inr, 0), month: thisMonth };
+  }
+  if ((m = p.match(/^\/admin\/visit-bonuses\/(\w+)\/restore$/)) && method === "POST") {
+    const b = bonuses.find((x) => x.id === m![1]);
+    if (!b || b.status !== "forfeited") throw Object.assign(new Error("Only a forfeited bonus can be restored"), { code: "err.validation" });
+    b.status = "earned"; b.reason = null; b.month = b.month ?? thisMonth;
+    return b;
+  }
   return undefined;
 }

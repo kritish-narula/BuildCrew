@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { api, fmtTime, inr, post, type Payment, type TimelineEvent, type WorkItem } from "../api";
+import { api, fmtTime, inr, post, type BalanceView, type Payment, type TimelineEvent, type WorkItem } from "../api";
 import { ageText, ask, Avatar, Btn, CallLink, Card, Chip, Drawer, Empty, ErrorBox, Fact, label, Loading, PageHead, Photo, PhotoRow, Pill, Stars, Tabs, Toast, tradeLabel, Urgent, useData } from "../ui";
 
 type DisputeRow = {
   id: string; status: string; reason: string; created_at: string; age_hours?: number; raised_by: string; job_id: string; locality: string; worker: string; customer: string;
   amount_inr: number; resolution: string | null; escrow_state?: string | null; kind?: string; urgent?: boolean;
-  dispute_kind?: string; cash_payment?: boolean;
+  dispute_kind?: string; cash_payment?: boolean; balance?: BalanceView | null;
 };
 type Rate = { is_auto?: boolean; overall: number; quality?: number | null; timeliness?: number | null; behaviour?: number | null; value_for_money?: number | null; clarity?: number | null; timely_payment?: number | null; comment: string | null };
 type Evidence = DisputeRow & {
   job: { work_items: WorkItem[]; address: string; trades: string[] };
-  assignment: { price_inr: number; payment: Payment; attendance: { in: string; out: string | null; offline: boolean; geofence_ok: boolean; selfie?: string | null }[]; started_at: string | null; completed_at: string | null };
+  assignment: { price_inr: number; payment: Payment; balance?: BalanceView | null; attendance: { in: string; out: string | null; offline: boolean; geofence_ok: boolean; selfie?: string | null }[]; started_at: string | null; completed_at: string | null };
   customer: { name: string; phone: string; rating: number | null; ratings: { overall: number; comment: string | null }[] };
   worker: { name: string; phone: string; rating: number; rating_count: number; strikes: number; selfie?: string | null; breakdown: Record<string, number> };
   chat: { from: string; body: string; at: string }[];
@@ -143,7 +143,7 @@ export default function Disputes() {
               <tr key={d.id} onClick={() => setOpen(d.id)} className="border-b border-stone-100 hover:bg-stone-50 cursor-pointer">
                 <td className="py-3 whitespace-nowrap">{fmtTime(d.created_at)}</td>
                 <td className={`whitespace-nowrap font-bold tabular-nums ${d.status !== "resolved" && (d.age_hours ?? 0) > 48 ? "text-red-600" : ""}`}>{d.age_hours != null ? ageText(d.age_hours) : "—"}</td>
-                <td className="max-w-md truncate">{d.urgent && <Urgent />} {d.kind === "team" && <Chip tone="bg-indigo-100 text-indigo-800">team</Chip>} {d.dispute_kind === "cash_unpaid" && <Chip tone="bg-red-100 text-red-700">cash wage: Nahi mila</Chip>} {d.reason}</td>
+                <td className="max-w-md truncate">{d.urgent && <Urgent />} {d.kind === "team" && <Chip tone="bg-indigo-100 text-indigo-800">team</Chip>} {d.dispute_kind === "cash_unpaid" && <Chip tone="bg-red-100 text-red-700">cash wage: Nahi mila</Chip>} {d.dispute_kind === "balance_unpaid" && <Chip tone="bg-red-100 text-red-700">direct balance: Nahi mila</Chip>} {d.reason}</td>
                 <td>{d.customer} → {d.worker}<div className="text-xs text-stone-400">{d.locality}</div></td>
                 <td className="tabular-nums font-bold">{inr(d.amount_inr)}</td>
                 <td><Pill s={d.status} /></td>
@@ -177,6 +177,17 @@ function DisputeDrawer({ id, onClose, onChanged }: { id: string; onClose: () => 
   useEffect(() => { setMsg(TEMPLATES.find((x) => x.id === tpl)!.text.replaceAll("{name}", first)); setCopied(false); }, [tpl, first]);
   const pickTemplate = (tid: string) => setTpl(tid);
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); } };
+
+  const bal = e?.assignment.balance ?? null;
+  const isBalance = e?.dispute_kind === "balance_unpaid";
+  const resolveBalance = async (release: boolean) => {
+    const what = release ? `release the held advance ${inr(bal?.advance_inr)} to the worker` : `refund the held advance ${inr(bal?.advance_inr)} (+ its Govt GST on work) to the customer`;
+    if (!(await ask(`Confirm: ${what}? BuildCrew keeps its visiting + platform fee. This cannot be undone.`))) return;
+    try {
+      await post(`/admin/disputes/${id}/resolve`, { worker_share_pct: release ? 100 : 0, penalise: false, note });
+      onChanged(release ? "Advance released to the worker" : "Advance refunded to the customer"); ev.reload();
+    } catch (x) { onChanged(x instanceof Error ? x.message : "Could not resolve"); }
+  };
 
   const resolve = async () => {
     const what = share >= 100 ? "release the full payment to the worker" : share === 0 ? "refund the customer in full" : `split: worker ${share}% (${inr(pv!.worker)}), customer refund ${inr(pv!.refund)}`;
@@ -261,6 +272,8 @@ function DisputeDrawer({ id, onClose, onChanged }: { id: string; onClose: () => 
                 <Fact label="Refund ref"><span className="font-mono text-xs break-all">{pay.refund_ref ?? "—"}</span></Fact>
                 {pay.urgent_fee_inr != null && <Fact label="Urgent fee">{inr(pay.urgent_fee_inr)}</Fact>}
                 {pay.referral_discount_inr != null && <Fact label="Referral discount">−{inr(pay.referral_discount_inr)}</Fact>}
+                {pay.scheme === "advance" && <><Fact label="Advance (25%) held">{inr(pay.advance_inr)}</Fact><Fact label="Visiting fee">{inr(pay.visiting_fee_inr)}</Fact>
+                  <Fact label="Paid directly to worker">{inr(pay.balance_inr)}</Fact></>}
               </div>
             </Card>
           )}
@@ -303,7 +316,37 @@ function DisputeDrawer({ id, onClose, onChanged }: { id: string; onClose: () => 
             </div>
           </Card>
 
-          {e.status !== "resolved" && pay && pv && (
+          {isBalance && bal && (
+            <Card title="Direct balance (paid outside BuildCrew)">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="rounded-xl bg-stone-50 p-3">
+                  <div className="text-xs font-bold text-stone-500">Customer says</div>
+                  {bal.marked_at ? <p className="mt-1">Paid {inr(bal.amount_inr)} by <b>{bal.method === "upi" ? "UPI" : "cash"}</b> · {fmtTime(bal.marked_at)}
+                    {bal.utr && <span className="block font-mono text-xs mt-1">UPI ref {bal.utr}</span>}</p> : <p className="mt-1 text-amber-700 font-semibold">Has not marked it paid</p>}
+                </div>
+                <div className="rounded-xl bg-red-50 p-3">
+                  <div className="text-xs font-bold text-red-700">Worker says</div>
+                  <p className="mt-1">{bal.answer === "not_paid" ? `"Nahi mila" — ${inr(bal.amount_inr)} not received` : bal.answer === "paid" ? "\"Paisa mila\" — received" : "No answer yet"}{bal.answered_at && ` · ${fmtTime(bal.answered_at)}`}</p>
+                </div>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                <Fact label="Worker's full price">{inr(bal.price_inr)}</Fact><Fact label="Advance held by BuildCrew">{inr(bal.advance_inr)}</Fact>
+                <Fact label="Advance"><Pill s={bal.advance_state} /></Fact>
+              </div>
+              {e.status !== "resolved" && (
+                <>
+                  <textarea value={note} onChange={(x) => setNote(x.target.value)} placeholder="Resolution note (kept in the audit log, required)" className="mt-3 w-full rounded-xl border border-stone-300 p-3 text-sm" rows={2} />
+                  <div className="mt-3 flex gap-2">
+                    <Btn kind="ok" disabled={note.trim().length < 3} onClick={() => resolveBalance(true)}>Release advance to worker</Btn>
+                    <Btn kind="danger" disabled={note.trim().length < 3} onClick={() => resolveBalance(false)}>Refund advance to customer</Btn>
+                  </div>
+                  <p className="text-xs text-stone-500 mt-2">Refunding forfeits the worker's visit bonus for this job. The customer stays blocked from posting while 2+ of these are open.</p>
+                </>
+              )}
+            </Card>
+          )}
+
+          {!isBalance && e.status !== "resolved" && pay && pv && (
             <Card title="Resolve">
               <div className="flex justify-between text-sm font-semibold">
                 <span className="text-emerald-700">Worker {share}% · {inr(pv.worker)}</span>

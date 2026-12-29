@@ -32,7 +32,12 @@ export default function Dashboard() {
             <Stat label="Workers online" value={`${k.data.workers_online} / ${k.data.workers_total}`} tone="text-emerald-700" />
             <Stat label="Bids today" value={k.data.bids_today} hint={`${k.data.pending_bids} waiting for customers`} />
             <Stat label="In escrow now" value={inr(k.data.in_escrow_inr)} tone="text-amber-700" hint={`GMV all-time ${inr(k.data.gmv_inr)}`} />
-            <Stat label="Platform revenue" value={inr(k.data.platform_revenue_inr)} tone="text-brand-dark" hint={`fees, GST excluded · GST collected ${inr(k.data.gst_collected_inr ?? 0)}`} />
+            <Stat label="Platform revenue" value={inr(k.data.platform_revenue_inr)} tone="text-brand-dark" hint={`platform + visiting fees − visit bonuses, GST excluded · GST collected ${inr(k.data.gst_collected_inr ?? 0)}`} />
+            <Stat label="Advances held for workers" value={inr(k.data.advances_held_inr ?? 0)} tone="text-amber-700" hint="liability · released on Paisa mila / 48 h" />
+            <Stat label="Paid directly to workers" value={inr(Object.values(k.data.direct_balances ?? {}).reduce((s, d) => s + d.amount_inr, 0))}
+              hint={`not via BuildCrew · ${k.data.direct_balances?.confirmed?.count ?? 0} confirmed · ${k.data.direct_balances?.marked?.count ?? 0} awaiting worker · ${k.data.direct_balances?.not_paid?.count ?? 0} "Nahi mila"`} />
+            <Stat label="Visit bonus this month" value={inr(k.data.visit_bonus?.earned_this_month_inr ?? 0)} tone="text-emerald-700"
+              hint={`${k.data.visit_bonus?.earned_this_month_count ?? 0} jobs · payable now ${inr(k.data.visit_bonus?.payable_now_inr ?? 0)} · paid ${inr(k.data.visit_bonus?.paid_inr ?? 0)}`} />
           </div>
         </>
       )}

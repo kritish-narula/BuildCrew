@@ -105,6 +105,14 @@ db.disputes = [{
     { from: "worker", body: "Sir kal aata hoon check karne.", at: ago(49) },
     { from: "customer", body: "Aap aaye nahi. Main complaint kar raha hoon.", at: ago(26) },
   ],
+}, {
+  // payment v3: the worker says the 75% balance (paid directly, outside BuildCrew) never came
+  id: "d2", status: "open", dispute_kind: "balance_unpaid", created_at: ago(20), raised_by: "Imran Shaikh", job_id: "j6", locality: "Salt Lake",
+  worker: "Imran Shaikh", customer: "Anil Deshmukh", amount_inr: 739.4, resolution: null,
+  reason: "Balance Rs 1125 not received (paid directly, outside BuildCrew). Worker says: Nahi mila. Customer marked paid by upi, UPI ref 412345678901.",
+  balance: { state: "not_paid", amount_inr: 1125, advance_inr: 375, price_inr: 1500, marked_at: ago(22), method: "upi", utr: "412345678901",
+    answer: "not_paid", answered_at: ago(20), advance_state: "held", advance_outcome: null, dispute_open: true },
+  chat: [{ from: "customer", body: "Maine UPI se bhej diya tha.", at: ago(21) }, { from: "worker", body: "Sir abhi tak nahi aaya.", at: ago(20) }],
 }];
 
 import { setupV2 } from "./demo_v2";
@@ -124,7 +132,7 @@ const kpis = () => {
     pending_bids: db.jobs.flatMap((j: J) => j.bids).filter((b: J) => b.status === "pending").length,
     kyc_pending: db.workers.filter((w: J) => w.aadhaar === "pending" || w.pan === "pending").length,
     police_pending: db.workers.filter((w: J) => w.police_status === "pending").length, jobs_by_status: by,
-    ...moneyKpis,
+    ...moneyKpis(),
   };
 };
 
@@ -197,7 +205,7 @@ export async function demoHandle(path: string, init: RequestInit): Promise<unkno
     const d = db.disputes.find((x: J) => x.id === m![1]);
     const j = db.jobs.find((x: J) => x.id === d.job_id);
     const w = db.workers.find((x: J) => x.name === d.worker);
-    return { ...d, job: j, assignment: j.assignment,
+    return { ...d, job: j, assignment: { ...j.assignment, balance: d.balance ?? null },
       customer: { name: d.customer, phone: "9100000002", rating: 4.6, ratings: [{ overall: 5, comment: "Clear instructions, paid on time" }] },
       worker: { ...wsum(w.id), phone: w.phone, strikes: w.strikes, breakdown: { quality: 4.6, timeliness: 4.4, behaviour: 4.8, value_for_money: 4.5, overall: w.rating, count: w.rating_count } } };
   }
@@ -205,6 +213,13 @@ export async function demoHandle(path: string, init: RequestInit): Promise<unkno
     const d = db.disputes.find((x: J) => x.id === m![1]);
     const j = db.jobs.find((x: J) => x.id === d.job_id);
     const pct = body.worker_share_pct as number;
+    if (d.dispute_kind === "balance_unpaid") {  // v3: release or refund the held advance only
+      if (pct !== 0 && pct !== 100) throw Object.assign(new Error("Release (100) or refund (0) only"), { code: "err.validation" });
+      d.status = "resolved"; d.resolved_at = new Date().toISOString();
+      d.resolution = `${pct === 100 ? "advance released to worker" : "advance refunded to customer"}; ${body.note ?? ""}`;
+      d.balance = { ...d.balance, dispute_open: false, advance_state: pct === 100 ? "released" : "split", advance_outcome: pct === 100 ? "admin_release" : "admin_refund", state: "settled" };
+      return { status: "resolved", resolution: d.resolution };
+    }
     const pmt = j.payment;
     if (pct >= 100) pmt.escrow_state = "released";
     else {
