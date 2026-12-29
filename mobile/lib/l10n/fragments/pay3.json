@@ -385,7 +385,7 @@
     "hinglish": "Visit bonus"
   },
   "p3BonusThisMonth": {
-    "en": "Visit bonus this month: {amount} ({n} jobs)",
+    "en": "Visit bonus this month: {amount} ({n, plural, =1{1 job} other{{n} jobs}})",
     "hi": "इस महीने का बोनस: {amount} ({n} काम)",
     "hinglish": "Is mahine ka bonus: {amount} ({n} kaam)",
     "placeholders": {
@@ -402,7 +402,7 @@
     }
   },
   "p3BonusWaiting": {
-    "en": "{amount} more after customers confirm ({n} jobs)",
+    "en": "{amount} more after customers confirm ({n, plural, =1{1 job} other{{n} jobs}})",
     "hi": "ग्राहक के पक्का करने पर {amount} और ({n} काम)",
     "hinglish": "Customer ke confirm karne par {amount} aur ({n} kaam)",
     "placeholders": {

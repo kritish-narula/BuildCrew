@@ -19,7 +19,12 @@ import 'common.dart';
 
 // ------------------------------------------------------------------ money & small helpers
 final _inr = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
-String inr(num? v) => _inr.format(v ?? 0);
+final _inrPaise = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
+/// ₹ amount; whole rupees stay "₹1,000", amounts with paise show them ("₹119.40") so the screen matches what is charged.
+String inr(num? v) {
+  final x = v ?? 0;
+  return ((x * 100).round() % 100 == 0) ? _inr.format(x) : _inrPaise.format(x);
+}
 String mmss(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 
 /// Network photo, local file (demo/offline) or placeholder — one widget for all.

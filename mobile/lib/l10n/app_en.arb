@@ -4138,7 +4138,7 @@
   },
   "p3BonusTitle": "Visit bonus",
   "@p3BonusTitle": {},
-  "p3BonusThisMonth": "Visit bonus this month: {amount} ({n} jobs)",
+  "p3BonusThisMonth": "Visit bonus this month: {amount} ({n, plural, =1{1 job} other{{n} jobs}})",
   "@p3BonusThisMonth": {
     "placeholders": {
       "amount": {
@@ -4157,7 +4157,7 @@
       }
     }
   },
-  "p3BonusWaiting": "{amount} more after customers confirm ({n} jobs)",
+  "p3BonusWaiting": "{amount} more after customers confirm ({n, plural, =1{1 job} other{{n} jobs}})",
   "@p3BonusWaiting": {
     "placeholders": {
       "amount": {
