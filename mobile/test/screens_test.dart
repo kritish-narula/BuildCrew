@@ -767,7 +767,7 @@ const Json _p3Pay = {
   'amount_inr': 84, 'worker_payout_inr': 25, 'escrow_state': 'created',
 };
 // flagged trade (plumber), same P: + Govt GST on work 5% = Rs 5 -> Rs 89 now
-const Json _p3PayPlumber = {
+final Json _p3PayPlumber = {
   ..._p3Pay, 'labour_gst_inr': 5, 'labour_gst_pct': 5, 'upi_total_inr': 89, 'card_charge_if_card_inr': 1.78, 'amount_inr': 89,
 };
 final Json _p3Receipt = {
