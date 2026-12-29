@@ -38,7 +38,7 @@ JobProgressInfo? jobProgress(L l, Json job) {
     return JobProgressInfo(step: 3, title: l.cxPrDisputed, next: l.cxPrDisputedNext, color: BC.danger, icon: Icons.gavel_rounded);
   }
   // payment v3: after the work the customer pays the balance directly ("Pay ₹75 to Ramesh")
-  final bal = a?['balance'] as Map?;
+  final bal = (a?['balance'] ?? job['balance']) as Map?;
   if (status == 'completed' && bal != null && const ['due', 'marked', 'not_paid'].contains(bal['state'])) {
     return JobProgressInfo(step: 3, title: l.p3PrPayDirect(inr((bal['amount_inr'] as num?) ?? 0), name), next: l.p3PrPayDirectNext,
         color: BC.brandDark, icon: Icons.handshake_rounded);

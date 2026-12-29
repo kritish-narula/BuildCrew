@@ -2136,7 +2136,8 @@ class DemoApi implements Api {
       final a = _assignmentFor(d, j['id'] as String);
       final p = a == null ? null : _paymentFor(d, a['id'] as String);
       final row = <String, dynamic>{..._jobCard(j), 'bid_count': _all(d, 'bids').where((b) => b['job_id'] == j['id'] && b['status'] != 'withdrawn').length,
-        'needs_rating': j['status'] == 'completed' && p?['state'] == 'held', 'worker_name': a == null ? null : _user(d, a['worker_id'] as String)['name'],
+        'needs_rating': j['status'] == 'completed' && p?['state'] == 'held' && !_p3Adv(p), 'worker_name': a == null ? null : _user(d, a['worker_id'] as String)['name'],
+        'balance': a == null ? null : _p3BalanceView(d, a, p, 'customer'),
         'payment_state': p?['state'],
         'needs_action': a != null && j['status'] == 'in_progress' && a['worker_done_at'] != null && a['rework_open'] != true,
         'rework_open': a != null && a['rework_open'] == true, 'auto_confirm_at': a == null ? null : _autoConfirmAt(a)?.toIso8601String(),
@@ -2517,8 +2518,7 @@ class DemoApi implements Api {
     if (rs.cast<Map>().any((r) => r['assignment_id'] == a['id'] && r['direction'] == 'customer_to_worker')) _err('err.already_rated');
     final pp = _paymentFor(d, a['id'] as String);
     // v3: the advance may already be released ("Paisa mila" before the rating); the rating no longer moves money
-    final ok = pp != null && (pp['state'] == 'held' || (_p3Adv(pp) && (pp['state'] == 'released' || pp['state'] == 'split')));
-    if (!ok) _err('err.payment_pending');
+    if (pp == null || !(pp['state'] == 'held' || (_p3Adv(pp) && (pp['state'] == 'released' || pp['state'] == 'split')))) _err('err.payment_pending');
     final Json p = pp;
     final v = [stars['quality'], stars['timeliness'], stars['behaviour'], stars['value_for_money']].cast<int>();
     if (v.any((x) => x < 1 || x > 5)) _err('err.validation');

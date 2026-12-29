@@ -62,7 +62,8 @@ def jobs(user: User = Depends(C), db: Session = Depends(get_db)):
         a = flows.active_assignment(db, j.id)
         p = db.scalar(select(Payment).where(Payment.assignment_id == a.id)) if a else None
         row = {**job_card(db, j, user.language_code), "bid_count": counts.get(j.id, 0),
-               "needs_rating": j.status == JobStatus.completed and p is not None and p.escrow_state.value == "held",
+               "needs_rating": j.status == JobStatus.completed and p is not None and p.escrow_state.value == "held" and p.scheme != "advance",
+               "balance": balance.view(db, a, p, "customer") if a and p else None,  # v3: "Pay Rs 75 to Ramesh directly"
                "refix": bool(a and a.kind == "refix"), "direct_state": trust.direct_state(j),
                "direct_until": j.direct_until.isoformat() if j.direct_until else None,
                "direct_worker": (db.get(User, j.direct_worker_id).name if j.direct_worker_id else None),

@@ -27,6 +27,8 @@ import 'package:buildcrew/features/customer/payment.dart';
 import 'package:buildcrew/features/customer/fee_wallet.dart';
 import 'package:buildcrew/features/worker/insurance_screen.dart';
 import 'package:buildcrew/widgets/money_widgets.dart';
+import 'package:buildcrew/widgets/pay3_widgets.dart';
+import 'package:buildcrew/features/worker/payments_screen.dart';
 import 'package:buildcrew/features/customer/team_job.dart';
 import 'package:buildcrew/features/customer/post_job.dart';
 import 'package:buildcrew/features/customer/workers.dart';
@@ -600,12 +602,12 @@ Future<void> _toggleUrgent(WidgetTester t, {required bool on}) async {
 }
 
 List<_Screen> _feat1Screens() => [
-      // ---- instant price estimate while describing (template "Wall painting" = 350 sq ft)
-      _Screen('f1_post_estimate', _priya, () => PostJobScreen(state: state), act: (t) async {
+      // ---- describe step (no price guess any more: workers send their own price)
+      _Screen('f1_post_describe', _priya, () => PostJobScreen(state: state), act: (t) async {
         await _tap(t, find.byKey(const ValueKey('tradepainter')));
         await _tap(t, find.byKey(const ValueKey('tplWallPaint')));
         await _tap(t, find.byType(FilledButton)); // Continue -> describe step
-        await _pumpFor(t, 1500); // debounce + the estimate arrives
+        await _pumpFor(t, 500);
       }),
       // ---- urgent toggle on the schedule step (off / on)
       _Screen('f1_post_urgent_off', _priya, () => PostJobScreen(state: state, initialStep: 2), act: (t) => _toggleUrgent(t, on: false)),
@@ -619,8 +621,8 @@ List<_Screen> _feat1Screens() => [
         _urgentId = await _postUrgent(quoted: true, then: _ramesh);
       }, scrollBottom: true),
       _Screen('f1_worker_job_risky_customer', _venkat, () => JobDetailScreen(state: state, jobId: 'j2'), scrollBottom: true),
-      // ---- customer: finding screen with the expected range, urgent countdown, quote expiry, lapsed banner, payment with the urgent fee
-      _Screen('f1_finding_expected', _priya, () => FindingWorkerScreen(state: state, jobId: _findJobId ?? 'j1', notified: 3), prepare: () async {
+      // ---- customer: finding screen with "How you pay", urgent countdown, quote expiry, lapsed banner, payment with the urgent fee
+      _Screen('f1_finding_quotes', _priya, () => FindingWorkerScreen(state: state, jobId: _findJobId ?? 'j1', notified: 3), prepare: () async {
         _findJobId = await _freshJob(quoted: true);
       }, scrollBottom: true),
       _Screen('f1_finding_urgent', _priya, () => FindingWorkerScreen(state: state, jobId: _urgentId ?? 'j1', notified: 2), prepare: () async {
@@ -754,6 +756,73 @@ List<_Screen> _moneyScreens() => [
       _Screen('m_insurance', _ramesh, () => WorkerInsuranceScreen(state: state, initial: _mProfile), scrollBottom: true),
       _Screen('m_offer_banner', _priya, () => const Scaffold(body: Padding(padding: EdgeInsets.all(16),
           child: OfferBanner(offers: {'first_booking': true, 'first_booking_cap_inr': 50})))),
+    ];
+
+// ------------------------------------------------------------------ payment v3 (25% advance, homeowner jobs) + visit bonus
+const Json _p3Pay = {
+  'scheme': 'advance', 'advance_pct': 25, 'labour_inr': 100, 'advance_inr': 25, 'balance_inr': 75, 'visiting_fee_inr': 50, 'base_fee_inr': 30,
+  'platform_fee_only_inr': 30, 'platform_fee_inr': 80, 'offer_code': null, 'offer_discount_inr': 0, 'fee_gst_inr': 14.4, 'labour_gst_inr': 0,
+  'urgent_fee_inr': 0, 'referral_discount_inr': 0, 'card_charge_inr': 0, 'upi_total_inr': 119.4, 'card_charge_if_card_inr': 2.39,
+  'amount_inr': 119.4, 'worker_payout_inr': 25, 'escrow_state': 'created',
+};
+final Json _p3Receipt = {
+  ..._p3Pay, 'id': 'pv3', 'escrow_state': 'released', 'refund_inr': 0, 'ref': 'BC-PV3', 'method': 'upi', 'paid_at': '2026-12-07T10:00:00',
+  'released_at': '2026-12-07T18:00:00', 'advance_outcome': 'confirmed',
+};
+const Json _p3BalanceDue = {
+  'state': 'due', 'amount_inr': 75, 'advance_inr': 25, 'price_inr': 100, 'advance_pct': 25, 'due': true, 'worker_name': 'Ramesh Pawar',
+  'worker_upi': 'ramesh@okaxis', 'job_ref': 'BCJ1', 'auto_release_hours': 48, 'dispute_open': false,
+};
+const Json _p3BalanceWorker = {
+  'state': 'due', 'amount_inr': 75, 'advance_inr': 25, 'price_inr': 100, 'advance_pct': 25, 'due': true, 'customer_name': 'Priya',
+  'auto_release_hours': 48, 'dispute_open': false, 'visit_bonus': {'amount_inr': 30, 'status': 'pending', 'reason': null, 'pay_on': null},
+};
+const Json _p3Bonus = {
+  'month': '2026-12', 'pay_on': '2027-01-01', 'this_month_inr': 60, 'this_month_jobs': 2, 'earned_unpaid_inr': 60, 'pending_inr': 30, 'pending_jobs': 1,
+  'jobs': [
+    {'id': 'vb1', 'job_id': 'j3', 'locality': 'Kothrud', 'customer_name': 'Priya', 'amount_inr': 30, 'status': 'earned', 'reason': null, 'month': '2026-12', 'date': '2026-12-20', 'pay_on': '2027-01-01'},
+    {'id': 'vb2', 'job_id': 'j7', 'locality': 'Baner', 'customer_name': 'Neha', 'amount_inr': 30, 'status': 'pending', 'reason': null, 'month': null, 'date': '2026-12-22', 'pay_on': null},
+    {'id': 'vb3', 'job_id': 'j8', 'locality': 'Aundh', 'customer_name': 'Anil', 'amount_inr': 30, 'status': 'forfeited', 'reason': 'refix', 'month': '2026-12', 'date': '2026-12-10', 'pay_on': null},
+  ],
+  'payouts': [{'month': '2026-11', 'amount_inr': 90, 'jobs': 3, 'paid_on': '2026-12-01'}],
+};
+
+List<_Screen> _pay3Screens() => [
+      _Screen('p3_payment_homeowner', _priya, () => PaymentScreen(state: state, jobId: 'j6', workerName: 'Ramesh Pawar', price: 100, fee: 30, payment: _p3Pay),
+          scrollBottom: true),
+      _Screen('p3_pay_later_upi', _priya, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [
+              DirectPayCard(balance: _p3BalanceDue, onPaid: (_, __) async {}),
+              const SizedBox(height: 12),
+              const PayLaterBox(workerName: 'Ramesh Pawar', amount: 75),
+              const SizedBox(height: 12),
+              const QuoteSplitLine(split: {'now_inr': 119.4, 'later_inr': 75}),
+            ]),
+          )),
+      _Screen('p3_ive_paid_sheet', _priya, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [DirectPayCard(balance: _p3BalanceDue, onPaid: (_, __) async {})]),
+          ), act: (t) => _tap(t, find.byKey(const ValueKey('ivePaidBtn')))),
+      _Screen('p3_worker_balance', _ramesh, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [
+              WorkerBalancePrompt(balance: _p3BalanceWorker, onAnswer: (_) async {}),
+              const SizedBox(height: 12),
+              WorkerBalancePrompt(balance: {..._p3BalanceWorker, 'state': 'marked', 'method': 'upi'}, onAnswer: (_) async {}),
+              const SizedBox(height: 12),
+              WorkerBalancePrompt(balance: {..._p3BalanceWorker, 'state': 'not_paid'}, onAnswer: (_) async {}),
+              const SizedBox(height: 12),
+              const WorkerSplitBanner(price: 100, visitBonus: 30),
+            ]),
+          )),
+      _Screen('p3_receipt_direct', _priya, () => ReceiptScreen(payment: _p3Receipt, workerName: 'Ramesh Pawar', trades: const ['mason'],
+          balance: {..._p3BalanceDue, 'state': 'confirmed', 'method': 'upi'}), scrollBottom: true),
+      _Screen('p3_worker_upi', _ramesh, () => WorkerPaymentsScreen(state: state, initial: const {'upi_id': null, 'visit_bonus': _p3Bonus})),
+      _Screen('p3_worker_visit_bonus', _ramesh, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: const [VisitBonusCard(bonus: _p3Bonus)]),
+          ), scrollBottom: true),
     ];
 
 List<_Screen> _feat2Screens() => [
@@ -893,6 +962,21 @@ void main() {
   testWidgets('money screens at 1.5x: en 360x800', (t) async {
     await _runScreens(t, _moneyScreens(), 'en', 360, 800, 2, textScale: 1.5);
   }, timeout: const Timeout(Duration(minutes: 6)));
+
+  // ---- payment v3: homeowner payment screen, pay later directly (UPI), "I've paid" sheet, worker Paisa mila, receipt note, UPI ID, visit bonus
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('payment v3 screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _pay3Screens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 5)));
+    }
+    testWidgets('payment v3 screens at 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _pay3Screens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+  }
+  testWidgets('payment v3 screens at 1.5x: en 360x800', (t) async {
+    await _runScreens(t, _pay3Screens(), 'en', 360, 800, 2, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 
   // ---- availability calendar, invite & earn, GST bills
   for (final lang in const ['en', 'hi']) {

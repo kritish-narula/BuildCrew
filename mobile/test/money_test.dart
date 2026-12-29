@@ -137,16 +137,17 @@ void main() {
       final p = acc['payment'] as Json;
       expect(p['offer_code'], 'first_booking');
       expect(p['offer_discount_inr'], 50);
-      expect(p['fee_gst_inr'], 0);
-      expect(p['amount_inr'], 1000);
-      expect(p['card_charge_if_card_inr'], 20);
+      expect(p['fee_gst_inr'], 9); // v3: GST only on the Rs 50 visiting fee (offers never touch it)
+      expect(p['amount_inr'], 250 + 50 + 9);
+      expect(p['card_charge_if_card_inr'], 6.18); // 2% of the pay-now amount only
       final paid = await api.payJob(jobId, 'card');
-      expect(paid['card_charge_inr'], 20);
-      expect(paid['amount_inr'], 1020);
+      expect(paid['card_charge_inr'], 6.18);
+      expect(paid['amount_inr'], 315.18);
       expect((await api.customerOffers())['first_booking'], isFalse);
       final bill = await api.jobBill(jobId);
       expect(billProblems(bill), isEmpty);
-      expect([for (final l in bill['lines'] as List) (l as Map)['kind']], ['labour', 'platform_fee', 'offer', 'card_charge']);
+      expect([for (final l in bill['lines'] as List) (l as Map)['kind']], ['advance', 'platform_fee', 'offer', 'visiting_fee', 'fee_gst', 'card_charge']);
+      expect((bill['direct_payment'] as Map)['amount_paise'], 75000);
       expect((bill['gst'] as Map)['type'], 'igst'); // Delhi site, platform state 27
     });
 
@@ -156,9 +157,10 @@ void main() {
       final p = (await _hire(j1, _imran, 1500, _priya))['payment'] as Json;
       expect(p['labour_gst_inr'], 270);
       final fee = (p['base_fee_inr'] as num) - (p['offer_discount_inr'] as num);
-      expect(p['fee_gst_inr'], MoneyRules.inr(MoneyRules.pctOf(MoneyRules.paise(fee), 18)));
-      expect(p['amount_inr'], MoneyRules.inr(150000 + 27000 + MoneyRules.paise(fee) + MoneyRules.paise(p['fee_gst_inr'] as num)));
-      expect(p['worker_payout_inr'], 1500);
+      // v3: GST on platform fee + visiting fee; Govt GST on work on the FULL price; only the 25% advance via BuildCrew
+      expect(p['fee_gst_inr'], MoneyRules.inr(MoneyRules.pctOf(MoneyRules.paise(fee) + 5000, 18)));
+      expect(p['amount_inr'], MoneyRules.inr(37500 + 27000 + MoneyRules.paise(fee) + 5000 + MoneyRules.paise(p['fee_gst_inr'] as num)));
+      expect(p['worker_payout_inr'], 375);
       await api.payJob(j1, 'upi');
       final bill = await api.jobBill(j1);
       expect(billProblems(bill), isEmpty);

@@ -240,9 +240,13 @@ void main() {
       final pay = await api.payJob(jobId, 'upi');
       expect(pay['escrow_state'], 'held');
       expect(pay['method'], 'upi');
-      expect(pay['amount_inr'], 15035.4); // quote + Rs 30 fee + 18% GST on the fee (mason: no Govt GST on work)
-      expect(pay['platform_fee_inr'], 30);
-      expect(pay['worker_payout_inr'], 15000);
+      // payment v3 (homeowner job): 25% advance 3750 + Rs 50 visiting fee + Rs 30 fee + 18% GST on both fees (mason: no
+      // Govt GST on work). The other Rs 11,250 is paid directly to the worker after the work.
+      expect(pay['amount_inr'], 3844.4);
+      expect(pay['platform_fee_inr'], 80);
+      expect(pay['worker_payout_inr'], 3750);
+      expect(pay['scheme'], 'advance');
+      expect(pay['balance_inr'], 11250);
       expect(pay['paid_at'], isNotNull);
       expect(pay['released_at'], isNull);
       expect(pay['ref'], startsWith('BC-'));
@@ -304,7 +308,8 @@ void main() {
       await api.completeJob(jobId);
       var row = (await api.customerJobs()).firstWhere((j) => j['id'] == jobId);
       expect(row['status'], 'completed');
-      expect(row['needs_rating'], true, reason: 'completed + still held = rating is mandatory next');
+      expect(row['needs_rating'], false, reason: 'v3: the rating no longer moves money');
+      expect((row['balance'] as Map)['state'], 'due', reason: 'next: pay the worker the balance directly');
       expect(row['payment_state'], 'held');
       expect((await api.payments()).firstWhere((p) => p['job_id'] == jobId)['escrow_state'], 'held');
       await signInAs(_ramesh);
@@ -312,15 +317,24 @@ void main() {
       expect(held['total_earned_inr'], before['total_earned_inr'], reason: 'nothing released yet');
       expect(held['held_inr'], before['held_inr']);
 
-      // ------------------------------------------------ multi-parameter rating releases the money
+      // ------------------------------------------------ multi-parameter rating (v3: the advance waits for the balance)
       await signInAs(_priya);
       await expectLater(api.rateWorker(jobId, {'quality': 0, 'timeliness': 5, 'behaviour': 5, 'value_for_money': 5}), _apiError('err.validation'));
       expect(((await api.customerJob(jobId))['assignment'] as Map)['payment']['escrow_state'], 'held', reason: 'invalid rating must not release');
       final rated = await api.rateWorker(jobId, {'quality': 5, 'timeliness': 4, 'behaviour': 4, 'value_for_money': 5, 'comment': 'Neat work'});
       expect(rated['overall'], 4.5);
-      expect((rated['payment'] as Map)['escrow_state'], 'released');
-      expect((rated['payment'] as Map)['released_at'], isNotNull);
+      expect((rated['payment'] as Map)['escrow_state'], 'held');
       await expectLater(api.rateWorker(jobId, {'quality': 5, 'timeliness': 5, 'behaviour': 5, 'value_for_money': 5}), _apiError('err.already_rated'));
+      // the customer pays Rs 11,250 directly and says so; the worker confirms "Paisa mila" -> the advance is released
+      await expectLater(api.markBalancePaid(jobId, method: 'upi', utr: '123'), _apiError('err.utr_invalid'));
+      final marked = await api.markBalancePaid(jobId, method: 'upi', utr: '412345678901');
+      expect(marked['state'], 'marked');
+      expect(marked['utr'], '412345678901');
+      await signInAs(_ramesh);
+      final conf = await api.confirmBalance(aid, true);
+      expect(conf['state'], 'confirmed');
+      expect(conf['advance_state'], 'released');
+      await signInAs(_priya);
 
       row = (await api.customerJobs()).firstWhere((j) => j['id'] == jobId);
       expect(row['needs_rating'], false);
@@ -333,9 +347,9 @@ void main() {
       final payments = await api.payments();
       final rec = payments.firstWhere((p) => p['job_id'] == jobId);
       expect(rec['escrow_state'], 'released');
-      expect(rec['amount_inr'], 15035.4);
-      expect(rec['platform_fee_inr'], 30);
-      expect(rec['worker_payout_inr'], 15000);
+      expect(rec['amount_inr'], 3844.4);
+      expect(rec['platform_fee_inr'], 80);
+      expect(rec['worker_payout_inr'], 3750);
       expect(rec['ref'], pay['ref']);
       expect(rec['method'], 'upi');
       expect(rec['worker_name'], 'Ramesh Pawar');
@@ -344,10 +358,11 @@ void main() {
       // ------------------------------------------------ worker side: money + rating arrived
       await signInAs(_ramesh);
       final after = await api.earnings();
-      expect(after['total_earned_inr'] as num, (before['total_earned_inr'] as num) + 15000);
-      expect(after['held_inr'] as num, (before['held_inr'] as num) - 15000, reason: 'escrow leaves "held" when released');
+      expect(after['total_earned_inr'] as num, (before['total_earned_inr'] as num) + 3750);
+      expect(after['held_inr'] as num, (before['held_inr'] as num) - 3750, reason: 'the advance leaves "held" when released');
+      expect(after['direct_received_inr'] as num, greaterThanOrEqualTo(11250));
       // same-day pay: with a UPI ID on file the payout goes straight out, otherwise it waits in the balance
-      expect((after['available_inr'] as num) - (before['available_inr'] as num), anyOf(0, 15000));
+      expect((after['available_inr'] as num) - (before['available_inr'] as num), anyOf(0, 3750));
       final profile = await api.workerProfile();
       expect((profile['breakdown'] as Map)['count'], 25); // seed 24 + this one
       await api.rateCustomer(aid, 5, 4, 'Clear instructions');
@@ -504,7 +519,7 @@ void main() {
       expect((await api.customerJobs()).firstWhere((j) => j['id'] == h.jobId)['needs_action'], true);
     });
 
-    test('send back -> worker fixes -> customer confirms -> rates -> money released; timeline shows it all', () async {
+    test('send back -> worker fixes -> customer confirms -> rates -> balance paid -> advance released; timeline shows it all', () async {
       final h = await hire();
       await done(_ramesh, h.aid);
       final out = await api.sendBack(h.jobId, reasons: ['poor_quality', 'damage'], note: 'Tile cracked', photos: ['crack.jpg']);
@@ -535,6 +550,11 @@ void main() {
       await api.completeJob(h.jobId); // idempotent
       expect(await escrow(h.jobId), 'held');
       await api.rateWorker(h.jobId, {'quality': 5, 'timeliness': 5, 'behaviour': 5, 'value_for_money': 5});
+      expect(await escrow(h.jobId), 'held', reason: 'v3: the rating no longer moves money');
+      await api.markBalancePaid(h.jobId, method: 'cash');
+      await signInAs(_ramesh);
+      await api.confirmBalance(h.aid, true);
+      await signInAs(_priya);
       expect(await escrow(h.jobId), 'released');
       expect(kinds(await asg(h.jobId)), ['worker_done', 'rework_requested', 'worker_done', 'confirmed']);
       await expectLater(api.sendBack(h.jobId, reasons: ['other']), _apiError('err.nothing_to_send_back'));
@@ -581,13 +601,13 @@ void main() {
       await api.dispute(h.jobId, 'Please help us decide'); // a manual second report is harmless (same dispute)
       expect((await asg(h.jobId))['timeline'].where((e) => e['kind'] == 'disputed').length, 1);
 
-      // demo: support decides after a day (50/50): worker gets half, customer the rest minus the fee
+      // demo: support decides after a day (50/50 of the held advance); BuildCrew keeps its fees
       await api.demoSkipTime(h.jobId, const Duration(hours: 24));
       expect((await api.customerJob(h.jobId))['status'], 'completed');
       final p = (await asg(h.jobId))['payment'] as Map;
       expect(p['escrow_state'], 'split');
-      expect(p['worker_payout_inr'], 7500);
-      expect(p['refund_inr'], 7500);
+      expect(p['worker_payout_inr'], 1875);
+      expect(p['refund_inr'], 1875);
       expect(kinds(await asg(h.jobId)).last, 'dispute_resolved');
     });
 
@@ -620,7 +640,8 @@ void main() {
       a = j['assignment'] as Map;
       expect(j['status'], 'completed');
       expect(a['auto_confirmed'], true);
-      expect((a['payment'] as Map)['escrow_state'], 'released');
+      expect((a['payment'] as Map)['escrow_state'], 'held', reason: 'v3: the advance waits for the direct balance');
+      expect((a['balance'] as Map)['state'], 'due');
       expect(((a['ratings'] as Map)['customer_to_worker'] as Map)['is_auto'], true);
       expect(kinds(a), ['worker_done', 'auto_confirmed']);
       await expectLater(api.rateWorker(h.jobId, {'quality': 1, 'timeliness': 1, 'behaviour': 1, 'value_for_money': 1}), _apiError('err.already_rated'));
@@ -644,13 +665,13 @@ void main() {
       expect(await escrow(h.jobId), 'held');
     });
 
-    test('customer confirmed but never rated for 48 h: neutral rating releases the money', () async {
+    test('customer confirmed but never rated for 48 h: neutral rating (v3: the advance still waits for the balance)', () async {
       final h = await hire();
       await done(_ramesh, h.aid);
       await api.completeJob(h.jobId);
       expect(await escrow(h.jobId), 'held');
       await api.demoSkipTime(h.jobId, const Duration(hours: 49));
-      expect(await escrow(h.jobId), 'released');
+      expect(await escrow(h.jobId), 'held');
       expect(kinds(await asg(h.jobId)).last, 'auto_rated');
     });
 
@@ -667,15 +688,15 @@ void main() {
       expect((await api.assignments()).any((x) => x['id'] == h.aid), false);
     });
 
-    test('cancel after paying but before the worker starts: full refund (quote + fee)', () async {
+    test('cancel after paying but before the worker arrives: full refund (advance + fees)', () async {
       final h = await hire();
       expect(await escrow(h.jobId), 'held');
       final out = await api.cancelJob(h.jobId);
-      expect(out['refunded_inr'], 15035.4);
+      expect(out['refunded_inr'], 3844.4);
       expect((await api.customerJob(h.jobId))['status'], 'cancelled');
       final rec = (await api.payments()).firstWhere((p) => p['job_id'] == h.jobId);
       expect(rec['escrow_state'], 'refunded');
-      expect(rec['refund_inr'], 15035.4);
+      expect(rec['refund_inr'], 3844.4);
       expect(rec['worker_payout_inr'], 0);
       expect((await api.cancelJob(h.jobId))['status'], 'cancelled', reason: 'double tap');
     });
@@ -688,25 +709,30 @@ void main() {
       await expectLater(api.cancelJob('j4'), _apiError('err.job_started_dispute'));
     });
 
-    test('cancel after work started goes through support (dispute), not cancel', () async {
+    test('v3: cancel after the worker arrived refunds the advance only; after "finished" it goes through support', () async {
       final h = await hire();
       await startWithCode(_ramesh, h.jobId, h.aid);
-      final jc = await api.workerJob(h.jobId);
-      await api.attendance({'assignment_id': h.aid, 'kind': 'in', 'lat': jc['lat'], 'lng': jc['lng'], 'client_ref': 'att-${h.aid}', 'offline': false});
       await signInAs(_priya);
-      await expectLater(api.cancelJob(h.jobId), _apiError('err.job_started_dispute'));
       await expectLater(api.reopenJob(h.jobId), _apiError('err.job_started'));
       await expectLater(api.reportNoShow(h.jobId), _apiError('err.job_started'));
-      expect(await escrow(h.jobId), 'held');
-      await api.dispute(h.jobId, 'I want to stop this job');
-      expect((await api.customerJob(h.jobId))['status'], 'disputed');
+      final out = await api.cancelJob(h.jobId);
+      expect(out, {'status': 'cancelled', 'refunded_inr': 3750, 'kept_inr': 94.4}); // visiting + platform fee + GST kept
+      final rec = (await api.payments()).firstWhere((p) => p['job_id'] == h.jobId);
+      expect(rec['escrow_state'], 'split');
+      expect(rec['worker_payout_inr'], 0);
+      final bill = await api.jobBill(h.jobId);
+      expect(bill['total_paise'], 9440, reason: 'the customer still gets a bill for the fees kept');
+      // once the worker said "finished" the customer must report a problem instead
+      final f = await hire();
+      await done(_ramesh, f.aid);
+      await expectLater(api.cancelJob(f.jobId), _apiError('err.job_started_dispute'));
     });
 
     test('choose another worker: refund, earlier quotes return, new hire can be paid once', () async {
       final h = await hire(rival: _sunil);
       final out = await api.reopenJob(h.jobId);
       expect(out['status'], 'bidding');
-      expect(out['refunded_inr'], 15035.4);
+      expect(out['refunded_inr'], 3844.4);
       expect((await api.reopenJob(h.jobId))['status'], 'bidding', reason: 'double tap');
       final j = await api.customerJob(h.jobId);
       expect(j['assignment'], isNull);
@@ -730,7 +756,7 @@ void main() {
       await signInAs(_ramesh);
       final before = (await api.workerProfile())['strikes'] as int;
       final out = await api.withdrawHire(h.aid);
-      expect(out['refunded_inr'], 15035.4);
+      expect(out['refunded_inr'], 3844.4);
       expect((await api.workerProfile())['strikes'], before + 1);
       expect((await api.assignments()).any((x) => x['id'] == h.aid), false);
       await api.withdrawHire(h.aid); // idempotent, no second strike
@@ -754,7 +780,7 @@ void main() {
       await api.demoSkipTime(h.jobId, const Duration(hours: 2));
       expect((await asg(h.jobId))['can_report_no_show'], true);
       final out = await api.reportNoShow(h.jobId);
-      expect(out['refunded_inr'], 15035.4);
+      expect(out['refunded_inr'], 3844.4);
       expect(['open', 'bidding'].contains(out['status']), true);
       await expectLater(api.reportNoShow(h.jobId), _apiError('err.hire_cancelled'));
       await signInAs(_ramesh);
@@ -1057,6 +1083,11 @@ void main() {
       await signInAs(_priya);
       await api.completeJob(h.jobId);
       await api.rateWorker(h.jobId, stars);
+      // payment v3: the balance is paid directly and the worker confirms -> the advance is released
+      await api.markBalancePaid(h.jobId, method: 'cash');
+      await signInAs(worker);
+      await api.confirmBalance(h.aid, true);
+      await signInAs(_priya);
       return h;
     }
 
@@ -1236,11 +1267,11 @@ void main() {
       final notices = await api.workerNotices();
       expect(notices.length, 1);
       expect(notices.first['kind'], 'payout_sent');
-      expect(notices.first['amount_inr'], 15000);
+      expect(notices.first['amount_inr'], 3750); // v3: the 25% advance
       expect(notices.first['upi'], 'ra****@okaxis');
       expect(notices.first['state'], 'processing');
       final e = await api.earnings();
-      expect(((e['paid_today'] as Map)['total_inr'] as num) - beforeToday, 15000);
+      expect(((e['paid_today'] as Map)['total_inr'] as num) - beforeToday, 3750);
       expect(((e['paid_today'] as Map)['items'] as List).cast<Map>().any((x) => x['state'] == 'processing'), true);
       expect(e['nudge_add_upi'], false);
       await api.ackNotices([notices.first['id'] as String]);

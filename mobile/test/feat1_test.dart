@@ -199,17 +199,18 @@ void main() {
       await signInAs(_priya);
       final acc = await api.acceptBid(id, q['id'] as String);
       final p = acc['payment'] as Map;
-      // quote + Rs 30 fee + 18% GST on the fee (exclusive) + Rs 49 urgent fee (GST-inclusive, its own line)
-      expect(p['amount_inr'], 4084.4);
+      // v3: 25% advance + Rs 50 visiting fee + Rs 30 fee + 18% GST on both fees + Rs 49 urgent fee (GST-inclusive, its own line)
+      expect(p['amount_inr'], 1143.4);
       expect(p['urgent_fee_inr'], 49);
-      expect(p['platform_fee_inr'], DemoApi.fee);
-      expect(p['fee_gst_inr'], 5.4);
+      expect(p['platform_fee_inr'], DemoApi.fee + 50);
+      expect(p['fee_gst_inr'], 14.4);
+      expect(p['balance_inr'], 3000);
       final paid = await api.payJob(id, 'upi');
       expect(paid['escrow_state'], 'held');
       expect(paid['urgent_fee_inr'], 49);
       // the hire is cancelled before work starts: everything, urgent fee included, goes back
       final out = await api.cancelJob(id);
-      expect(out['refunded_inr'], 4084.4);
+      expect(out['refunded_inr'], 1143.4);
     });
 
     test('nobody hired within 2 hours: back to a normal job, quotes stay, no urgent fee, the customer is told', () async {
@@ -229,13 +230,13 @@ void main() {
       expect((await api.notifications()).where((n) => n['kind'] == 'urgent_lapsed' && n['job_id'] == id), isNotEmpty);
       final acc = await api.acceptBid(id, q['id'] as String);
       expect((acc['payment'] as Map)['urgent_fee_inr'], 0);
-      expect((acc['payment'] as Map)['amount_inr'], 4235.4); // quote + Rs 30 + 18% GST, no urgent fee
+      expect((acc['payment'] as Map)['amount_inr'], 1144.4); // 25% + Rs 50 + Rs 30 + 18% GST on the fees, no urgent fee
       // and a worker no longer sees it pinned
       await signInAs(_ramkumar);
       expect((await api.workerFeed()).where((j) => j['id'] == id && j['urgent'] == true), isEmpty);
     });
 
-    test('a normal job is charged quote + Rs 30 fee + 18% GST only', () async {
+    test('a normal job is charged 25% + Rs 50 visiting fee + Rs 30 fee + 18% GST only', () async {
       await signInAs(_priya);
       final id = (await api.createJob(_body()))['id'] as String;
       await signInAs(_ramesh);
@@ -243,7 +244,7 @@ void main() {
       expect((await api.workerJob(id))['quote_expires_at'], isNull);
       await signInAs(_priya);
       final acc = await api.acceptBid(id, q['id'] as String);
-      expect((acc['payment'] as Map)['amount_inr'], 4035.4);
+      expect((acc['payment'] as Map)['amount_inr'], 1094.4);
       expect((acc['payment'] as Map)['urgent_fee_inr'], 0);
     });
   });

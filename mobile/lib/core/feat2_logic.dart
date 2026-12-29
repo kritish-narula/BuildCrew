@@ -198,16 +198,18 @@ List<String> billProblems(J bill) {
   final g = (bill['gst'] as Map?)?.cast<String, dynamic>() ?? const {};
   int gi(String k) => (g[k] as num?)?.toInt() ?? 0;
   final inclusive = g['inclusive'] != false; // v2 bills say `inclusive: false`; older ones are GST-inclusive
-  final parts = n('labour_paise') + n('labour_gst_paise') + n('platform_fee_paise') + n('fee_gst_paise') + n('urgent_fee_paise') -
+  // payment v3: labour_paise is the advance held for the worker; the visiting fee is BuildCrew's (GST on it too)
+  final visit = n('visiting_fee_paise');
+  final parts = n('labour_paise') + n('labour_gst_paise') + n('platform_fee_paise') + visit + n('fee_gst_paise') + n('urgent_fee_paise') -
       n('discount_paise') + n('card_charge_paise');
   if (parts != n('total_paise')) out.add('parts do not add up to the total');
   final base = gi('base_paise');
-  if (base != n('platform_fee_paise') + n('urgent_fee_paise')) out.add('GST base must be the platform charges only');
+  if (base != n('platform_fee_paise') + visit + n('urgent_fee_paise')) out.add('GST base must be the platform charges only');
   final tax = gi('cgst_paise') + gi('sgst_paise') + gi('igst_paise');
   if (inclusive) {
     if (gi('taxable_paise') + tax != base) out.add('taxable + tax != GST base');
   } else {
-    if (gi('fee_taxable_paise') != n('platform_fee_paise')) out.add('fee GST must be on the platform fee only');
+    if (gi('fee_taxable_paise') != n('platform_fee_paise') + visit) out.add('fee GST must be on the platform fee only');
     if (gi('fee_gst_paise') != n('fee_gst_paise')) out.add('fee GST does not match');
   }
   final ci = gi('cgst_paise'), si = gi('sgst_paise');
