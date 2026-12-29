@@ -3025,6 +3025,13 @@ class DemoApi implements Api {
       ..['direct_worker'] = 'w1'
       ..['direct_declined'] = false
       ..['direct_until'] = now.add(const Duration(minutes: 100)).toIso8601String();
+    // wk5: Ramesh's finished homeowner job for Priya (payment v3, posted 4 days ago, done 3 h ago). Priya says she paid the
+    // balance by UPI; Ramesh has not answered yet -> the "Paisa mila?" card on his home.
+    job('jp', 'c1', 'Kothrud', 'completed', const Duration(days: 4), [
+      item('jpw1', 'mason', {'en': 'Kitchen platform granite is loose and two wall tiles are broken. Fix the platform and replace the tiles.',
+        'hi': 'किचन प्लेटफ़ॉर्म का ग्रेनाइट ढीला है और दीवार की दो टाइलें टूटी हैं। प्लेटफ़ॉर्म ठीक करना है और टाइलें बदलनी हैं।'}, 'en', scene: 'tiles', photos: 1),
+    ]);
+    (jobs['jp'] as Json)['sim_customer'] = false;
     // Contractor team sites (Anil Deshmukh): one running, one collecting applications.
     job('t1', 'c2', 'Hadapsar', 'in_progress', const Duration(days: 4), [
       item('t1w1', 'mason', {'en': 'Boundary wall and plaster for a new plot, 3 masons for 5 days. Bring your own tools; lunch provided.',
@@ -3061,6 +3068,7 @@ class DemoApi implements Api {
     bid('b8', 'j6', 'w3', 1.05, 'pending', const Duration(hours: 18));
     bid('b9', 'j6', 'w4', 0.92, 'pending', const Duration(hours: 10));
     bids['bw'] = {'id': 'bw', 'job_id': 'jw', 'worker_id': 'w3', 'price': 1300, 'status': 'accepted', 'created_at': ago(const Duration(days: 5))};
+    bids['bp'] = {'id': 'bp', 'job_id': 'jp', 'worker_id': 'w1', 'price': 1200, 'status': 'accepted', 'created_at': ago(const Duration(days: 4))};
     int pr(String id) => (bids[id] as Map)['price'] as int;
     // team applications / hires (price = DAILY wage)
     void tbid(String id, String jobId, String itemId, String w, int wage, String status) =>
@@ -3082,6 +3090,9 @@ class DemoApi implements Api {
         'completed_at': ago(const Duration(days: 3)), 'nonce': 'seedw'},
       'a5': {'id': 'a5', 'job_id': 'j5', 'worker_id': 'w9', 'bid_id': 'b7', 'started_at': ago(const Duration(days: 8)), 'completed_at': ago(const Duration(days: 1)),
         'no_auto': true, 'nonce': 'seed5'}, // seeded "awaiting rating" example stays that way (real jobs follow the 48 h rule)
+      'ap': {'id': 'ap', 'job_id': 'jp', 'worker_id': 'w1', 'bid_id': 'bp', 'started_at': ago(const Duration(hours: 7)),
+        'journey_started_at': ago(const Duration(hours: 7, minutes: 30)), 'worker_done_at': ago(const Duration(hours: 4)),
+        'completed_at': ago(const Duration(hours: 3)), 'nonce': 'seedp'},
     };
     // Neha's recent history: three hires she cancelled in the last week (workers see "Cancelled 3 of last 5 jobs").
     for (var k = 1; k <= 3; k++) {
@@ -3155,7 +3166,20 @@ class DemoApi implements Api {
       final f = MoneyRules.compute(MoneyRules.paise(p['payout'] as num), days: (a['days'] as int?) ?? 1, city: 'Pune');
       payments[k] = <String, dynamic>{...p, ...f.toDemoRow(), 'created_at': p['paid_at'] ?? ago(const Duration(days: 3))};
     }
+    // wk5: payment v3 for Ramesh's job jp: 25% advance held, Rs 900 balance marked paid by UPI 2 h ago, not answered yet.
+    final fp = MoneyRules.compute(MoneyRules.paise(1200), city: 'Pune', advancePct: MoneyRules.advancePct);
+    payments['pp'] = <String, dynamic>{'id': 'pp', 'assignment_id': 'ap', ...fp.toDemoRow(), 'state': 'held', 'method': 'upi',
+      'paid_at': ago(const Duration(days: 3, hours: 20)), 'created_at': ago(const Duration(days: 3, hours: 20)),
+      'bal_marked_at': ago(const Duration(hours: 2)), 'bal_method': 'upi', 'bal_utr': null, 'bal_answer': null};
     return {
+      'money': <String, dynamic>{
+        'bonuses': <dynamic>[
+          // his visit bonus for jp: pending until he says "Paisa mila", then up to Rs 20 by Priya's stars
+          <String, dynamic>{'id': 'vbp', 'assignment_id': 'ap', 'worker_id': 'w1', 'amount': MoneyRules.visitBonus('Pune'),
+            'max': MoneyRules.visitBonus('Pune'), 'stars': null, 'basis': null, 'status': 'pending', 'reason': null, 'month': null, 'earned_at': null,
+            'created_at': ago(const Duration(days: 3, hours: 20)), 'payout_id': null},
+        ],
+      },
       'city': 'Pune', 'users': users, 'jobs': jobs, 'bids': bids, 'assignments': assignments, 'payments': payments, 'ratings': ratings,
       'payouts': [
         {'worker_id': 'w1', 'amount': 2400, 'upi': 'ra****@okaxis', 'at': ago(const Duration(days: 12)), 'source': 'withdraw', 'state': 'paid'},

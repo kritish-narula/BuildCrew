@@ -19,9 +19,11 @@ import '../../widgets/media.dart';
 import '../../widgets/money_widgets.dart';
 import '../../widgets/pay3_widgets.dart';
 import '../../widgets/trust_widgets.dart';
+import '../../widgets/wk5_widgets.dart';
 import '../common/chat.dart';
 import '../common/completion_ui.dart';
 import '../common/help.dart';
+import 'balance_flow.dart';
 import 'worker_shell.dart' show PendingChip;
 
 /// The job the worker has WON: address, attendance (S9), escrow status, rate the customer.
@@ -217,15 +219,35 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     }
   }
 
-  /// Payment v3: "Paisa mila" (the held advance is released to him) / "Nahi mila" (complaint, the advance stays held).
+  /// Payment v3: "Paisa mila" (the held advance is released to him, then: rate the customer, bonus celebration) /
+  /// "Nahi mila" (complaint, the advance stays held; [WorkerBalancePrompt] already asked "are you sure?").
   Future<void> _answerBalance(bool paid) async {
+    final a = _a;
+    if (a == null) return;
+    if (paid) return _paisaMila(a);
     final l = L.of(context);
-    await _run(() => state.api.confirmBalance(widget.assignmentId, paid));
+    await _run(() => state.api.confirmBalance(widget.assignmentId, false));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          backgroundColor: paid ? BC.money : BC.ink,
-          content: Text(paid ? l.mPaisaSaved : l.mNahiMilaSent, style: const TextStyle(fontSize: 15, height: 1.4, color: Colors.white))));
+          backgroundColor: BC.ink, content: Text(l.mNahiMilaSent, style: const TextStyle(fontSize: 15, height: 1.4, color: Colors.white))));
     }
+  }
+
+  /// wk5: confirm -> rating sheet (unless already rated) -> "+₹16 bonus added" sheet. The poller waits meanwhile.
+  Future<void> _paisaMila(Json a) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await runPaisaMila(context, state, a);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    await _load();
+  }
+
+  Future<void> _nahiMila() async {
+    if (_busy) return;
+    if (await runNahiMila(context, state, widget.assignmentId)) await _load();
   }
 
   Future<void> _startJourney() => _run(() async {
@@ -357,6 +379,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     final att = (a['attendance'] as List).cast<Json>();
     final open = att.where((x) => x['out'] == null).isNotEmpty;
     final rated = (a['ratings'] as Map)['worker_to_customer'] != null;
+    final payAsk = awaitingBalanceConfirm(a); // wk5: "Paisa mila?" first, at the very top; the rating comes right after it
     final tr = a['tracking'] as Json?;
     final jLat = (job['lat'] as num).toDouble(), jLng = (job['lng'] as num).toDouble();
     final km = distanceFromMe(jLat, jLng);
@@ -488,6 +511,10 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     });
     return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
       const PendingChip(),
+      if (payAsk) ...[
+        BalanceConfirmCard(a: a, busy: _busy, onPaid: () => _paisaMila(a), onNotPaid: _nahiMila),
+        const SizedBox(height: 12),
+      ],
       if (refix) ...[
         _RefixCard(reason: (a['refix'] as Map?)?['reason'] as String?),
         const SizedBox(height: 12),
@@ -499,7 +526,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         PaisaMilaPrompt(confirm: c, busy: _busy, onAnswer: (paid) => _answerWage(c['day'] as String, paid)),
       ],
       // Homeowner job, after the work: "Did you get ₹75 from Priya?"
-      if (bal != null && bal['due'] == true) ...[
+      if (bal != null && bal['due'] == true && !payAsk) ...[
         const SizedBox(height: 12),
         WorkerBalancePrompt(balance: bal, busy: _busy, onAnswer: _answerBalance),
       ],
@@ -624,7 +651,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
           onPressed: _busy ? null : _withdraw,
           child: Text(l.withdrawHireBtn, style: const TextStyle(color: BC.inkSoft)),
         ),
-      if (status == 'completed' && !rated) _RateCustomer(state: state, assignmentId: widget.assignmentId, onDone: _load),
+      if (status == 'completed' && !rated && !payAsk) _RateCustomer(state: state, assignmentId: widget.assignmentId, onDone: _load),
       if (status == 'completed' && rated) InfoBanner(icon: Icons.thumb_up_alt_rounded, color: BC.money, text: l.thanksForRating),
     ]);
   }

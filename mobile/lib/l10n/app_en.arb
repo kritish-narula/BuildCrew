@@ -4391,5 +4391,178 @@
         "type": "String"
       }
     }
+  },
+  "wk5PayCardTitle": "Paisa mila?",
+  "@wk5PayCardTitle": {},
+  "wk5PayCardMarked": "{name} says {amount} is paid to you ({method})",
+  "@wk5PayCardMarked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5PayCardDue": "Work done. Did you get {amount} from {name}?",
+  "@wk5PayCardDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5PayCardAdvance": "Tap Paisa mila: your {amount} advance comes from BuildCrew",
+  "@wk5PayCardAdvance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5RateTitle": "Rate {name}",
+  "@wk5RateTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5RateSub": "How was this customer? Other workers will see it.",
+  "@wk5RateSub": {},
+  "wk5TagPaidOnTime": "Paid on time",
+  "@wk5TagPaidOnTime": {},
+  "wk5TagClearWork": "Explained work well",
+  "@wk5TagClearWork": {},
+  "wk5TagPolite": "Good behaviour",
+  "@wk5TagPolite": {},
+  "wk5RateSkip": "Skip",
+  "@wk5RateSkip": {},
+  "wk5RateSend": "Send rating",
+  "@wk5RateSend": {},
+  "wk5SuccessTitle": "Payment confirmed!",
+  "@wk5SuccessTitle": {},
+  "wk5SuccessBonusAdded": "Bonus added!",
+  "@wk5SuccessBonusAdded": {},
+  "wk5SuccessUpTo": "+ up to {amount}",
+  "@wk5SuccessUpTo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5SuccessPayOn": "You get it on {date}",
+  "@wk5SuccessPayOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5SuccessAfterRating": "Final amount after the customer's rating. Paid on {date}",
+  "@wk5SuccessAfterRating": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5SuccessAdvance": "{amount} advance is on its way to you",
+  "@wk5SuccessAdvance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5BonusHeroTitle": "Your bonus this month",
+  "@wk5BonusHeroTitle": {},
+  "wk5BonusOn": "Bonus on {date}",
+  "@wk5BonusOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5BonusPerJob": "bonus on every home job",
+  "@wk5BonusPerJob": {},
+  "wk5BonusWaitingRating": "+ up to {amount} more waiting for ratings",
+  "@wk5BonusWaitingRating": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5BonusWaitingPay": "+ up to {amount} more after Paisa mila",
+  "@wk5BonusWaitingPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5BonusProgress": "{n} jobs this month · {amount} earned · 5★ = full {max}",
+  "@wk5BonusProgress": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5BonusNudge": "Work through BuildCrew: earn up to {max} bonus every job",
+  "@wk5BonusNudge": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5BonusZero": "Earn up to {max} bonus on every home job through BuildCrew",
+  "@wk5BonusZero": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5BonusPill": "+ up to {amount} bonus",
+  "@wk5BonusPill": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5BonusStrip": "Do this job on BuildCrew: bonus up to {max} at month end",
+  "@wk5BonusStrip": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "wk5PayBadge": "{n} payments to confirm",
+  "@wk5PayBadge": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
   }
 }

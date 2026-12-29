@@ -28,6 +28,7 @@ import 'package:buildcrew/features/customer/fee_wallet.dart';
 import 'package:buildcrew/features/worker/insurance_screen.dart';
 import 'package:buildcrew/widgets/money_widgets.dart';
 import 'package:buildcrew/widgets/pay3_widgets.dart';
+import 'package:buildcrew/widgets/wk5_widgets.dart';
 import 'package:buildcrew/features/worker/payments_screen.dart';
 import 'package:buildcrew/features/customer/team_job.dart';
 import 'package:buildcrew/features/customer/post_job.dart';
@@ -207,6 +208,14 @@ Finder _mainScrollable() => find.byWidgetPredicate((w) => w is Scrollable && w.a
 Future<void> _tap(WidgetTester t, Finder f) async {
   await t.tap(f.first, warnIfMissed: false);
   await _pumpFor(t, 1500);
+}
+
+/// Taps something that may sit below the fold of a lazy list (the worker home now starts with the "Paisa mila?" card and
+/// the bonus banner): scrolls it into view first.
+Future<void> _tapScrolled(WidgetTester t, Finder f) async {
+  await t.scrollUntilVisible(f, 300, maxScrolls: 30, scrollable: _mainScrollable().first);
+  await t.pump(const Duration(milliseconds: 100));
+  await _tap(t, f);
 }
 
 // ------------------------------------------------------------------ error collection
@@ -846,6 +855,42 @@ List<_Screen> _pay3Screens() => [
           ), scrollBottom: true),
     ];
 
+// ------------------------------------------------------------------ wk5: "Paisa mila?" first, big green visit bonus
+// Seed: Ramesh's job jp (assignment ap) is done; Priya marked the Rs 900 balance paid by UPI; Ramesh has not answered.
+Json _wk5FeedJob() => {
+      'id': 'jx', 'kind': 'single', 'thumbnails': <String>[], 'trades': [{'code': 'mason'}, {'code': 'plumber'}], 'locality': 'Kothrud', 'distance_km': 1.2,
+      'posted_at': DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(), 'work_count': 2, 'visit_bonus_inr': 20,
+    };
+
+List<_Screen> _wk5Screens() => [
+      _Screen('wk5_worker_home', _ramesh, () => WorkerShell(state: state), scrollBottom: true),
+      _Screen('wk5_worker_earnings_bonus', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.currency_rupee_rounded))),
+      _Screen('wk5_my_work_paisa_mila', _ramesh, () => AssignmentScreen(state: state, assignmentId: 'ap'), scrollBottom: true),
+      _Screen('wk5_job_detail_bonus', _ramesh, () => JobDetailScreen(state: state, jobId: 'j1')),
+      _Screen('wk5_feed_bonus_chip', _ramesh, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [
+              JobCard(job: _wk5FeedJob(), onTap: () {}, lang: state.language ?? 'en'),
+              const SizedBox(height: 12),
+              const BonusHero(bonus: {'this_month_inr': 0, 'this_month_jobs': 0, 'max_per_job_inr': 20}),
+              const SizedBox(height: 12),
+              const BonusStrip(max: 20),
+            ]),
+          )),
+      _Screen('wk5_bonus_success', _ramesh, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [
+              BonusSuccessView(
+                  balance: const {'advance_inr': 300, 'visit_bonus': {'amount_inr': 16, 'max_inr': 20, 'basis': 'rating', 'status': 'earned', 'pay_on': '2027-01-01'}},
+                  onDone: () {}),
+              const Divider(height: 32),
+              BonusSuccessView(
+                  balance: const {'advance_inr': 300, 'visit_bonus': {'amount_inr': 20, 'max_inr': 20, 'basis': null, 'status': 'earned', 'pay_on': '2027-01-01'}},
+                  onDone: () {}),
+            ]),
+          )),
+    ];
+
 List<_Screen> _feat2Screens() => [
       _Screen('f2_availability', _ramesh, () => AvailabilityScreen(state: state), scrollBottom: true),
       _Screen('f2_invite_worker', _ramesh, () => InviteScreen(state: state), scrollBottom: true),
@@ -879,9 +924,9 @@ List<_Screen> _imp2Screens() => [
       // ---- worker feed with the chip row (default: Best for you, nothing hidden)
       _Screen('i2_feed_filters', _ramesh, () => WorkerShell(state: state), scrollBottom: true),
       // ---- the "How far?" sheet
-      _Screen('i2_feed_distance_sheet', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, find.byKey(const ValueKey('chipNear')))),
+      _Screen('i2_feed_distance_sheet', _ramesh, () => WorkerShell(state: state), act: (t) => _tapScrolled(t, find.byKey(const ValueKey('chipNear')))),
       // ---- the sort sheet
-      _Screen('i2_feed_sort_sheet', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, find.byKey(const ValueKey('chipSort')))),
+      _Screen('i2_feed_sort_sheet', _ramesh, () => WorkerShell(state: state), act: (t) => _tapScrolled(t, find.byKey(const ValueKey('chipSort')))),
       // ---- chips that hide everything -> "No jobs match" + Clear filters
       _Screen('i2_feed_no_match', _ramesh, () => WorkerShell(state: state), prepare: () async {
         await const FeedFilters(maxKm: 3, urgentOnly: true, trade: 'painter', when: FeedWhen.tomorrow).save();
@@ -998,6 +1043,24 @@ void main() {
   testWidgets('payment v3 screens at 1.5x: en 360x800', (t) async {
     await _runScreens(t, _pay3Screens(), 'en', 360, 800, 2, textScale: 1.5);
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  // ---- wk5: worker home with the "Paisa mila?" card + big green bonus banner, earnings bonus header, feed bonus pill, celebration
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('wk5 screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _wk5Screens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 6)));
+    }
+    testWidgets('wk5 screens at 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _wk5Screens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 6)));
+  }
+  testWidgets('wk5 screens at 1.5x: en 360x800', (t) async {
+    await _runScreens(t, _wk5Screens(), 'en', 360, 800, 2, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 6)));
+  testWidgets('wk5 screens at 1.5x: en 320x640', (t) async {
+    await _runScreens(t, _wk5Screens(), 'en', 320, 640, 3, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 6)));
 
   // ---- availability calendar, invite & earn, GST bills
   for (final lang in const ['en', 'hi']) {

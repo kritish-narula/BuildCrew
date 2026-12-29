@@ -1,0 +1,198 @@
+{
+  "wk5PayCardTitle": {
+    "en": "Paisa mila?",
+    "hi": "पैसा मिला?",
+    "hinglish": "Paisa mila?"
+  },
+  "wk5PayCardMarked": {
+    "en": "{name} says {amount} is paid to you ({method})",
+    "hi": "{name} कह रहे हैं {amount} दे दिए ({method})",
+    "hinglish": "{name} keh rahe hain {amount} de diye ({method})",
+    "placeholders": {
+      "name": "String",
+      "amount": "String",
+      "method": "String"
+    }
+  },
+  "wk5PayCardDue": {
+    "en": "Work done. Did you get {amount} from {name}?",
+    "hi": "काम पूरा। क्या {name} से {amount} मिले?",
+    "hinglish": "Kaam poora. Kya {name} se {amount} mile?",
+    "placeholders": {
+      "amount": "String",
+      "name": "String"
+    }
+  },
+  "wk5PayCardAdvance": {
+    "en": "Tap Paisa mila: your {amount} advance comes from BuildCrew",
+    "hi": "पैसा मिला दबाएँ: BuildCrew से {amount} एडवांस आएगा",
+    "hinglish": "Paisa mila dabayein: BuildCrew se {amount} advance aayega",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "wk5RateTitle": {
+    "en": "Rate {name}",
+    "hi": "{name} को रेटिंग दें",
+    "hinglish": "{name} ko rating dein",
+    "placeholders": {
+      "name": "String"
+    }
+  },
+  "wk5RateSub": {
+    "en": "How was this customer? Other workers will see it.",
+    "hi": "ग्राहक कैसे थे? दूसरे कारीगर देखेंगे।",
+    "hinglish": "Customer kaise the? Doosre worker dekhenge."
+  },
+  "wk5TagPaidOnTime": {
+    "en": "Paid on time",
+    "hi": "समय पर पैसा",
+    "hinglish": "Time par paisa"
+  },
+  "wk5TagClearWork": {
+    "en": "Explained work well",
+    "hi": "काम साफ़ बताया",
+    "hinglish": "Kaam saaf bataya"
+  },
+  "wk5TagPolite": {
+    "en": "Good behaviour",
+    "hi": "अच्छा व्यवहार",
+    "hinglish": "Accha vyavhaar"
+  },
+  "wk5RateSkip": {
+    "en": "Skip",
+    "hi": "छोड़ें",
+    "hinglish": "Chhodein"
+  },
+  "wk5RateSend": {
+    "en": "Send rating",
+    "hi": "रेटिंग भेजें",
+    "hinglish": "Rating bhejein"
+  },
+  "wk5SuccessTitle": {
+    "en": "Payment confirmed!",
+    "hi": "पैसा पक्का हुआ!",
+    "hinglish": "Paisa pakka hua!"
+  },
+  "wk5SuccessBonusAdded": {
+    "en": "Bonus added!",
+    "hi": "बोनस जुड़ गया!",
+    "hinglish": "Bonus jud gaya!"
+  },
+  "wk5SuccessUpTo": {
+    "en": "+ up to {amount}",
+    "hi": "+ {amount} तक",
+    "hinglish": "+ {amount} tak",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "wk5SuccessPayOn": {
+    "en": "You get it on {date}",
+    "hi": "{date} को मिलेगा",
+    "hinglish": "{date} ko milega",
+    "placeholders": {
+      "date": "String"
+    }
+  },
+  "wk5SuccessAfterRating": {
+    "en": "Final amount after the customer's rating. Paid on {date}",
+    "hi": "ग्राहक की रेटिंग के बाद पक्का। {date} को मिलेगा",
+    "hinglish": "Customer ki rating ke baad pakka. {date} ko milega",
+    "placeholders": {
+      "date": "String"
+    }
+  },
+  "wk5SuccessAdvance": {
+    "en": "{amount} advance is on its way to you",
+    "hi": "{amount} एडवांस आपके पास आ रहा है",
+    "hinglish": "{amount} advance aapke paas aa raha hai",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "wk5BonusHeroTitle": {
+    "en": "Your bonus this month",
+    "hi": "इस महीने का बोनस",
+    "hinglish": "Is mahine ka bonus"
+  },
+  "wk5BonusOn": {
+    "en": "Bonus on {date}",
+    "hi": "{date} को बोनस मिलेगा",
+    "hinglish": "{date} ko bonus milega",
+    "placeholders": {
+      "date": "String"
+    }
+  },
+  "wk5BonusPerJob": {
+    "en": "bonus on every home job",
+    "hi": "हर घर के काम पर बोनस",
+    "hinglish": "har ghar ke kaam par bonus"
+  },
+  "wk5BonusWaitingRating": {
+    "en": "+ up to {amount} more waiting for ratings",
+    "hi": "+ {amount} तक और, रेटिंग के बाद",
+    "hinglish": "+ {amount} tak aur, rating ke baad",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "wk5BonusWaitingPay": {
+    "en": "+ up to {amount} more after Paisa mila",
+    "hi": "+ {amount} तक और, पैसा मिला दबाने के बाद",
+    "hinglish": "+ {amount} tak aur, Paisa mila dabane ke baad",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "wk5BonusProgress": {
+    "en": "{n} jobs this month · {amount} earned · 5★ = full {max}",
+    "hi": "इस महीने {n} काम · {amount} कमाए · 5★ = पूरे {max}",
+    "hinglish": "Is mahine {n} kaam · {amount} kamaye · 5★ = poore {max}",
+    "placeholders": {
+      "n": "String",
+      "amount": "String",
+      "max": "String"
+    }
+  },
+  "wk5BonusNudge": {
+    "en": "Work through BuildCrew: earn up to {max} bonus every job",
+    "hi": "BuildCrew से काम करें: हर काम पर {max} तक बोनस",
+    "hinglish": "BuildCrew se kaam karein: har kaam par {max} tak bonus",
+    "placeholders": {
+      "max": "String"
+    }
+  },
+  "wk5BonusZero": {
+    "en": "Earn up to {max} bonus on every home job through BuildCrew",
+    "hi": "BuildCrew से हर घर के काम पर {max} तक बोनस कमाएँ",
+    "hinglish": "BuildCrew se har ghar ke kaam par {max} tak bonus kamayein",
+    "placeholders": {
+      "max": "String"
+    }
+  },
+  "wk5BonusPill": {
+    "en": "+ up to {amount} bonus",
+    "hi": "+ {amount} तक बोनस",
+    "hinglish": "+ {amount} tak bonus",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "wk5BonusStrip": {
+    "en": "Do this job on BuildCrew: bonus up to {max} at month end",
+    "hi": "यह काम BuildCrew से करें: महीने के अंत में {max} तक बोनस",
+    "hinglish": "Yeh kaam BuildCrew se karein: mahine ke ant mein {max} tak bonus",
+    "placeholders": {
+      "max": "String"
+    }
+  },
+  "wk5PayBadge": {
+    "en": "{n} payments to confirm",
+    "hi": "{n} पैसे पक्के करने हैं",
+    "hinglish": "{n} paise pakke karne hain",
+    "placeholders": {
+      "n": "String"
+    }
+  }
+}

@@ -24,7 +24,9 @@ import '../../widgets/trust_widgets.dart';
 import '../common/chat.dart';
 import '../common/profile.dart';
 import '../common/update_ui.dart';
+import '../../widgets/wk5_widgets.dart';
 import 'assignment_screen.dart';
+import 'balance_flow.dart';
 import 'growth_ui.dart';
 import 'job_detail.dart';
 import 'kyc_screens.dart';
@@ -45,6 +47,7 @@ class _RefreshTick extends ChangeNotifier {
 
 class _WorkerShellState extends State<WorkerShell> with WidgetsBindingObserver {
   int _tab = 0;
+  int _payCount = 0; // finished homeowner jobs waiting for "Paisa mila / Nahi mila" (badge on the Jobs tab)
   final _tick = _RefreshTick();
   late final Poller _poller;
 
@@ -107,7 +110,14 @@ class _WorkerShellState extends State<WorkerShell> with WidgetsBindingObserver {
       child: Scaffold(
         body: SafeArea(
           child: IndexedStack(index: _tab, children: [
-            JobsTab(state: widget.state, refresh: _tick),
+            JobsTab(
+              state: widget.state,
+              refresh: _tick,
+              onOpenEarnings: () => setState(() => _tab = 2),
+              onPayCount: (n) {
+                if (mounted && n != _payCount) setState(() => _payCount = n);
+              },
+            ),
             BidsTab(state: widget.state, active: _tab == 1, refresh: _tick),
             EarningsTab(state: widget.state, active: _tab == 2, refresh: _tick),
             WorkerProfileTab(state: widget.state, active: _tab == 3),
@@ -120,7 +130,14 @@ class _WorkerShellState extends State<WorkerShell> with WidgetsBindingObserver {
             setState(() => _tab = i);
           },
           destinations: [
-            NavigationDestination(icon: const Icon(Icons.handyman_outlined), selectedIcon: const Icon(Icons.handyman), label: l.tabJobs),
+            NavigationDestination(
+              icon: Badge(
+                  key: const ValueKey('jobsPayBadge'), isLabelVisible: _payCount > 0, backgroundColor: BC.danger, label: Text('$_payCount'),
+                  child: const Icon(Icons.handyman_outlined)),
+              selectedIcon: Badge(isLabelVisible: _payCount > 0, backgroundColor: BC.danger, label: Text('$_payCount'), child: const Icon(Icons.handyman)),
+              label: l.tabJobs,
+              tooltip: _payCount > 0 ? '${l.tabJobs} · ${l.wk5PayBadge('$_payCount')}' : null,
+            ),
             NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long), label: l.tabBids),
             NavigationDestination(icon: const Icon(Icons.currency_rupee_rounded), label: l.tabEarnings),
             NavigationDestination(icon: const Icon(Icons.person_outline_rounded), selectedIcon: const Icon(Icons.person_rounded), label: l.tabProfile),
@@ -167,6 +184,27 @@ Future<(List<Json>, List<Json>, List<Json>)> _loadJobsData(AppState state) async
   return (await state.api.workerFeed(), await state.api.assignments(), await saved);
 }
 
+/// The month's visit bonus for the home banner (earnings `visit_bonus`). Fetched at most once a minute (the home reloads
+/// every 4 s), right away after a "Paisa mila", and again when another account signs in.
+Json? _bonusCache;
+DateTime? _bonusAt;
+String? _bonusUser;
+
+Future<Json?> _homeBonus(AppState state, {bool force = false}) async {
+  final uid = state.user?.id;
+  final fresh = _bonusAt != null && DateTime.now().difference(_bonusAt!) < const Duration(minutes: 1);
+  if (!force && fresh && uid == _bonusUser && _bonusCache != null) return _bonusCache;
+  try {
+    final e = await state.api.earnings();
+    _bonusCache = (e['visit_bonus'] as Map?)?.cast<String, dynamic>();
+    _bonusAt = DateTime.now();
+    _bonusUser = uid;
+  } catch (_) {
+    if (uid != _bonusUser) _bonusCache = null; // never show another account's bonus
+  }
+  return _bonusCache;
+}
+
 /// Splits the worker's data into: ONE big active job, and everything else that needs action ("to do").
 class _Split {
   _Split(List<Json> feed, List<Json> work, [List<Json> savedJobs = const []]) {
@@ -189,19 +227,30 @@ class _Split {
     refix = live.where(isRefix).toList();
     active = mainJobs.isEmpty ? null : mainJobs.first;
     others = mainJobs.skip(1).toList();
+    // "Paisa mila?" comes first: a job waiting for the worker's payment answer is not a rating to-do yet (the rating is
+    // asked right after "Paisa mila").
+    payDue = sortBalanceConfirms(work.where(awaitingBalanceConfirm));
+    final payIds = {for (final a in payDue) a['id']};
     toRate = work
-        .where((a) => !isRefix(a) && (a['job'] as Json)['status'] == 'completed' && (a['ratings'] as Map)['worker_to_customer'] == null)
+        .where((a) => !isRefix(a) && (a['job'] as Json)['status'] == 'completed' && (a['ratings'] as Map)['worker_to_customer'] == null &&
+            !payIds.contains(a['id']))
         .toList();
   }
-  late final List<Json> direct, jobs, refix, others, toRate, saved;
+  late final List<Json> direct, jobs, refix, others, toRate, saved, payDue;
   late final Json? active;
   int get todoCount => direct.length + refix.length + others.length + toRate.length + saved.length;
 }
 
 class JobsTab extends StatefulWidget {
-  const JobsTab({super.key, required this.state, this.refresh});
+  const JobsTab({super.key, required this.state, this.refresh, this.onOpenEarnings, this.onPayCount});
   final AppState state;
   final Listenable? refresh;
+
+  /// The bonus banner opens the Earnings tab (the shell switches tabs); without it a bonus page is pushed.
+  final VoidCallback? onOpenEarnings;
+
+  /// How many "Paisa mila?" cards are showing (the shell's badge). Called after the frame, only when it changes.
+  final ValueChanged<int>? onPayCount;
   @override
   State<JobsTab> createState() => _JobsTabState();
 }
@@ -210,6 +259,50 @@ class _JobsTabState extends State<JobsTab> {
   AppState get state => widget.state;
   FeedFilters _filters = const FeedFilters();
   List<String> _myTrades = const []; // the trade chip only shows for a worker with two or more skills
+  Json? _bonus; // the month's visit bonus (big green banner), loaded with the feed
+  String? _busyAid; // "Paisa mila" being sent for this hire
+  int _lastPay = -1;
+
+  Future<(List<Json>, List<Json>, List<Json>)> _load() async {
+    final r = await _loadJobsData(state);
+    final b = await _homeBonus(state);
+    _bonus = b;
+    return r;
+  }
+
+  Future<void> _paisaMila(Json a, Future<void> Function() reload) async {
+    if (_busyAid != null) return;
+    setState(() => _busyAid = a['id'] as String);
+    try {
+      final ok = await runPaisaMila(context, state, a);
+      if (ok) _bonus = await _homeBonus(state, force: true);
+    } finally {
+      if (mounted) setState(() => _busyAid = null);
+    }
+    await reload();
+  }
+
+  Future<void> _nahiMila(Json a, Future<void> Function() reload) async {
+    if (_busyAid != null) return;
+    if (await runNahiMila(context, state, a['id'] as String)) await reload();
+  }
+
+  Future<void> _openBonus() async {
+    tapFeedback();
+    if (widget.onOpenEarnings != null) {
+      widget.onOpenEarnings!();
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BonusDetailsScreen(state: state)));
+  }
+
+  void _reportPay(int n) {
+    if (n == _lastPay) return;
+    _lastPay = n;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onPayCount?.call(n);
+    });
+  }
 
   @override
   void initState() {
@@ -233,11 +326,12 @@ class _JobsTabState extends State<JobsTab> {
     final lang = state.language ?? 'hi';
     return AsyncList<(List<Json>, List<Json>, List<Json>)>(
       refresh: widget.refresh,
-      load: () => _loadJobsData(state),
+      load: _load,
       builder: (ctx, data, reload) {
         final (feed, work, saved) = data;
         final sp = _Split(feed, work, saved);
         final jobs = _filters.apply(sp.jobs);
+        _reportPay(sp.payDue.length);
 
         Future<void> openTodo() async {
           await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkerTodoScreen(state: state)));
@@ -246,6 +340,19 @@ class _JobsTabState extends State<JobsTab> {
 
         return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
           const PendingChip(),
+          // 0) "Paisa mila?" for every finished homeowner job - above everything else, answerable right here
+          for (final a in sp.payDue) ...[
+            BalanceConfirmCard(
+              a: a,
+              busy: _busyAid == a['id'],
+              onPaid: () => _paisaMila(a, reload),
+              onNotPaid: () => _nahiMila(a, reload),
+            ),
+            const SizedBox(height: 12),
+          ],
+          // 0b) the month's visit bonus: big and green, so working through BuildCrew pays visibly
+          BonusHero(bonus: _bonus, onTap: _openBonus),
+          const SizedBox(height: 12),
           if (LocationService.last == null) ...[
             InfoBanner(
               icon: Icons.location_searching_rounded,
@@ -593,6 +700,9 @@ class JobCard extends StatelessWidget {
             if (urgent) ...[const UrgentBadge(), const SizedBox(height: 10)],
             Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
               for (final t in trades) TradeChip(t),
+              // homeowner (single) job: the visit bonus, before he even quotes
+              if (job['kind'] != 'team' && ((job['visit_bonus_inr'] as num?) ?? maxBonusInr()) > 0)
+                BonusPill(amount: (job['visit_bonus_inr'] as num?) ?? maxBonusInr()),
               // Audio badge: a voice note exists + its data cost. Never auto-plays in the feed.
               if (audio != null)
                 StatusPill(
@@ -814,6 +924,11 @@ class EarningsTab extends StatelessWidget {
         final available = e['available_inr'] as num;
         final history = (e['history'] as List).cast<Json>();
         return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+          // The month's visit bonus first: big, green, "on 1 Jan" (wk5)
+          if (e['visit_bonus'] is Map) ...[
+            BonusHero(bonus: (e['visit_bonus'] as Map).cast<String, dynamic>()),
+            const SizedBox(height: 16),
+          ],
           // One dominant number.
           Container(
             padding: const EdgeInsets.all(BC.padLg),
@@ -1201,4 +1316,27 @@ String badgeLabel(L l, String code, num rating, int count) {
   final parts = code.split('_');
   final trade = tradeLabel(l, parts.length > 1 ? parts[1] : 'helper');
   return parts.first == 'trusted' ? l.badgeTrusted(trade, rating.toStringAsFixed(1), count) : l.badgeRising(trade);
+}
+
+/// The bonus page (used when the home banner is shown outside the shell): the big banner + the job-by-job card.
+class BonusDetailsScreen extends StatelessWidget {
+  const BonusDetailsScreen({super.key, required this.state});
+  final AppState state;
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(l.p3BonusTitle, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: AsyncList<Json>(
+        load: state.api.earnings,
+        builder: (ctx, e, reload) {
+          final b = (e['visit_bonus'] as Map?)?.cast<String, dynamic>();
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+            BonusHero(bonus: b),
+            if (b != null) ...[const SizedBox(height: 16), VisitBonusCard(bonus: b)],
+          ]);
+        },
+      ),
+    );
+  }
 }

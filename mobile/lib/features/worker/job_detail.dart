@@ -19,6 +19,7 @@ import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
 import '../../widgets/money_widgets.dart';
 import '../../widgets/pay3_widgets.dart';
+import '../../widgets/wk5_widgets.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
 import '../common/chat.dart';
@@ -293,6 +294,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           const SizedBox(height: 8),
           QuoteExpiry(expiresAt: job['quote_expires_at'] as String?, worker: true),
         ],
+        const SizedBox(height: 12),
+      ],
+      // wk5: homeowner job -> the visit bonus, big and green, before he quotes
+      if (adv && ((job['visit_bonus_inr'] as num?) ?? 0) > 0) ...[
+        BonusStrip(max: job['visit_bonus_inr'] as num),
         const SizedBox(height: 12),
       ],
       if (myBid != null && myBid['status'] == 'pending' && myBid['job_changed'] == true) ...[

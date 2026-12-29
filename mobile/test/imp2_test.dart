@@ -446,6 +446,10 @@ void main() {
       await t.runAsync(() => signIn(_ramesh));
       await t.pumpWidget(_app(WorkerShell(state: state)));
       await _settle(t, 3000);
+      // the home starts with the "Paisa mila?" card and the bonus banner (wk5): the chip row may sit below the fold
+      await t.scrollUntilVisible(find.byKey(const ValueKey('chipNear')), 300,
+          scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+      await t.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const ValueKey('chipNear')), findsOneWidget);
       expect(find.byKey(const ValueKey('chipSort')), findsOneWidget);
 
