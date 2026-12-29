@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/config.dart';
+import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
@@ -380,7 +381,7 @@ class ReceiptScreen extends StatelessWidget {
             if (trades.isNotEmpty) (l.workLabel, trades.map((t) => tradeLabel(l, t)).toSet().join(', ')),
             (l.mWorkerPrice, inr(n('labour_inr'))),
             (l.p3AdvanceHeld, inr(n('advance_inr'))),
-            if (n('labour_gst_inr') > 0) (l.mGovtGstOnWork, inr(n('labour_gst_inr'))),
+            if (n('labour_gst_inr') > 0) (l.mGovtGstOnWork(MoneyRules.labourGstRateOf(payment)), inr(n('labour_gst_inr'))),
             (l.p3VisitingFee, inr(n('visiting_fee_inr'))),
             (l.mPlatformFee, inr((payment['base_fee_inr'] as num?) ?? n('platform_fee_only_inr'))),
             if (n('offer_discount_inr') > 0) (offerLabel(l, payment['offer_code'] as String?), '- ${inr(n('offer_discount_inr'))}'),
@@ -401,7 +402,7 @@ class ReceiptScreen extends StatelessWidget {
       (l.workerLabel, workerName),
       if (trades.isNotEmpty) (l.workLabel, trades.map((t) => tradeLabel(l, t)).toSet().join(', ')),
       (l.workerPrice, inr(payment['worker_payout_inr'] as num)),
-      if (n('labour_gst_inr') > 0) (l.mGovtGstOnWork, inr(n('labour_gst_inr'))),
+      if (n('labour_gst_inr') > 0) (l.mGovtGstOnWork(MoneyRules.labourGstRateOf(payment)), inr(n('labour_gst_inr'))),
       if (v2) (l.mPlatformFee, inr(payment['base_fee_inr'] as num? ?? n('platform_fee_inr')))
       else (l.platformFee, inr(n('platform_fee_inr') - urgentPart)),
       if (n('offer_discount_inr') > 0) (offerLabel(l, payment['offer_code'] as String?), '- ${inr(n('offer_discount_inr'))}'),

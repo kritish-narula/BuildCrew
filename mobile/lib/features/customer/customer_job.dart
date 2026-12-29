@@ -139,14 +139,14 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
     final uf = job['urgent'] == true ? ((job['urgent_fee_inr'] as num?) ?? 0) : 0; // urgent fee is added at payment
     final w = bid['worker'] as Json;
     // Preview of fee model v2 (the payment screen then shows the server's exact figures): BuildCrew fee minus a launch
-    // offer, 18% GST on top; Govt GST on work for flagged trades.
+    // offer, 18% GST on top; Govt GST on work (5%) for flagged trades.
     final offer = (job['offer_preview'] as Map?)?['amount_inr'] as num? ?? 0;
     // payment v3 (homeowner job): 25% now + visiting fee + BuildCrew fee + GST; the rest directly to the worker later
     final pct = (job['advance_pct'] as num?)?.toInt();
     final f = MoneyRules.compute(MoneyRules.paise(price), baseFeePaise: MoneyRules.paise(fee), offerPaise: MoneyRules.paise(offer),
         offerCode: (job['offer_preview'] as Map?)?['code'] as String?, urgentFeePaise: MoneyRules.paise(uf),
-        labourGst: MoneyRules.gstOnLabour([for (final t in (job['trades'] as List? ?? const [])) '$t']), advancePct: pct,
-        visitingFeePaise: pct == null ? null : MoneyRules.paise((job['visiting_fee_inr'] as num?) ?? 50));
+        labourGstBp: MoneyRules.labourGstBp([for (final t in (job['trades'] as List? ?? const [])) '$t']), advancePct: pct,
+        visitingFeePaise: pct == null ? null : MoneyRules.paise((job['visiting_fee_inr'] as num?) ?? 20));
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -157,11 +157,11 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
               Text(l.p3FullPrice(inr(price)), style: const TextStyle(fontSize: 15, color: BC.inkSoft, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               _line(l.p3AdvanceLine('$pct'), MoneyRules.inr(f.advancePaise)),
-              if (f.labourGstPaise > 0) _line(l.mGovtGstOnWork, MoneyRules.inr(f.labourGstPaise)),
+              if (f.labourGstPaise > 0) _line(l.mGovtGstOnWork(MoneyRules.rateLabel(f.labourGstBp)), MoneyRules.inr(f.labourGstPaise)),
               _line(l.p3VisitingFee, MoneyRules.inr(f.visitingFeePaise)),
             ] else ...[
               _line(l.mWorkerPrice, price),
-              if (f.labourGstPaise > 0) _line(l.mGovtGstOnWork, MoneyRules.inr(f.labourGstPaise)),
+              if (f.labourGstPaise > 0) _line(l.mGovtGstOnWork(MoneyRules.rateLabel(f.labourGstBp)), MoneyRules.inr(f.labourGstPaise)),
             ],
             _line(l.mPlatformFee, fee),
             if (f.offerPaise > 0) _line(offerLabel(l, f.offerCode), MoneyRules.inr(f.offerPaise), minus: true),

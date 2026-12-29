@@ -888,6 +888,7 @@ class DemoApi implements Api {
       'is_auto': true, 'comment': null, 'created_at': _now()});
     final w = _user(d, a['worker_id'] as String);
     w['completed'] = (w['completed'] as int) + 1; // the job counts; the average and rating_count do not move
+    _p3BonusStars(d, a['id'] as String, null, 'auto'); // v1.1.1: never rated -> visit bonus at the auto stars
     if (_p3Adv(p)) return; // v3: the advance waits for the direct balance ("Paisa mila" / 48 h), not for the rating
     w['earned'] = ((w['earned'] as num?) ?? 0) + (p['payout'] as num);
     p['state'] = 'released';
@@ -1644,6 +1645,7 @@ class DemoApi implements Api {
       'level': lvl['code'], 'level_multiplier': mult,
       'you_get_pct': MoneyRules.workerKeepsPct, 'cash_payment': _mIsCash(j), 'price_locked': mine?['status'] == 'accepted',
       'advance_pct': isTeam ? null : MoneyRules.advancePct, 'visit_bonus_inr': isTeam ? 0 : MoneyRules.inr(MoneyRules.visitBonus(_mJobCity(d, j))),
+      'visit_bonus_rating_based': !isTeam, // v1.1.1: visit_bonus_inr is the MAX (x stars / 5)
       'has_upi': me['upi'] != null,
       'direct': j['direct_worker'] == _me
           ? {'customer_name': _user(d, j['customer_id'] as String)['name'], 'until': j['direct_until'], 'state': _directState(j)}
@@ -2529,6 +2531,7 @@ class DemoApi implements Api {
     w['rating'] = double.parse((((w['rating'] as num) * (w['rating_count'] as int) + overall) / ((w['rating_count'] as int) + 1)).toStringAsFixed(2));
     w['rating_count'] = (w['rating_count'] as int) + 1;
     w['completed'] = (w['completed'] as int) + 1;
+    _p3BonusStars(d, a['id'] as String, overall, 'rating'); // v1.1.1: visit bonus = max x stars / 5
     if (_p3Adv(p)) {
       await _save();
       return {'overall': overall, 'payment': _paymentView(p)};
@@ -2736,7 +2739,8 @@ class DemoApi implements Api {
       final p = pOrNull!;
       final charged = p['amount'] as num;
       final f = MoneyRules.compute(MoneyRules.paise(wage) * worked, days: worked, city: _mJobCity(d, j),
-          labourGst: ((p['labour_gst'] as num?) ?? 0) > 0, urgentFeePaise: MoneyRules.paise((p['urgent_fee'] as num?) ?? 0),
+          labourGstBp: ((p['labour_gst'] as num?) ?? 0) > 0 ? ((p['labour_gst_bp'] as num?) ?? MoneyRules.labourGstDefaultBp).toInt() : 0,
+          urgentFeePaise: MoneyRules.paise((p['urgent_fee'] as num?) ?? 0),
           offerPaise: MoneyRules.paise((p['offer'] as num?) ?? 0), offerCode: p['offer_code'] as String?,
           referralPaise: MoneyRules.paise((p['discount'] as num?) ?? 0), method: (p['method'] as String?) ?? 'upi');
       p.addAll(f.toDemoRow());

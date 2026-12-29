@@ -108,18 +108,18 @@ extension _DemoMoney on DemoApi {
   // ------------------------------------------------------------------ pricing one hire (mirror of flows.new_payment / reprice)
   String? _mWorkerGstin(Json d, String workerId) => _mMap(_mm(d), 'gstin')[workerId] as String?;
 
-  (int, int, bool) _mTerms(Json d, Json a, Json bid) {
-    // (labour paise, days, Govt GST on work?)
+  (int, int, int) _mTerms(Json d, Json a, Json bid) {
+    // (labour paise, days, Govt GST on work rate in bp - 0 = none)
     final job = _row(d, 'jobs', a['job_id'] as String);
     final price = MoneyRules.paise(bid['price'] as num);
     final hasGstin = validGstin(_mWorkerGstin(d, a['worker_id'] as String));
     if (a['item_id'] != null) {
       final it = (job['items'] as List).cast<Map>().firstWhere((x) => x['id'] == a['item_id']);
       final days = max(1, (a['days'] as int?) ?? 1);
-      return (price * days, days, MoneyRules.gstOnLabour([it['trade'] as String], workerHasGstin: hasGstin));
+      return (price * days, days, MoneyRules.labourGstBp([it['trade'] as String], workerHasGstin: hasGstin));
     }
     final trades = [for (final it in job['items'] as List) (it as Map)['trade'] as String];
-    return (price, 1, MoneyRules.gstOnLabour(trades, workerHasGstin: hasGstin));
+    return (price, 1, MoneyRules.labourGstBp(trades, workerHasGstin: hasGstin));
   }
 
   /// The escrow order for one hire. Launch offer vs referral credit: whichever is larger (never both).
@@ -144,7 +144,7 @@ extension _DemoMoney on DemoApi {
         }
       }
     }
-    final f = MoneyRules.compute(labour, days: days, city: _mJobCity(d, job), labourGst: labGst, urgentFeePaise: urgentPaise,
+    final f = MoneyRules.compute(labour, days: days, city: _mJobCity(d, job), labourGstBp: labGst, urgentFeePaise: urgentPaise,
         offerPaise: offer, offerCode: code, referralPaise: referral, advancePct: pct);
     final pid = _id('p');
     final row = <String, dynamic>{'id': pid, 'assignment_id': a['id'], ...f.toDemoRow(), 'state': paid ? 'held' : 'created', 'created_at': _now(),
@@ -165,7 +165,7 @@ extension _DemoMoney on DemoApi {
     final base = MoneyRules.baseFee(days, _mJobCity(d, job));
     final referral = MoneyRules.paise((p['discount'] as num?) ?? 0);
     final (String?, int) o = referral > 0 ? (null, 0) : _mBestOffer(d, cust, job, base, exclude: p['id'] as String);
-    final f = MoneyRules.compute(labour, days: days, city: _mJobCity(d, job), labourGst: labGst,
+    final f = MoneyRules.compute(labour, days: days, city: _mJobCity(d, job), labourGstBp: labGst,
         urgentFeePaise: MoneyRules.paise((p['urgent_fee'] as num?) ?? 0), offerPaise: o.$2, offerCode: o.$1, referralPaise: referral,
         method: method == 'card' ? 'card' : 'upi', advancePct: _p3Pct(job, a),
         visitingFeePaise: _p3Adv(p) ? MoneyRules.paise((p['visiting_fee'] as num?) ?? 0) : null);
@@ -179,6 +179,7 @@ extension _DemoMoney on DemoApi {
     return {
       'labour_inr': p['labour'] ?? p['payout'], 'days': p['days'] ?? 1, 'base_fee_inr': p['base_fee'] ?? p['fee'], 'offer_code': p['offer_code'],
       'offer_discount_inr': p['offer'] ?? 0, 'fee_gst_inr': p['fee_gst'] ?? 0, 'labour_gst_inr': p['labour_gst'] ?? 0, 'card_charge_inr': p['card'] ?? 0,
+      'labour_gst_pct': ((p['labour_gst'] as num?) ?? 0) > 0 ? ((p['labour_gst_bp'] as num?) ?? MoneyRules.labourGstDefaultBp) / 100 : 0,
       'upi_total_inr': MoneyRules.inr(amount - card), 'card_charge_if_card_inr': MoneyRules.inr(MoneyRules.cardCharge(amount - card)),
       'card_charge_pct': MoneyRules.cardChargePct, 'gst_rate_pct': MoneyRules.gstRatePct,
       // payment v3: platform_fee_inr = platform fee after offer + visiting fee (BuildCrew's fees, GST excluded), like the server

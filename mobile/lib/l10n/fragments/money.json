@@ -5,9 +5,12 @@
     "hinglish": "Karigar ka daam"
   },
   "mGovtGstOnWork": {
-    "en": "Govt GST on work (18%)",
-    "hi": "काम पर सरकारी GST (18%)",
-    "hinglish": "Kaam par sarkari GST (18%)"
+    "en": "Govt GST on work ({rate}%)",
+    "hi": "काम पर सरकारी GST ({rate}%)",
+    "hinglish": "Kaam par sarkari GST ({rate}%)",
+    "placeholders": {
+      "rate": "String"
+    }
   },
   "mPlatformFee": {
     "en": "BuildCrew fee",

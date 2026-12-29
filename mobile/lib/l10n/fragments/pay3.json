@@ -50,9 +50,9 @@
     "hinglish": "Abhi thoda advance dein. BuildCrew use safe rakhta hai aur kaam ke baad worker ko deta hai. Baaki paisa aap seedhe worker ko dein."
   },
   "p3FeeNote": {
-    "en": "The worker gets his full price. GST is added only on the visiting fee and BuildCrew fee (and, for some trades, Govt GST on the full work price).",
-    "hi": "कारीगर को पूरा दाम मिलता है। GST सिर्फ़ आने की फ़ीस और BuildCrew फ़ीस पर लगता है (कुछ कामों में पूरे दाम पर सरकारी GST भी)।",
-    "hinglish": "Worker ko poora daam milta hai. GST sirf visiting fee aur BuildCrew fee par lagta hai (kuch kaamon mein poore daam par sarkari GST bhi)."
+    "en": "The worker gets his full price. GST is added only on the visiting fee and BuildCrew fee (and, for some trades, 5% Govt GST on the full work price).",
+    "hi": "कारीगर को पूरा दाम मिलता है। GST सिर्फ़ आने की फ़ीस और BuildCrew फ़ीस पर लगता है (कुछ कामों में पूरे दाम पर 5% सरकारी GST भी)।",
+    "hinglish": "Worker ko poora daam milta hai. GST sirf visiting fee aur BuildCrew fee par lagta hai (kuch kaamon mein poore daam par 5% sarkari GST bhi)."
   },
   "p3PaidSuccess": {
     "en": "{amount} paid. {name} gets the advance after the work. Pay the rest to {name} directly.",
@@ -320,9 +320,9 @@
     }
   },
   "p3VisitBonusPlus": {
-    "en": "+{amount} visit bonus at month end",
-    "hi": "+{amount} आने का बोनस महीने के अंत में",
-    "hinglish": "+{amount} visit bonus mahine ke end mein",
+    "en": "+ up to {amount} visit bonus (depends on your rating)",
+    "hi": "+ {amount} तक आने का बोनस (आपकी रेटिंग पर)",
+    "hinglish": "+ {amount} tak visit bonus (aapki rating par)",
     "placeholders": {
       "amount": "String"
     }
@@ -402,18 +402,21 @@
     }
   },
   "p3BonusWaiting": {
-    "en": "{amount} more after customers confirm ({n, plural, =1{1 job} other{{n} jobs}})",
-    "hi": "ग्राहक के पक्का करने पर {amount} और ({n} काम)",
-    "hinglish": "Customer ke confirm karne par {amount} aur ({n} kaam)",
+    "en": "Up to {amount} more after customers confirm ({n, plural, =1{1 job} other{{n} jobs}})",
+    "hi": "ग्राहक के पक्का करने पर {amount} तक और ({n} काम)",
+    "hinglish": "Customer ke confirm karne par {amount} tak aur ({n} kaam)",
     "placeholders": {
       "amount": "String",
       "n": "int"
     }
   },
   "p3BonusInfo": {
-    "en": "For every home job you finish, you get part of the visiting fee as a bonus, paid on the 1st of every month.",
-    "hi": "हर घर का काम पूरा करने पर आने की फ़ीस का हिस्सा बोनस में मिलता है, हर महीने की 1 तारीख को।",
-    "hinglish": "Har ghar ka kaam poora karne par visiting fee ka hissa bonus mein milta hai, har mahine ki 1 tareekh ko."
+    "en": "For every home job you finish, you get up to {amount} of the visiting fee as a bonus. It depends on the customer's rating: 5★ = the full {amount}, 4★ = 80%, 3★ = 60%. If the customer does not rate within 2 days, you get the full {amount}. Paid on the 1st of every month.",
+    "hi": "हर घर का काम पूरा करने पर आने की फ़ीस से {amount} तक बोनस मिलता है। यह ग्राहक की रेटिंग पर है: 5★ = पूरा {amount}, 4★ = 80%, 3★ = 60%। अगर ग्राहक 2 दिन में रेटिंग न दे तो पूरा {amount} मिलता है। हर महीने की 1 तारीख को मिलता है।",
+    "hinglish": "Har ghar ka kaam poora karne par visiting fee se {amount} tak bonus milta hai. Yeh customer ki rating par hai: 5★ = poora {amount}, 4★ = 80%, 3★ = 60%. Agar customer 2 din mein rating na de to poora {amount} milta hai. Har mahine ki 1 tareekh ko milta hai.",
+    "placeholders": {
+      "amount": "String"
+    }
   },
   "p3BonusStPending": {
     "en": "Waiting",
@@ -470,9 +473,9 @@
     }
   },
   "p3BonusEmpty": {
-    "en": "Finish home jobs and get paid by customers to earn {amount} per job.",
-    "hi": "घर के काम पूरे करें और ग्राहक से पैसा मिलने पर हर काम का {amount} बोनस पाएँ।",
-    "hinglish": "Ghar ke kaam poore karein aur customer se paisa milne par har kaam ka {amount} bonus paayein.",
+    "en": "Finish home jobs and get paid by customers to earn up to {amount} per job (5★ = full bonus).",
+    "hi": "घर के काम पूरे करें और ग्राहक से पैसा मिलने पर हर काम का {amount} तक बोनस पाएँ (5★ = पूरा बोनस)।",
+    "hinglish": "Ghar ke kaam poore karein aur customer se paisa milne par har kaam ka {amount} tak bonus paayein (5★ = poora bonus).",
     "placeholders": {
       "amount": "String"
     }
@@ -625,5 +628,75 @@
     "en": "You can do this after the work is done.",
     "hi": "यह काम पूरा होने के बाद कर सकते हैं।",
     "hinglish": "Yeh kaam poora hone ke baad kar sakte hain."
+  },
+  "p3BonusGet5": {
+    "en": "Get 5★ to earn the full {amount} visit bonus",
+    "hi": "पूरा {amount} आने का बोनस पाने के लिए 5★ रेटिंग पाएँ",
+    "hinglish": "Poora {amount} visit bonus paane ke liye 5★ rating paayein",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3BonusStarsRow": {
+    "en": "{stars}★ → {amount} of {max}",
+    "hi": "{stars}★ → {max} में से {amount}",
+    "hinglish": "{stars}★ → {max} mein se {amount}",
+    "placeholders": {
+      "stars": "String",
+      "amount": "String",
+      "max": "String"
+    }
+  },
+  "p3BonusAutoRow": {
+    "en": "Not rated → {amount} of {max}",
+    "hi": "रेटिंग नहीं दी → {max} में से {amount}",
+    "hinglish": "Rating nahi di → {max} mein se {amount}",
+    "placeholders": {
+      "amount": "String",
+      "max": "String"
+    }
+  },
+  "p3BonusCancelRow": {
+    "en": "You came, customer cancelled → full {amount}",
+    "hi": "आप आए, ग्राहक ने रद्द किया → पूरा {amount}",
+    "hinglish": "Aap aaye, customer ne cancel kiya → poora {amount}",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3BonusPendingRating": {
+    "en": "Waiting for rating · up to {max}",
+    "hi": "रेटिंग का इंतज़ार · {max} तक",
+    "hinglish": "Rating ka intezaar · {max} tak",
+    "placeholders": {
+      "max": "String"
+    }
+  },
+  "p3BonusAwaiting": {
+    "en": "Up to {amount} waiting for customer ratings ({n, plural, =1{1 job} other{{n} jobs}})",
+    "hi": "ग्राहक की रेटिंग का इंतज़ार: {amount} तक ({n} काम)",
+    "hinglish": "Customer rating ka intezaar: {amount} tak ({n} kaam)",
+    "placeholders": {
+      "amount": "String",
+      "n": "int"
+    }
+  },
+  "p3BonusStarsLine": {
+    "en": "Visit bonus: {stars}★ → {amount} of {max}",
+    "hi": "आने का बोनस: {stars}★ → {max} में से {amount}",
+    "hinglish": "Visit bonus: {stars}★ → {max} mein se {amount}",
+    "placeholders": {
+      "stars": "String",
+      "amount": "String",
+      "max": "String"
+    }
+  },
+  "p3BonusUpTo": {
+    "en": "up to {amount}",
+    "hi": "{amount} तक",
+    "hinglish": "{amount} tak",
+    "placeholders": {
+      "amount": "String"
+    }
   }
 }

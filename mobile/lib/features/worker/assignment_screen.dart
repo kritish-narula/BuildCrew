@@ -510,7 +510,10 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         if (bal != null)
           WorkerSplitBanner(
               price: a['price_inr'] as num, advancePct: ((bal['advance_pct'] as num?) ?? MoneyRules.advancePct).toInt(),
-              visitBonus: ((bal['visit_bonus'] as Map?)?['status'] == 'forfeited' ? 0 : ((bal['visit_bonus'] as Map?)?['amount_inr'] as num?) ?? 0))
+              // v1.1.1: "+ up to ₹20" until the job is rated, then "4★ → ₹16 of ₹20" (a forfeited bonus shows nothing)
+              visitBonus: _bonusShown(bal['visit_bonus'] as Map?),
+              bonusStars: _bonusFixed(bal['visit_bonus'] as Map?) ? (((bal['visit_bonus'] as Map)['stars'] as num?) ?? 5) : null,
+              bonusMax: (bal['visit_bonus'] as Map?)?['max_inr'] as num?)
         else
           YouGet100Banner(amount: a['price_inr'] as num),
         if (cash || job['insured'] == true) ...[const SizedBox(height: 8), MoneyTags(cash: cash, insured: job['insured'] == true)],
@@ -650,6 +653,17 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     return '${d.day}/${d.month}/${d.year}';
   }
 }
+
+/// The visit bonus amount for the split banner: the max until the job is rated (balance view `visit_bonus`), then the
+/// fixed amount; 0 when there is none or it was forfeited.
+num _bonusShown(Map? vb) {
+  if (vb == null || vb['status'] == 'forfeited') return 0;
+  final amount = (vb['amount_inr'] as num?) ?? 0;
+  return vb['basis'] == null ? ((vb['max_inr'] as num?) ?? amount) : amount;
+}
+
+/// True once the bonus amount follows a rating (customer's stars, or the 48 h auto-rating).
+bool _bonusFixed(Map? vb) => vb != null && vb['status'] != 'forfeited' && (vb['basis'] == 'rating' || vb['basis'] == 'auto');
 
 /// "Warranty re-fix" badge + what the customer reported (a free visit for a job this worker did earlier).
 class _RefixCard extends StatelessWidget {

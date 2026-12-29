@@ -40,8 +40,8 @@ List<String> billTextLines(J bill) {
     for (final l in ((bill['lines'] as List).cast<Map>()))
       '${l['kind']}: ${l['amount_paise']}',
     'Total paid: ${_rs((bill['total_paise'] as num).toInt())}',
-    if (g['type'] == 'igst') 'IGST ${g['rate_pct']}%: ${g['igst_paise']}' else ...['CGST ${(g['rate_pct'] as num) ~/ 2}%: ${g['cgst_paise']}', 'SGST ${(g['rate_pct'] as num) ~/ 2}%: ${g['sgst_paise']}'],
-    if (g['labour_gst'] is Map) 'Govt GST on work: ${bill['labour_gst_paise']}',
+    if (g['type'] == 'igst') 'IGST ${pctLabel(g['rate_pct'] as num)}%: ${g['igst_paise']}' else ...['CGST ${pctLabel((g['rate_pct'] as num) / 2)}%: ${g['cgst_paise']}', 'SGST ${pctLabel((g['rate_pct'] as num) / 2)}%: ${g['sgst_paise']}'],
+    if (g['labour_gst'] is Map) 'Govt GST on work (${pctLabel(labourGstPct(g['labour_gst'] as Map))}%): ${bill['labour_gst_paise']}',
     if (bill['direct_payment'] is Map) _directLine((bill['direct_payment'] as Map).cast<String, dynamic>()),
     if (bill['note'] != null) '${bill['note']}',
     'Verify at ${(bill['verify_url'] as String).replaceFirst('https://', '')}',
@@ -79,7 +79,9 @@ Future<Uint8List> buildBillPdf(J bill) async {
   final inclusive = gst['inclusive'] == true; // bills from before the v2 fee model: GST included in the fee
   final labourGst = (gst['labour_gst'] as Map?)?.cast<String, dynamic>();
   int n(String k) => ((bill[k] as num?) ?? 0).toInt();
-  final half = ((gst['rate_pct'] as num) / 2).toString().replaceAll(RegExp(r'\.0$'), '');
+  final half = pctLabel((gst['rate_pct'] as num) / 2);
+  final labPct = labourGstPct(labourGst); // the rate stored on the payment: 5% now (old bills 18%)
+  final labHalf = pctLabel(labPct / 2);
 
   pw.Widget t(Object? s, {double size = 10, bool bold = false, PdfColor color = _ink, pw.TextAlign? align}) =>
       pw.Text(pdfSafe(s), textAlign: align, style: pw.TextStyle(fontSize: size, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal, color: color));
@@ -184,7 +186,7 @@ Future<Uint8List> buildBillPdf(J bill) async {
           width: 250,
           child: pw.Column(children: [
             amountRow(advance ? 'Advance held for the worker' : 'Labour charges (100% to the worker)', n('labour_paise')),
-            if (n('labour_gst_paise') > 0) amountRow('Govt GST on work', n('labour_gst_paise')),
+            if (n('labour_gst_paise') > 0) amountRow('Govt GST on work (${pctLabel(labPct)}%)', n('labour_gst_paise')),
             if (inclusive)
               amountRow('Platform charges (incl. GST)', n('platform_fee_paise') + n('urgent_fee_paise'))
             else ...[
@@ -218,13 +220,13 @@ Future<Uint8List> buildBillPdf(J bill) async {
           ],
           if (labourGst != null) ...[
             pw.SizedBox(height: 8),
-            t('Govt GST on work (${labourGst['rate_pct']}%, collected by BuildCrew for the government)', bold: true, size: 10),
+            t('Govt GST on work (${pctLabel(labPct)}%, collected by BuildCrew for the government)', bold: true, size: 10),
             amountRow('Taxable value (labour)', ((labourGst['taxable_paise'] as num?) ?? 0).toInt()),
             if (igst)
-              amountRow('IGST ${labourGst['rate_pct']}%', ((labourGst['igst_paise'] as num?) ?? 0).toInt())
+              amountRow('IGST ${pctLabel(labPct)}%', ((labourGst['igst_paise'] as num?) ?? 0).toInt())
             else ...[
-              amountRow('CGST $half%', ((labourGst['cgst_paise'] as num?) ?? 0).toInt()),
-              amountRow('SGST $half%', ((labourGst['sgst_paise'] as num?) ?? 0).toInt()),
+              amountRow('CGST $labHalf%', ((labourGst['cgst_paise'] as num?) ?? 0).toInt()),
+              amountRow('SGST $labHalf%', ((labourGst['sgst_paise'] as num?) ?? 0).toInt()),
             ],
           ],
         ]),

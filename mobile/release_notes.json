@@ -1,8 +1,8 @@
 {
   "minSupportedBuild": 0,
   "notes": {
-    "en": "New way to pay for home jobs: pay only a 25% advance + visiting fee + BuildCrew fee now, and pay the rest directly to the worker after the work (UPI or cash, no extra charges). Both of you confirm the payment. Workers get their advance after confirming, plus a monthly visit bonus. The price estimate is removed — you now see the workers' real prices.",
-    "hi": "घर के काम का नया भुगतान: अभी सिर्फ़ 25% एडवांस + आने की फ़ीस + BuildCrew फ़ीस दें, बाकी काम के बाद सीधे कारीगर को (UPI या नकद, कोई अतिरिक्त चार्ज नहीं)। दोनों भुगतान की पुष्टि करेंगे। कारीगर को पुष्टि के बाद एडवांस और हर महीने आने का बोनस मिलेगा। अंदाज़ा दाम हटाया गया — अब कारीगरों के असली दाम दिखेंगे।",
-    "en_IN": "Ghar ke kaam ka naya payment: abhi sirf 25% advance + visiting fee + BuildCrew fee do, baaki kaam ke baad seedhe worker ko (UPI ya cash, koi extra charge nahi). Dono payment confirm karenge. Worker ko confirm ke baad advance aur har mahine visit bonus milega. Andaza daam hataya — ab workers ke asli daam dikhenge."
+    "en": "Lower upfront payment for home jobs: the visiting fee is now ₹20. Example: worker's price ₹100 → pay ₹84 now (₹25 advance + ₹20 visiting fee + ₹30 BuildCrew fee + ₹9 GST), ₹75 directly to the worker later. Govt GST on plumbing and carpentry work is now 5% (was shown as 18%). Workers: the monthly visit bonus is up to ₹20 per job — get 5★ to earn the full ₹20.",
+    "hi": "घर के काम पर अभी कम भुगतान: आने की फ़ीस अब ₹20 है। उदाहरण: कारीगर का दाम ₹100 → अभी ₹84 (₹25 एडवांस + ₹20 आने की फ़ीस + ₹30 BuildCrew फ़ीस + ₹9 GST), बाद में ₹75 सीधे कारीगर को। प्लंबिंग और बढ़ईगीरी के काम पर सरकारी GST अब 5% है (पहले 18% दिखता था)। कारीगर: हर काम पर ₹20 तक आने का बोनस — पूरे ₹20 के लिए 5★ रेटिंग पाएँ।",
+    "en_IN": "Ghar ke kaam par abhi kam payment: visiting fee ab ₹20 hai. Example: worker ka daam ₹100 → abhi ₹84 (₹25 advance + ₹20 visiting fee + ₹30 BuildCrew fee + ₹9 GST), baad mein ₹75 seedhe worker ko. Plumbing aur carpentry ke kaam par sarkari GST ab 5% hai (pehle 18% dikhta tha). Workers: har kaam par ₹20 tak visit bonus — poore ₹20 ke liye 5★ rating paao."
   }
 }

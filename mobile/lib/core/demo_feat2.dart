@@ -315,7 +315,7 @@ extension _DemoFeat2 on DemoApi {
     final labourLines = <Json>[];
     var visit = 0, price = 0;
     Json? direct;
-    var labour = 0, labGst = 0, labGstBase = 0, base = 0, offer = 0, feeSum = 0, feeGst = 0, urgent = 0, card = 0, discount = 0, total = 0, n = 0;
+    var labour = 0, labGst = 0, labGstBase = 0, labBp = 0, base = 0, offer = 0, feeSum = 0, feeGst = 0, urgent = 0, card = 0, discount = 0, total = 0, n = 0;
     final offerCodes = <String>{};
     Json? first;
     for (final a in asgs) {
@@ -366,6 +366,7 @@ extension _DemoFeat2 on DemoApi {
       labour += lab;
       labGst += lg;
       if (lg > 0) labGstBase += adv ? _f2P((p['labour'] as num?) ?? 0) : lab;
+      if (lg > 0) labBp = max(labBp, ((p['labour_gst_bp'] as num?) ?? MoneyRules.labourGstDefaultBp).toInt()); // rate stored on the payment
       base += _f2P((p['base_fee'] as num?) ?? (p['fee'] as num));
       offer += _f2P((p['offer'] as num?) ?? 0);
       if (p['offer_code'] != null) offerCodes.add(p['offer_code'] as String);
@@ -392,7 +393,9 @@ extension _DemoFeat2 on DemoApi {
       'cgst_paise': feeLines['cgst_paise']! + (urgentSplit['cgst_paise'] as int), 'sgst_paise': feeLines['sgst_paise']! + (urgentSplit['sgst_paise'] as int),
       'igst_paise': feeLines['igst_paise']! + (urgentSplit['igst_paise'] as int), 'base_paise': feeSum + visit + urgent, 'place_of_supply': supply,
       'labour_gst_paise': labGst,
-      'labour_gst': labGst == 0 ? null : {...MoneyRules.gstLines(labGst, igst: igst), 'rate_pct': kGstRatePct, 'taxable_paise': labGstBase},
+      'labour_gst': labGst == 0
+          ? null
+          : {...MoneyRules.gstLines(labGst, igst: igst), 'rate_pct': labBp / 100, 'rate_bp': labBp, 'taxable_paise': labGstBase},
     };
     final offerCode = offerCodes.isEmpty ? null : (offerCodes.toList()..sort()).first;
     // bill number: one per (job, worker settlement), sequence per financial year
@@ -419,7 +422,8 @@ extension _DemoFeat2 on DemoApi {
       'site_address': job['address'], 'locality': job['locality'],
       'lines': [
         ...labourLines,
-        if (labGst > 0) {'kind': 'labour_gst', 'description': 'Govt GST on work (18%)', 'amount_paise': labGst},
+        if (labGst > 0)
+          {'kind': 'labour_gst', 'description': 'Govt GST on work (${MoneyRules.rateLabel(labBp)}%)', 'amount_paise': labGst, 'rate_bp': labBp},
         {'kind': 'platform_fee', 'description': 'BuildCrew platform fee', 'sac': '998599', 'amount_paise': base},
         if (offer > 0) {'kind': 'offer', 'code': offerCode, 'description': MoneyRules.offerLabelEn[offerCode] ?? 'Offer', 'amount_paise': -offer},
         if (visit > 0) {'kind': 'visiting_fee', 'description': 'Visiting fee', 'sac': '998599', 'amount_paise': visit},
@@ -432,9 +436,14 @@ extension _DemoFeat2 on DemoApi {
       'fee_gst_paise': feeGst, 'card_charge_paise': card, 'urgent_fee_paise': urgent, 'discount_paise': discount, 'gst': gst, 'total_paise': total,
       'visiting_fee_paise': visit, 'direct_payment': direct, 'price_paise': price > 0 ? price : labour,
       'payment': {'ref': n == 1 && first != null ? 'BC-${(first['id'] as String).toUpperCase()}' : 'BC-TEAM-${jobId.toUpperCase()}', 'method': first?['method'], 'paid_at': paidAt},
-      'note': 'Labour charges are paid in full to the worker. \'Govt GST on work\' is charged only for trades notified for it when the '
-          'worker is not GST-registered; BuildCrew collects and pays it to the government. BuildCrew\'s platform fee is shown '
-          'before GST; 18% GST on it is shown separately.',
+      'note': direct != null
+          ? 'The advance is held by BuildCrew and passed on to the worker after the balance is confirmed. The balance is paid by '
+              'the customer directly to the worker and is outside this bill. \'Govt GST on work\' (on the worker\'s full price) is '
+              'charged only for trades notified for it (5% for plumbing / carpentry) when the worker is not GST-registered. '
+              'BuildCrew\'s visiting fee and platform fee are shown before GST; 18% GST on them is shown separately.'
+          : 'Labour charges are paid in full to the worker. \'Govt GST on work\' is charged only for trades notified for it when the '
+              'worker is not GST-registered (5% for plumbing / carpentry); BuildCrew collects and pays it to the government. '
+              'BuildCrew\'s platform fee is shown before GST; 18% GST on it is shown separately.',
     };
   }
 }

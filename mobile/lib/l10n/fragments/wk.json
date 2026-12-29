@@ -199,9 +199,9 @@
     "hi": "काम का पैसा कब मिलेगा?"
   },
   "wkFaqW1A": {
-    "en": "Home jobs: the customer pays BuildCrew 25% of your price before you start. When the work is done, the customer pays you the other 75% directly by UPI or cash. Tap Paisa mila when you get it and BuildCrew sends you the 25% the same day. You also earn a visit bonus, paid on the 1st of every month.",
-    "hi": "घर के काम: काम शुरू होने से पहले ग्राहक आपके दाम का 25% BuildCrew को देता है। काम पूरा होने पर बाकी 75% ग्राहक सीधे आपको UPI या नकद देता है। पैसा मिलने पर 'पैसा मिला' दबाएँ, BuildCrew उसी दिन 25% भेज देगा। आने का बोनस भी हर महीने की 1 तारीख को मिलता है।",
-    "hinglish": "Ghar ke kaam: kaam shuru hone se pehle customer aapke daam ka 25% BuildCrew ko deta hai. Kaam poora hone par baaki 75% customer seedhe aapko UPI ya cash deta hai. Paisa milne par 'Paisa mila' dabao, BuildCrew usi din 25% bhej dega. Visit bonus bhi har mahine ki 1 tareekh ko milta hai."
+    "en": "Home jobs: the customer pays BuildCrew 25% of your price before you start. When the work is done, the customer pays you the other 75% directly by UPI or cash. Tap Paisa mila when you get it and BuildCrew sends you the 25% the same day. You also earn a visit bonus of up to Rs 20 per job, based on the customer's rating (5★ = full Rs 20), paid on the 1st of every month.",
+    "hi": "घर के काम: काम शुरू होने से पहले ग्राहक आपके दाम का 25% BuildCrew को देता है। काम पूरा होने पर बाकी 75% ग्राहक सीधे आपको UPI या नकद देता है। पैसा मिलने पर 'पैसा मिला' दबाएँ, BuildCrew उसी दिन 25% भेज देगा। हर काम पर ₹20 तक आने का बोनस भी मिलता है, ग्राहक की रेटिंग के हिसाब से (5★ = पूरे ₹20), हर महीने की 1 तारीख को।",
+    "hinglish": "Ghar ke kaam: kaam shuru hone se pehle customer aapke daam ka 25% BuildCrew ko deta hai. Kaam poora hone par baaki 75% customer seedhe aapko UPI ya cash deta hai. Paisa milne par 'Paisa mila' dabao, BuildCrew usi din 25% bhej dega. Har kaam par Rs 20 tak visit bonus bhi milta hai, customer ki rating ke hisaab se (5★ = poore Rs 20), har mahine ki 1 tareekh ko."
   },
   "wkFaqW2Q": {
     "en": "What if the customer does not pay?",
@@ -294,9 +294,9 @@
     "hi": "भुगतान कैसे होता है?"
   },
   "wkFaqC1A": {
-    "en": "Home jobs: when you choose a worker you pay 25% of his price now, plus a Rs 50 visiting fee, the BuildCrew fee and GST. BuildCrew keeps the 25% safe and gives it to the worker after the work. The other 75% you pay the worker directly (UPI or cash) when the work is done. Contractor team jobs work as before.",
-    "hi": "घर के काम: कारीगर चुनने पर उसके दाम का 25% अभी, साथ में ₹50 आने की फ़ीस, BuildCrew फ़ीस और GST देते हैं। BuildCrew 25% सुरक्षित रखता है और काम के बाद कारीगर को देता है। बाकी 75% काम पूरा होने पर आप सीधे कारीगर को देते हैं (UPI या नकद)। ठेकेदार के टीम वाले काम पहले जैसे ही हैं।",
-    "hinglish": "Ghar ke kaam: worker chunne par uske daam ka 25% abhi, saath mein Rs 50 visiting fee, BuildCrew fee aur GST dete ho. BuildCrew 25% safe rakhta hai aur kaam ke baad worker ko deta hai. Baaki 75% kaam poora hone par aap seedhe worker ko dete ho (UPI ya cash). Contractor team jobs pehle jaise hi hain."
+    "en": "Home jobs: when you choose a worker you pay 25% of his price now, plus a Rs 20 visiting fee, the BuildCrew fee and GST. BuildCrew keeps the 25% safe and gives it to the worker after the work. The other 75% you pay the worker directly (UPI or cash) when the work is done. Contractor team jobs work as before.",
+    "hi": "घर के काम: कारीगर चुनने पर उसके दाम का 25% अभी, साथ में ₹20 आने की फ़ीस, BuildCrew फ़ीस और GST देते हैं। BuildCrew 25% सुरक्षित रखता है और काम के बाद कारीगर को देता है। बाकी 75% काम पूरा होने पर आप सीधे कारीगर को देते हैं (UPI या नकद)। ठेकेदार के टीम वाले काम पहले जैसे ही हैं।",
+    "hinglish": "Ghar ke kaam: worker chunne par uske daam ka 25% abhi, saath mein Rs 20 visiting fee, BuildCrew fee aur GST dete ho. BuildCrew 25% safe rakhta hai aur kaam ke baad worker ko deta hai. Baaki 75% kaam poora hone par aap seedhe worker ko dete ho (UPI ya cash). Contractor team jobs pehle jaise hi hain."
   },
   "wkFaqC2Q": {
     "en": "When is the worker paid?",
@@ -359,9 +359,9 @@
     "hi": "फ़ीस कितनी है?"
   },
   "wkFaqC8A": {
-    "en": "Home jobs: a Rs 50 visiting fee and a small BuildCrew fee (Rs 30 in most cities), with 18% GST on these fees. Some trades also have Govt GST on the work. The worker's price itself has no BuildCrew charge. No hidden charges.",
-    "hi": "घर के काम: ₹50 आने की फ़ीस और छोटी BuildCrew फ़ीस (ज़्यादातर शहरों में ₹30), इन फ़ीस पर 18% GST। कुछ कामों पर सरकारी GST भी। कारीगर के दाम पर BuildCrew का कोई चार्ज नहीं। कोई छिपा खर्च नहीं।",
-    "hinglish": "Ghar ke kaam: Rs 50 visiting fee aur chhoti BuildCrew fee (zyada shehron mein Rs 30), in fees par 18% GST. Kuch kaamon par sarkari GST bhi. Worker ke daam par BuildCrew ka koi charge nahi. Koi chhupe charges nahi."
+    "en": "Home jobs: a Rs 20 visiting fee and a small BuildCrew fee (Rs 30 in most cities), with 18% GST on these fees. Some trades (plumbing, carpentry) also have 5% Govt GST on the work. The worker's price itself has no BuildCrew charge. No hidden charges.",
+    "hi": "घर के काम: ₹20 आने की फ़ीस और छोटी BuildCrew फ़ीस (ज़्यादातर शहरों में ₹30), इन फ़ीस पर 18% GST। कुछ कामों (प्लंबिंग, बढ़ईगीरी) पर 5% सरकारी GST भी। कारीगर के दाम पर BuildCrew का कोई चार्ज नहीं। कोई छिपा खर्च नहीं।",
+    "hinglish": "Ghar ke kaam: Rs 20 visiting fee aur chhoti BuildCrew fee (zyada shehron mein Rs 30), in fees par 18% GST. Kuch kaamon (plumbing, carpentry) par 5% sarkari GST bhi. Worker ke daam par BuildCrew ka koi charge nahi. Koi chhupe charges nahi."
   },
   "wkFaqC9Q": {
     "en": "How can I stay safe?",

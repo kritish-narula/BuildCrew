@@ -227,7 +227,7 @@ class _FindingWorkerScreenState extends State<FindingWorkerScreen> with SingleTi
           ],
           if (job?['advance_pct'] != null) ...[
             const SizedBox(height: 12),
-            HowYouPayCard(visitingFee: (job?['visiting_fee_inr'] as num?) ?? 50, advancePct: (job?['advance_pct'] as num).toInt()),
+            HowYouPayCard(visitingFee: (job?['visiting_fee_inr'] as num?) ?? 20, advancePct: (job?['advance_pct'] as num).toInt()),
           ],
           if (job?['urgent'] == true) ...[
             const SizedBox(height: 10),

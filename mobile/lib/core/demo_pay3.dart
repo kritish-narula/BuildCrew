@@ -7,8 +7,10 @@ part of 'demo_api.dart';
 ///    cash) and the worker answers "Paisa mila" (advance released) / "Nahi mila" (balance dispute, advance stays held);
 ///  * customer said "paid", worker silent 48 h -> advance released anyway; work done, not paid after 24 h -> one reminder;
 ///  * 2+ open balance disputes block new job posts;
-///  * visit bonus: Rs 30 of the visiting fee is the worker's, earned once the balance is confirmed (or the customer cancels
-///    after he arrived), forfeited by a re-fix / lost dispute / no-show / worker cancelling, paid monthly (1st, IST).
+///  * visit bonus (v1.1.1): up to Rs 20 (= the visiting fee) x the customer's stars / 5 (5* Rs 20, 4* Rs 16, 3* Rs 12; unrated
+///    after 48 h = the neutral auto-rating at MoneyRules.visitBonusAutoStars; customer cancels after he arrived = full Rs 20),
+///    earned once the balance is confirmed (or that cancel), forfeited by a re-fix / lost dispute / no-show / worker
+///    cancelling, paid monthly (1st, IST) once the rating is final. Bonus keys: amount, max (PAISE), stars, basis.
 /// Payment row keys (rupees): scheme, advance, balance, visiting_fee + bal_marked_at, bal_method, bal_utr, bal_answer,
 /// bal_answered_at, bal_reminded_at, bal_dispute_id, advance_outcome. Bonuses: d['money']['bonuses'] (amount in PAISE).
 extension _DemoPay3 on DemoApi {
@@ -35,16 +37,59 @@ extension _DemoPay3 on DemoApi {
     final amount = min(MoneyRules.visitBonus(_mJobCity(d, job)), MoneyRules.paise((p['visiting_fee'] as num?) ?? 0));
     if (amount <= 0) return;
     _p3Bonuses(d).add(<String, dynamic>{'id': _id('vb'), 'assignment_id': a['id'], 'worker_id': a['worker_id'], 'amount': amount,
+      'max': amount, 'stars': null, 'basis': null,
       'status': 'pending', 'reason': null, 'month': null, 'earned_at': null, 'created_at': _now(), 'payout_id': null});
   }
 
-  void _p3BonusEarn(Json d, String aid) {
+  int _p3BonusMax(Map b) => (b['max'] as int?) ?? (b['amount'] as int);
+
+  /// The job's rating is final: amount = max x stars / 5 (mirror of bonus.set_stars). basis rating | auto.
+  /// A real rating replaces an auto one while unpaid; cancel / legacy amounts never change.
+  void _p3BonusStars(Json d, String aid, num? stars, String basis) {
+    final b = _p3BonusOf(d, aid);
+    if (b == null || b['status'] == 'paid' || b['basis'] == 'cancel' || b['basis'] == 'legacy' || (basis == 'auto' && b['basis'] == 'rating')) return;
+    final st = (basis == 'auto' || stars == null) ? MoneyRules.visitBonusAutoStars : stars.toDouble();
+    b['basis'] = (basis == 'auto' || stars == null) ? 'auto' : 'rating';
+    b['stars'] = double.parse(st.toStringAsFixed(2));
+    b['amount'] = MoneyRules.bonusByStars(_p3BonusMax(b), st);
+  }
+
+  /// Lazy (mirror of bonus.finalize): an unrated bonus takes the job's rating, or the auto stars after 48 h of silence.
+  void _p3BonusFinalize(Json d, Map b, DateTime now) {
+    if (b['basis'] != null || b['status'] == 'paid') return;
+    final aid = b['assignment_id'] as String;
+    final r = (d['ratings'] as List).cast<Map>().where((r) => r['assignment_id'] == aid && r['direction'] == 'customer_to_worker').firstOrNull;
+    if (r != null) {
+      _p3BonusStars(d, aid, r['is_auto'] == true ? null : r['overall'] as num, r['is_auto'] == true ? 'auto' : 'rating');
+      return;
+    }
+    final a = _t(d, 'assignments')[aid] as Map?;
+    final done = a == null ? null : _at(a['completed_at']);
+    if (done != null && !now.isBefore(done.add(const Duration(hours: 48)))) _p3BonusStars(d, aid, null, 'auto');
+  }
+
+  void _p3BonusFinalizeAll(Json d, [DateTime? at]) {
+    final now = at ?? DateTime.now();
+    for (final b in _p3Bonuses(d).cast<Map>().where((b) => b['basis'] == null && (b['status'] == 'pending' || b['status'] == 'earned')).toList()) {
+      _p3BonusFinalize(d, b, now);
+    }
+  }
+
+  /// full: the customer cancelled after the worker arrived - nothing to rate, the full max.
+  void _p3BonusEarn(Json d, String aid, {bool full = false}) {
     final b = _p3BonusOf(d, aid);
     if (b == null || b['status'] != 'pending') return;
     b['status'] = 'earned';
     b['earned_at'] = _now();
     b['month'] = MoneyRules.monthOf(DateTime.now());
     b['reason'] = null;
+    if (full) {
+      b['basis'] = 'cancel';
+      b['stars'] = null;
+      b['amount'] = _p3BonusMax(b);
+    } else {
+      _p3BonusFinalize(d, b, DateTime.now());
+    }
   }
 
   void _p3BonusForfeit(Json d, String aid, String reason) {
@@ -59,12 +104,14 @@ extension _DemoPay3 on DemoApi {
   List<Map> _p3DueBonuses(Json d, [DateTime? at]) {
     final cur = MoneyRules.monthOf(at ?? DateTime.now());
     return _p3Bonuses(d).cast<Map>()
-        .where((b) => b['status'] == 'earned' && b['payout_id'] == null && b['month'] is String && (b['month'] as String).compareTo(cur) < 0)
+        .where((b) => b['status'] == 'earned' && b['payout_id'] == null && b['basis'] != null && b['month'] is String &&
+            (b['month'] as String).compareTo(cur) < 0)
         .toList();
   }
 
   /// Pays every earned bonus of an EARLIER IST month: one credit (+ UPI payout when possible) per worker. Idempotent.
   Json _p3RunMonthly(Json d, [DateTime? at]) {
+    _p3BonusFinalizeAll(d, at);
     final rows = _p3DueBonuses(d, at);
     final byWorker = <String, List<Map>>{};
     for (final b in rows) {
@@ -106,6 +153,7 @@ extension _DemoPay3 on DemoApi {
     final j = a == null ? null : _t(d, 'jobs')[a['job_id']] as Map?;
     return {'id': b['id'], 'job_id': j?['id'], 'locality': j?['locality'], 'customer_name': j == null ? null : _p3First(d, j['customer_id'] as String?),
       'amount_inr': MoneyRules.inr(b['amount'] as int), 'status': b['status'], 'reason': b['reason'], 'month': b['month'],
+      'max_inr': MoneyRules.inr(_p3BonusMax(b)), 'stars': b['stars'], 'basis': b['basis'], 'rated': b['basis'] != null,
       'date': ((b['earned_at'] ?? b['created_at']) as String).substring(0, 10),
       'pay_on': b['status'] == 'earned' && b['month'] is String ? _p3Iso(MoneyRules.bonusPayDate(b['month'] as String)) : null};
   }
@@ -114,9 +162,13 @@ extension _DemoPay3 on DemoApi {
     final cur = MoneyRules.monthOf(DateTime.now());
     final rows = _p3Bonuses(d).cast<Map>().where((b) => b['worker_id'] == wid).toList()
       ..sort((x, y) => (y['created_at'] as String).compareTo(x['created_at'] as String));
+    for (final b in rows) {
+      _p3BonusFinalize(d, b, DateTime.now()); // lazy: a rating given / 48 h passed fixes the amount
+    }
     final earned = rows.where((b) => b['status'] == 'earned').toList();
     final pending = rows.where((b) => b['status'] == 'pending').toList();
-    final month = earned.where((b) => b['month'] == cur).toList();
+    final month = earned.where((b) => b['month'] == cur && b['basis'] != null).toList();
+    final awaiting = earned.where((b) => b['basis'] == null).toList();
     int sum(Iterable<Map> xs) => xs.fold<int>(0, (s, b) => s + (b['amount'] as int));
     final hist = <String, Json>{};
     for (final b in rows.where((b) => b['status'] == 'paid')) {
@@ -127,6 +179,9 @@ extension _DemoPay3 on DemoApi {
     }
     return {'month': cur, 'pay_on': _p3Iso(MoneyRules.bonusPayDate(cur)), 'this_month_inr': MoneyRules.inr(sum(month)), 'this_month_jobs': month.length,
       'earned_unpaid_inr': MoneyRules.inr(sum(earned)), 'pending_inr': MoneyRules.inr(sum(pending)), 'pending_jobs': pending.length,
+      'awaiting_rating_jobs': awaiting.length,
+      'awaiting_rating_up_to_inr': MoneyRules.inr(awaiting.fold<int>(0, (s, b) => s + _p3BonusMax(b))),
+      'max_per_job_inr': MoneyRules.inr(MoneyRules.visitBonus(null)), 'rating_based': true,
       'jobs': [for (final b in rows.take(30)) _p3BonusRow(d, b)],
       'payouts': (hist.values.toList()..sort((x, y) => (y['month'] as String).compareTo(x['month'] as String)))};
   }
@@ -172,6 +227,7 @@ extension _DemoPay3 on DemoApi {
       out['visit_bonus'] = b == null
           ? null
           : {'amount_inr': MoneyRules.inr(b['amount'] as int), 'status': b['status'], 'reason': b['reason'],
+              'max_inr': MoneyRules.inr(_p3BonusMax(b)), 'stars': b['stars'], 'basis': b['basis'], 'rated': b['basis'] != null,
               'pay_on': b['month'] is String ? _p3Iso(MoneyRules.bonusPayDate(b['month'] as String)) : null};
     }
     return out;
@@ -251,6 +307,7 @@ extension _DemoPay3 on DemoApi {
     for (final a in _all(d, 'assignments').toList()) {
       _p3Tick(d, a, now);
     }
+    _p3BonusFinalizeAll(d, now); // v1.1.1: unrated jobs silent 48 h -> bonus at the auto-rating stars
     if (_p3DueBonuses(d).isNotEmpty) _p3RunMonthly(d);
   }
 
@@ -276,10 +333,10 @@ extension _DemoPay3 on DemoApi {
     if (job['kind'] == 'team') return null;
     final cust = _user(d, job['customer_id'] as String);
     final trades = [for (final it in job['items'] as List) (it as Map)['trade'] as String];
-    final labGst = MoneyRules.gstOnLabour(trades, workerHasGstin: validGstin(_mWorkerGstin(d, bid['worker_id'] as String)));
+    final labGst = MoneyRules.labourGstBp(trades, workerHasGstin: validGstin(_mWorkerGstin(d, bid['worker_id'] as String)));
     final base = MoneyRules.baseFee(1, _mJobCity(d, job));
     final (code, offer) = _mBestOffer(d, cust, job, base);
-    final f = MoneyRules.compute(MoneyRules.paise(bid['price'] as num), city: _mJobCity(d, job), labourGst: labGst, offerPaise: offer,
+    final f = MoneyRules.compute(MoneyRules.paise(bid['price'] as num), city: _mJobCity(d, job), labourGstBp: labGst, offerPaise: offer,
         offerCode: code, urgentFeePaise: _urgentLive(job) ? DemoApi.urgentFee * 100 : 0, advancePct: MoneyRules.advancePct);
     return {'now_inr': MoneyRules.inr(f.totalPaise), 'later_inr': MoneyRules.inr(f.balancePaise), 'advance_inr': MoneyRules.inr(f.advancePaise),
       'price_inr': bid['price'], 'advance_pct': MoneyRules.advancePct};
@@ -309,7 +366,7 @@ extension _DemoPay3 on DemoApi {
     _row(d, 'bids', a['bid_id'] as String)['status'] = 'withdrawn';
     _event(a, 'released', 'customer', reasons: ['cancelled_after_arrival']);
     j['status'] = 'cancelled';
-    _p3BonusEarn(d, a['id'] as String);
+    _p3BonusEarn(d, a['id'] as String, full: true); // he travelled, nothing to rate: the full max bonus
     _notify(d, a['worker_id'] as String?, 'visit_cancelled', jobId: j['id'] as String?, assignmentId: a['id'] as String?,
         title: 'Customer cancelled after you came', text: 'You still get the visit bonus at month end.',
         titleHi: 'आपके आने के बाद ग्राहक ने काम रद्द किया', textHi: 'महीने के अंत में आने का बोनस फिर भी मिलेगा।');

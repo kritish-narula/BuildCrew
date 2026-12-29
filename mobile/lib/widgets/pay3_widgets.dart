@@ -79,7 +79,7 @@ class QuoteSplitLine extends StatelessWidget {
 
 /// Post-a-job review step: how paying works, without any price guess (the workers send their price).
 class HowYouPayCard extends StatelessWidget {
-  const HowYouPayCard({super.key, this.visitingFee = 50, this.advancePct = MoneyRules.advancePct});
+  const HowYouPayCard({super.key, this.visitingFee = 20, this.advancePct = MoneyRules.advancePct});
   final num visitingFee;
   final int advancePct;
   @override
@@ -382,12 +382,17 @@ class WorkerBalancePrompt extends StatelessWidget {
 }
 
 /// Worker job detail / quote screen: "You get 100% = ₹100: ₹25 from BuildCrew after you confirm payment + ₹75 directly
-/// from the customer" (+ the visit bonus line). Without a [price] (before quoting) it explains the split in percent.
+/// from the customer" (+ the visit bonus line: "+ up to ₹20 visit bonus (depends on your rating)", or once the job is
+/// rated "Visit bonus: 4★ → ₹16 of ₹20"). Without a [price] (before quoting) it explains the split in percent.
 class WorkerSplitBanner extends StatelessWidget {
-  const WorkerSplitBanner({super.key, this.price, this.advancePct = MoneyRules.advancePct, this.visitBonus = 0});
+  const WorkerSplitBanner({super.key, this.price, this.advancePct = MoneyRules.advancePct, this.visitBonus = 0, this.bonusStars, this.bonusMax});
   final num? price;
   final int advancePct;
+
+  /// The MAX visit bonus (before the rating), or the fixed amount once [bonusStars] is known.
   final num visitBonus;
+  final num? bonusStars;
+  final num? bonusMax;
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -408,7 +413,8 @@ class WorkerSplitBanner extends StatelessWidget {
                 style: context.tt.bodyMedium!.copyWith(color: BC.ink, height: 1.35)),
             if (visitBonus > 0) ...[
               const SizedBox(height: 4),
-              Text(l.p3VisitBonusPlus(inr(visitBonus)), style: context.tt.bodyMedium!.copyWith(color: BC.money, fontWeight: FontWeight.w700)),
+              Text(bonusStars == null ? l.p3VisitBonusPlus(inr(visitBonus)) : l.p3BonusStarsLine(starsLabel(bonusStars!), inr(visitBonus), inr(bonusMax ?? visitBonus)),
+                  key: const ValueKey('visitBonusPlus'), style: context.tt.bodyMedium!.copyWith(color: BC.money, fontWeight: FontWeight.w700)),
             ],
           ]),
         ),
@@ -540,6 +546,24 @@ String _bonusReason(L l, String? r) => switch (r) {
       _ => l.p3ReasonDispute,
     };
 
+/// 4 -> '4', 4.5 -> '4.5', 4.25 -> '4.25' (stars on the visit bonus rows).
+String starsLabel(num s) => s == s.roundToDouble() ? s.round().toString() : s.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
+
+/// One visit bonus row's rating line: "4★ → ₹16 of ₹20" | "Not rated → ₹20 of ₹20" | "You came, customer cancelled → full ₹20" |
+/// "Waiting for rating · up to ₹20". Null for flat (pre-v1.1.1) rows and forfeited / old-server rows without the fields.
+String? bonusRatingLine(L l, Json j) {
+  final max = (j['max_inr'] as num?) ?? (j['amount_inr'] as num?) ?? 0;
+  final amount = (j['amount_inr'] as num?) ?? 0;
+  if (!j.containsKey('basis')) return null;
+  return switch (j['basis']) {
+    'rating' => l.p3BonusStarsRow(starsLabel((j['stars'] as num?) ?? 0), inr(amount), inr(max)),
+    'auto' => l.p3BonusAutoRow(inr(amount), inr(max)),
+    'cancel' => l.p3BonusCancelRow(inr(amount)),
+    null when j['status'] == 'pending' || j['status'] == 'earned' => l.p3BonusPendingRating(inr(max)),
+    _ => null,
+  };
+}
+
 String _payDay(String? iso) {
   final d = DateTime.tryParse(iso ?? '');
   return d == null ? (iso ?? '') : fmtDate('d MMM', d);
@@ -558,6 +582,9 @@ class VisitBonusCard extends StatelessWidget {
     final n = ((bonus['this_month_jobs'] as num?) ?? 0).toInt();
     final pending = (bonus['pending_inr'] as num?) ?? 0;
     final pendingN = ((bonus['pending_jobs'] as num?) ?? 0).toInt();
+    final awaiting = (bonus['awaiting_rating_up_to_inr'] as num?) ?? 0;
+    final awaitingN = ((bonus['awaiting_rating_jobs'] as num?) ?? 0).toInt();
+    final maxPer = (bonus['max_per_job_inr'] as num?) ?? MoneyRules.inr(MoneyRules.visitBonus(null));
     final payOn = _payDay(bonus['pay_on'] as String?);
     final jobs = ((bonus['jobs'] as List?) ?? const []).cast<Json>();
     final payouts = ((bonus['payouts'] as List?) ?? const []).cast<Json>();
@@ -569,6 +596,17 @@ class VisitBonusCard extends StatelessWidget {
         const SizedBox(height: 2),
         Text(l.p3BonusWaiting(inr(pending), pendingN), style: context.tt.bodyMedium!.copyWith(color: BC.pendingInk, height: 1.3)),
       ],
+      if (awaitingN > 0) ...[
+        const SizedBox(height: 2),
+        Text(l.p3BonusAwaiting(inr(awaiting), awaitingN), key: const ValueKey('bonusAwaitingRating'),
+            style: context.tt.bodyMedium!.copyWith(color: BC.pendingInk, height: 1.3)),
+      ],
+      const SizedBox(height: 4),
+      Row(key: const ValueKey('bonusGet5'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.star_rounded, color: BC.money, size: 18),
+        const SizedBox(width: 4),
+        Expanded(child: Text(l.p3BonusGet5(inr(maxPer)), style: context.tt.bodyMedium!.copyWith(color: BC.money, fontWeight: FontWeight.w700, height: 1.3))),
+      ]),
     ]);
     if (compact) {
       return Row(key: const ValueKey('visitBonusLine'), crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -584,13 +622,13 @@ class VisitBonusCard extends StatelessWidget {
           const IconBadge(Icons.card_giftcard_rounded, color: BC.money, size: 40),
           const SizedBox(width: 10),
           Expanded(child: Text(l.p3BonusTitle, style: context.tt.titleLarge)),
-          InfoTip(title: l.p3BonusTitle, text: l.p3BonusInfo),
+          InfoTip(title: l.p3BonusTitle, text: l.p3BonusInfo(inr(maxPer))),
         ]),
         const SizedBox(height: 10),
         head,
         if (jobs.isEmpty) ...[
           const SizedBox(height: 10),
-          Text(l.p3BonusEmpty(inr(30)), style: context.tt.bodyMedium!.copyWith(color: BC.inkSoft)),
+          Text(l.p3BonusEmpty(inr(maxPer)), style: context.tt.bodyMedium!.copyWith(color: BC.inkSoft)),
         ],
         for (final j in jobs.take(8)) ...[
           const Divider(height: 18),
@@ -600,11 +638,16 @@ class VisitBonusCard extends StatelessWidget {
                 Text('${j['locality'] ?? ''}${(j['customer_name'] as String?)?.isNotEmpty == true ? ' · ${j['customer_name']}' : ''}',
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 Text(_payDay(j['date'] as String?), style: BC.caption),
+                if (bonusRatingLine(l, j) case final line?)
+                  Text(line, style: context.tt.bodyMedium!.copyWith(color: j['basis'] == null ? BC.pendingInk : BC.money, fontWeight: FontWeight.w600, height: 1.3)),
               ]),
             ),
             const SizedBox(width: 8),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(inr((j['amount_inr'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: BC.tabular)),
+              Text(j.containsKey('basis') && j['basis'] == null && j['status'] != 'forfeited'
+                      ? l.p3BonusUpTo(inr((j['max_inr'] as num?) ?? (j['amount_inr'] as num?) ?? 0))
+                      : inr((j['amount_inr'] as num?) ?? 0),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: BC.tabular)),
               StatusPill(
                 label: j['status'] == 'forfeited' ? '${_bonusStatus(l, j['status'] as String?)} · ${_bonusReason(l, j['reason'] as String?)}' : _bonusStatus(l, j['status'] as String?),
                 color: switch (j['status']) { 'earned' || 'paid' => BC.money, 'forfeited' => BC.danger, _ => BC.pendingInk },

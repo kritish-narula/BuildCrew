@@ -240,10 +240,10 @@ void main() {
       final pay = await api.payJob(jobId, 'upi');
       expect(pay['escrow_state'], 'held');
       expect(pay['method'], 'upi');
-      // payment v3 (homeowner job): 25% advance 3750 + Rs 50 visiting fee + Rs 30 fee + 18% GST on both fees (mason: no
+      // payment v3 (homeowner job): 25% advance 3750 + Rs 20 visiting fee + Rs 30 fee + 18% GST on both fees (mason: no
       // Govt GST on work). The other Rs 11,250 is paid directly to the worker after the work.
-      expect(pay['amount_inr'], 3844.4);
-      expect(pay['platform_fee_inr'], 80);
+      expect(pay['amount_inr'], 3809);
+      expect(pay['platform_fee_inr'], 50);
       expect(pay['worker_payout_inr'], 3750);
       expect(pay['scheme'], 'advance');
       expect(pay['balance_inr'], 11250);
@@ -347,8 +347,8 @@ void main() {
       final payments = await api.payments();
       final rec = payments.firstWhere((p) => p['job_id'] == jobId);
       expect(rec['escrow_state'], 'released');
-      expect(rec['amount_inr'], 3844.4);
-      expect(rec['platform_fee_inr'], 80);
+      expect(rec['amount_inr'], 3809);
+      expect(rec['platform_fee_inr'], 50);
       expect(rec['worker_payout_inr'], 3750);
       expect(rec['ref'], pay['ref']);
       expect(rec['method'], 'upi');
@@ -692,11 +692,11 @@ void main() {
       final h = await hire();
       expect(await escrow(h.jobId), 'held');
       final out = await api.cancelJob(h.jobId);
-      expect(out['refunded_inr'], 3844.4);
+      expect(out['refunded_inr'], 3809);
       expect((await api.customerJob(h.jobId))['status'], 'cancelled');
       final rec = (await api.payments()).firstWhere((p) => p['job_id'] == h.jobId);
       expect(rec['escrow_state'], 'refunded');
-      expect(rec['refund_inr'], 3844.4);
+      expect(rec['refund_inr'], 3809);
       expect(rec['worker_payout_inr'], 0);
       expect((await api.cancelJob(h.jobId))['status'], 'cancelled', reason: 'double tap');
     });
@@ -716,12 +716,12 @@ void main() {
       await expectLater(api.reopenJob(h.jobId), _apiError('err.job_started'));
       await expectLater(api.reportNoShow(h.jobId), _apiError('err.job_started'));
       final out = await api.cancelJob(h.jobId);
-      expect(out, {'status': 'cancelled', 'refunded_inr': 3750, 'kept_inr': 94.4}); // visiting + platform fee + GST kept
+      expect(out, {'status': 'cancelled', 'refunded_inr': 3750, 'kept_inr': 59}); // visiting + platform fee + GST kept
       final rec = (await api.payments()).firstWhere((p) => p['job_id'] == h.jobId);
       expect(rec['escrow_state'], 'split');
       expect(rec['worker_payout_inr'], 0);
       final bill = await api.jobBill(h.jobId);
-      expect(bill['total_paise'], 9440, reason: 'the customer still gets a bill for the fees kept');
+      expect(bill['total_paise'], 5900, reason: 'the customer still gets a bill for the fees kept');
       // once the worker said "finished" the customer must report a problem instead
       final f = await hire();
       await done(_ramesh, f.aid);
@@ -732,7 +732,7 @@ void main() {
       final h = await hire(rival: _sunil);
       final out = await api.reopenJob(h.jobId);
       expect(out['status'], 'bidding');
-      expect(out['refunded_inr'], 3844.4);
+      expect(out['refunded_inr'], 3809);
       expect((await api.reopenJob(h.jobId))['status'], 'bidding', reason: 'double tap');
       final j = await api.customerJob(h.jobId);
       expect(j['assignment'], isNull);
@@ -756,7 +756,7 @@ void main() {
       await signInAs(_ramesh);
       final before = (await api.workerProfile())['strikes'] as int;
       final out = await api.withdrawHire(h.aid);
-      expect(out['refunded_inr'], 3844.4);
+      expect(out['refunded_inr'], 3809);
       expect((await api.workerProfile())['strikes'], before + 1);
       expect((await api.assignments()).any((x) => x['id'] == h.aid), false);
       await api.withdrawHire(h.aid); // idempotent, no second strike
@@ -780,7 +780,7 @@ void main() {
       await api.demoSkipTime(h.jobId, const Duration(hours: 2));
       expect((await asg(h.jobId))['can_report_no_show'], true);
       final out = await api.reportNoShow(h.jobId);
-      expect(out['refunded_inr'], 3844.4);
+      expect(out['refunded_inr'], 3809);
       expect(['open', 'bidding'].contains(out['status']), true);
       await expectLater(api.reportNoShow(h.jobId), _apiError('err.hire_cancelled'));
       await signInAs(_ramesh);

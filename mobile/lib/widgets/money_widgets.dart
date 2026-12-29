@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/money.dart';
 import '../core/theme.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'common.dart';
@@ -175,7 +176,7 @@ List<Widget> feeLines(L l, Json p, {required bool card, Color color = BC.ink}) {
     // payment v3 (homeowner job): only the advance goes through BuildCrew; the balance is paid directly (PayLaterBox)
     return [
       FeeLine(l.p3AdvanceLine('${(p['advance_pct'] as num?)?.toInt() ?? 25}'), n('advance_inr'), color: color),
-      if (n('labour_gst_inr') > 0) FeeLine(l.mGovtGstOnWork, n('labour_gst_inr'), color: color),
+      if (n('labour_gst_inr') > 0) FeeLine(l.mGovtGstOnWork(MoneyRules.labourGstRateOf(p)), n('labour_gst_inr'), color: color),
       FeeLine(l.p3VisitingFee, n('visiting_fee_inr'), color: color),
       FeeLine(l.mPlatformFee, base, color: color),
       if (n('offer_discount_inr') > 0) FeeLine(offerLabel(l, p['offer_code'] as String?), n('offer_discount_inr'), negative: true, color: color),
@@ -187,7 +188,7 @@ List<Widget> feeLines(L l, Json p, {required bool card, Color color = BC.ink}) {
   }
   return [
     FeeLine(l.mWorkerPrice, labour, color: color),
-    if (n('labour_gst_inr') > 0) FeeLine(l.mGovtGstOnWork, n('labour_gst_inr'), color: color),
+    if (n('labour_gst_inr') > 0) FeeLine(l.mGovtGstOnWork(MoneyRules.labourGstRateOf(p)), n('labour_gst_inr'), color: color),
     FeeLine(l.mPlatformFee, base, color: color),
     if (n('offer_discount_inr') > 0) FeeLine(offerLabel(l, p['offer_code'] as String?), n('offer_discount_inr'), negative: true, color: color),
     if (n('fee_gst_inr') > 0) FeeLine(l.mFeeGst, n('fee_gst_inr'), color: color),

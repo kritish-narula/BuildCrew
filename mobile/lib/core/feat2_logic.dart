@@ -157,8 +157,21 @@ String referralMessage({required String code, required String role}) {
 }
 
 // ================================================================== GST bills (amounts in PAISE)
-const kGstRatePct = 18;
+const kGstRatePct = 18; // GST on BuildCrew's own fees (platform fee + visiting fee)
 const kPlatformStateCode = '27';
+
+/// 5 -> '5', 2.5 -> '2.5', 18.0 -> '18' (bill / PDF labels).
+String pctLabel(num pct) {
+  if (pct == pct.roundToDouble()) return pct.round().toString();
+  return pct.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
+}
+
+/// The "Govt GST on work" rate of a bill's `gst.labour_gst` block, in % ('5'); old bills without `rate_bp` use `rate_pct`.
+num labourGstPct(Map? labourGst) {
+  if (labourGst == null) return 0;
+  final bp = labourGst['rate_bp'] as num?;
+  return bp != null ? bp / 100 : ((labourGst['rate_pct'] as num?) ?? 0);
+}
 
 final _gstinRe = RegExp(r'^(0[1-9]|[1-2]\d|3[0-8])[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$');
 

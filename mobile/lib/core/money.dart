@@ -5,28 +5,29 @@
 //  * The worker keeps 100% of his price (no commission).
 //  * Platform fee per worker = fee_per_worker + fee_per_day x max(days - 1, 0), from the job's city row. GST-EXCLUSIVE:
 //    18% GST is added on top.
-//  * "Govt GST on work": 18% on the labour of a gst_on_labour trade (plumber, carpenter - pending CA confirmation),
-//    unless the worker has a GSTIN.
+//  * "Govt GST on work": the trade's rate (labour_gst_bp, default 500 = 5%: 2.5% CGST + 2.5% SGST or 5% IGST; CGST s.9(5)
+//    house-keeping services such as plumbing / carpentry via an ECO) on the labour of a gst_on_labour trade (plumber,
+//    carpenter - pending CA confirmation), unless the worker has a GSTIN. GST on BuildCrew's own fees stays 18%.
 //  * Card payments add 2% "Payment charges"; UPI adds nothing.
 //  * Launch offers: first booking (fee waived up to Rs 50 per booking), second booking (Rs 25 off within 30 days of
 //    the first), contractor trial (7 days of free team fees). Never stacked with a referral: the larger one applies.
 //
 // Payment v3 ("25% advance", single / homeowner jobs; pass advancePct):
-//  * Pay now online = 25% of the worker's price (held for him) + visiting fee Rs 50 + platform fee + 18% GST on both fees
-//    (+ Govt GST on work on the FULL price) + urgent - referral (<= advance) + card charge (2% of the pay-now amount).
+//  * Pay now online = 25% of the worker's price (held for him) + visiting fee Rs 20 + platform fee + 18% GST on both fees
+//    (+ Govt GST on work, 5%, on the FULL price) + urgent - referral (<= advance) + card charge (2% of the pay-now amount).
 //  * Pay later = the other 75%, paid DIRECTLY to the worker (UPI / cash) after the work. Offers never touch the visiting fee.
-//  * Rs 30 of each visiting fee is the worker's visit bonus, paid monthly (the customer's bill does not change).
-//  Example: P = Rs 100, fee Rs 30: 25 + 50 + 30 + 14.40 = Rs 119.40 now, Rs 75 later.
+//  * Visit bonus: up to Rs 20 per job (= the visiting fee) x the customer's stars / 5, paid monthly (bill unchanged).
+//  Example: P = Rs 100, fee Rs 30: 25 + 20 + 30 + 9 = Rs 84 now, Rs 75 later. Flagged trade: + Rs 5 (5% of 100) = Rs 89.
 
 class CityRow {
   const CityRow(this.key, this.displayName, this.stateCode, this.feePerWorkerPaise, this.feePerDayPaise, this.minUnskilled,
-      this.minSemiSkilled, this.minSkilled, [this.note, this.visitingFeePaise = 5000, this.visitBonusPaise = 3000]);
+      this.minSemiSkilled, this.minSkilled, [this.note, this.visitingFeePaise = 2000, this.visitBonusPaise = 2000]);
   final String key, displayName;
   final String? stateCode;
   final int feePerWorkerPaise, feePerDayPaise;
   final int minUnskilled, minSemiSkilled, minSkilled; // rupees per 8-hour day
   final String? note;
-  final int visitingFeePaise, visitBonusPaise; // payment v3 (single jobs); the bonus is the worker's share, paid monthly
+  final int visitingFeePaise, visitBonusPaise; // payment v3 (single jobs); the bonus is the worker's MAX share (x stars/5), monthly
 
   bool get placeholder => (note ?? '').toLowerCase().contains('placeholder');
 
@@ -39,6 +40,8 @@ class CityRow {
         'min_wage': {'unskilled': minUnskilled, 'semi_skilled': minSemiSkilled, 'skilled': minSkilled},
         'note': note, 'placeholder': placeholder, 'gst_rate_pct': MoneyRules.gstRatePct, 'fee_gst_exclusive': true,
         'card_charge_pct': MoneyRules.cardChargePct, 'trade_gst_on_labour': MoneyRules.tradeGstOnLabour,
+        'trade_labour_gst_bp': {for (final t in MoneyRules.tradeGstOnLabour.keys) t: MoneyRules.tradeGstBp(t)},
+        'labour_gst_bp': MoneyRules.labourGstDefaultBp,
       };
 }
 
@@ -46,12 +49,13 @@ class FeeBreakdown {
   const FeeBreakdown({
     required this.labourPaise, required this.days, required this.baseFeePaise, required this.offerPaise, required this.offerCode,
     required this.feeGstPaise, required this.labourGstPaise, required this.urgentFeePaise, required this.referralPaise,
-    required this.cardChargePaise, this.advancePaise = 0, this.visitingFeePaise = 0, this.scheme = 'full',
+    required this.cardChargePaise, this.advancePaise = 0, this.visitingFeePaise = 0, this.scheme = 'full', this.labourGstBp = 0,
   });
   final int labourPaise, days, baseFeePaise, offerPaise, feeGstPaise, labourGstPaise, urgentFeePaise, referralPaise, cardChargePaise;
   final String? offerCode;
   final int advancePaise, visitingFeePaise; // payment v3 (scheme 'advance')
   final String scheme; // full (team escrow) | advance (single jobs)
+  final int labourGstBp; // the "Govt GST on work" rate used (0 = none)
 
   bool get isAdvance => scheme == 'advance';
 
@@ -77,12 +81,14 @@ class FeeBreakdown {
         'labour_gst': MoneyRules.inr(labourGstPaise), 'urgent_fee': MoneyRules.inr(urgentFeePaise), 'discount': MoneyRules.inr(referralPaise),
         'card': MoneyRules.inr(cardChargePaise), 'amount': MoneyRules.inr(totalPaise), 'payout': MoneyRules.inr(heldPaise),
         'scheme': scheme, 'advance': MoneyRules.inr(advancePaise), 'balance': MoneyRules.inr(balancePaise),
-        'visiting_fee': MoneyRules.inr(visitingFeePaise),
+        'visiting_fee': MoneyRules.inr(visitingFeePaise), 'labour_gst_bp': labourGstBp,
       };
 }
 
 class MoneyRules {
-  static const gstRatePct = 18;
+  static const gstRatePct = 18; // GST on BuildCrew's own fees (platform fee + visiting fee)
+  static const labourGstDefaultBp = 500; // "Govt GST on work" default: 5% (CGST s.9(5)), pending CA confirmation
+  static const visitBonusAutoStars = 5.0; // stars used for the visit bonus when the customer never rates (48 h auto-rating)
   static const cardChargePct = 2.0;
   static const cardChargeBp = 200;
   static const workerKeepsPct = 100;
@@ -109,6 +115,45 @@ class MoneyRules {
   static const tradeGstOnLabour = <String, bool>{
     'plumber': true, 'carpenter': true, 'mason': false, 'electrician': false, 'painter': false, 'helper': false,
   };
+
+  /// Per-trade "Govt GST on work" rate in basis points (trade_settings.labour_gst_bp); every trade 500 = 5% in the seed.
+  static const tradeLabourGstBp = <String, int>{};
+
+  static int tradeGstBp(String trade) => tradeLabourGstBp[trade] ?? labourGstDefaultBp;
+
+  /// The labour GST rate for a hire (bp): 0 when no trade is flagged or the worker has a GSTIN, else the highest rate.
+  static int labourGstBp(Iterable<String> trades, {bool workerHasGstin = false}) {
+    if (workerHasGstin) return 0;
+    var best = 0;
+    for (final t in trades) {
+      if ((tradeGstOnLabour[t] ?? false) && tradeGstBp(t) > best) best = tradeGstBp(t);
+    }
+    return best;
+  }
+
+  /// 500 -> '5', 250 -> '2.5', 1800 -> '18' (labels like "Govt GST on work (5%)").
+  static String rateLabel(num bp) {
+    final v = bp / 100;
+    return v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
+  }
+
+  /// The "Govt GST on work" rate of a payment view, as a label ('5'): `labour_gst_pct` from the server / demo; an older
+  /// answer without it is derived from labour GST / labour (nearest 0.5%).
+  static String labourGstRateOf(Map p) {
+    final pct = p['labour_gst_pct'] as num?;
+    if (pct != null && pct > 0) return rateLabel(pct * 100);
+    final lab = (p['labour_inr'] as num?) ?? 0, g = (p['labour_gst_inr'] as num?) ?? 0;
+    if (lab > 0 && g > 0) return rateLabel((g * 200 / lab).round() * 50);
+    return rateLabel(labourGstDefaultBp);
+  }
+
+  /// Visit bonus by rating: max x stars / 5 in paise, rounded half up (stars clamped 0..5, 2 decimals). 2000 @ 4 -> 1600.
+  static int bonusByStars(int maxPaise, num stars) {
+    var st = (stars * 100).round();
+    if (st < 0) st = 0;
+    if (st > 500) st = 500;
+    return (maxPaise * st + 250) ~/ 500;
+  }
 
   static const tradeSkill = <String, String>{
     'helper': 'unskilled', 'painter': 'semi_skilled', 'mason': 'skilled', 'carpenter': 'skilled', 'plumber': 'skilled', 'electrician': 'skilled',
@@ -155,7 +200,7 @@ class MoneyRules {
   static int hireFee(String? cityName) => city(cityName).feePerWorkerPaise;
   static int visitingFee(String? cityName) => city(cityName).visitingFeePaise;
 
-  /// The worker's share of the visiting fee (never more than the visiting fee), paid monthly.
+  /// The worker's MAX visit bonus per job (never more than the visiting fee); he gets max x stars / 5, monthly.
   static int visitBonus(String? cityName) {
     final r = city(cityName);
     return r.visitBonusPaise > r.visitingFeePaise ? r.visitingFeePaise : r.visitBonusPaise;
@@ -204,12 +249,13 @@ class MoneyRules {
 
   static FeeBreakdown compute(int labourPaise, {int days = 1, String? city, bool labourGst = false, int urgentFeePaise = 0,
       int offerPaise = 0, String? offerCode, int referralPaise = 0, String method = 'upi', int? baseFeePaise, int? advancePct,
-      int? visitingFeePaise}) {
+      int? visitingFeePaise, int? labourGstBp}) {
     final d = days < 1 ? 1 : days;
     final base = baseFeePaise ?? baseFee(d, city);
     final offer = offerPaise < 0 ? 0 : (offerPaise > base ? base : offerPaise);
     final fee = base - offer;
-    final labGst = labourGst ? pctOf(labourPaise, gstRatePct) : 0; // always on the FULL price
+    final labBp = labourGstBp ?? (labourGst ? labourGstDefaultBp : 0);
+    final labGst = bpOf(labourPaise, labBp < 0 ? 0 : labBp); // always on the FULL price
     final adv = advancePct != null;
     final visit = adv ? (visitingFeePaise ?? visitingFee(city)) : 0;
     final pct = advancePct == null ? 100 : (advancePct < 0 ? 0 : (advancePct > 100 ? 100 : advancePct));
@@ -220,7 +266,7 @@ class MoneyRules {
     final card = method == 'card' ? cardCharge(subtotal) : 0;
     return FeeBreakdown(labourPaise: labourPaise, days: d, baseFeePaise: base, offerPaise: offer, offerCode: offer > 0 ? offerCode : null,
         feeGstPaise: feeGst, labourGstPaise: labGst, urgentFeePaise: urgentFeePaise, referralPaise: referral, cardChargePaise: card,
-        advancePaise: adv ? held : 0, visitingFeePaise: visit, scheme: adv ? 'advance' : 'full');
+        advancePaise: adv ? held : 0, visitingFeePaise: visit, scheme: adv ? 'advance' : 'full', labourGstBp: labGst > 0 ? labBp : 0);
   }
 
   /// The best launch offer for a fee: contractor trial > first booking > second booking on ties. Each "left" amount is what
