@@ -139,3 +139,104 @@ Money stays integer paise, computed only on the server (`domain/fees.py`), mirro
 - Backend: 211 passed (200 earlier + 11 new in `test_payment_v3.py`, existing tests updated to v3 amounts), migration 0015 up/down/up verified, seed reset OK.
 - Admin: `tsc -b && vite build` pass.
 - App: no Flutter SDK here. Imports, l10n keys + placeholder counts and bracket balance were checked by script over every changed Dart file. `test/pay3_test.dart` (math + DemoApi flows), updated flow/money/feat1 tests and 7 new screenshot entries (`p3_*`) must run in CI.
+
+---
+
+# v1.1.1 changes
+
+Branch `agent-pay4`. Commits: `d95d223` backend, `f07343b` admin, `dd189c3` app, plus this doc. Migration `0016`.
+
+## 1. Govt GST on work: 5%, not 18% (legal correction)
+- For trades flagged `gst_on_labour` (plumber, carpenter), BuildCrew as the e-commerce operator pays GST under CGST s.9(5)
+  ("house-keeping services such as plumbing, carpentering" supplied through an ECO by an unregistered person). The rate is
+  **5%**: 2.5% CGST + 2.5% SGST within the state, or 5% IGST otherwise. It is still charged on the worker's FULL price.
+- The rate is now set **per trade**: `trade_settings.labour_gst_bp` (default 500 = 5%; 0-2800 allowed). Admin → Fees & Cities →
+  Trade GST has a "Rate %" field next to the on/off flag, marked "pending CA confirmation". If a job has several flagged trades,
+  the highest rate applies. A worker with a valid GSTIN is still exempt.
+- GST on BuildCrew's own fees (platform fee + visiting fee) stays **18%**.
+- Each payment stores the rate it was charged at (`payments.labour_gst_bp`). Bills, PDFs, receipts and payment screens read that
+  value, for example "Govt GST on work (5%)". The PDF splits labour GST as CGST 2.5% / SGST 2.5%. Before this, the PDF wrongly
+  used the 9% fee half for labour GST.
+- Migration 0016 sets every `trade_settings` row to 500 bp. Old payments keep the amounts they were charged. Their
+  `labour_gst_bp` is backfilled to 1800, so old bills still say 18% and still add up.
+- New API fields: payment view `labour_gst_pct`; `/meta/config` `labour_gst_pct`; `/meta/city-config` `trade_labour_gst_bp`
+  and `labour_gst_bp`; bill `gst.labour_gst.rate_bp` (`rate_pct` is now the labour rate, e.g. 5) and labour_gst line
+  `rate_bp`; `PUT /admin/trades/{trade}` takes `{gst_on_labour?, labour_gst_bp?}`; `GET /admin/trades` rows carry
+  `labour_gst_bp` and `labour_gst_pct`.
+
+## 2. Visiting fee Rs 20
+- The default and every seeded city row are now Rs 20 (`visiting_fee_paise` = 2000, via the migration, `pricing.CITY_ROWS`,
+  config and the demo). The customer pays Rs 20 + 18% GST.
+- Example (non-flagged trade, city fee Rs 30): P = Rs 100 → 25 + 20 + 30 + 9 (18% of 50) = **Rs 84 now**, Rs 75 later.
+  Flagged trade: + Rs 5 (5% of 100) = **Rs 89 now**.
+
+## 3. Visit bonus by rating (max = the visiting fee, Rs 20)
+- `visit_bonus` (city config, default Rs 20, still ≤ the visiting fee) is now the **maximum**. For each job the bonus is
+  max × stars / 5, in paise, rounded half up: 5★ Rs 20, 4.5★ Rs 18, 4★ Rs 16, 3★ Rs 12. Stars = the customer's overall rating
+  (the average of the 4 parameters, so values like 4.25 → Rs 17 can happen). The rest of the visiting fee stays with BuildCrew.
+- New columns on `visit_bonuses`: `max_paise`, `stars`, `basis`. `basis` values:
+  - `null`: waiting for the rating ("up to Rs 20"); `amount_paise` = max as an upper bound
+  - `rating`: the customer's stars
+  - `auto`: never rated
+  - `cancel`: customer cancelled after the worker arrived (full max)
+  - `legacy`: earned or paid before 0016 (flat amount kept)
+- When the amount is fixed:
+  - When the customer rates (`rate_worker`).
+  - Otherwise, at the neutral auto-rating (`_auto_rate`), or lazily 48 h after completion (`bonus.finalize` / `finalize_due`
+    in the sweep, the monthly run and the earnings view). This also covers v3 jobs whose advance was already released, where
+    the escrow auto-rating never runs.
+  - The auto-rating counts as `visit_bonus_auto_stars` (config, default **5★**; see open questions).
+  - A real rating given later, while the bonus is still unpaid, replaces an auto amount.
+- Customer cancels after arrival: the full max (`basis=cancel`).
+- Earn conditions (job completed + balance confirmed), forfeits (re-fix, dispute lost, no-show, worker cancelled), admin
+  restore and the monthly run on the 1st (IST) are unchanged. The run is still idempotent, and it now pays only rows whose
+  amount is final (`basis` not null).
+- Worker app:
+  - The earnings bonus card shows each job's line: "4★ → ₹16 of ₹20", "Not rated → ₹20 of ₹20", "You came, customer
+    cancelled → full ₹20" or "Waiting for rating · up to ₹20".
+  - It also shows "Up to ₹X waiting for customer ratings", the month total and "Get 5★ to earn the full ₹20 visit bonus".
+    The (i) tip explains the rule.
+  - Job detail says "+ up to ₹20 visit bonus (depends on your rating)". The assignment screen switches to
+    "Visit bonus: 4★ → ₹16 of ₹20" once rated.
+  - Hindi and Hinglish included.
+- Admin: the Visit bonuses tab has a Rating column (stars / auto / cancelled after arrival / pending rating / flat). The amount
+  shows as "₹16 of ₹20", or "up to ₹20" before the rating. The summary adds `awaiting_rating_count`.
+- Revenue KPI = platform fees + visiting fees − bonuses (earned + paid), ex-GST. An unrated earned bonus is counted at its
+  max until it is rated (conservative).
+- API: bonus rows (worker earnings, admin, the balance view's `visit_bonus`) add `max_inr`, `stars`, `basis` and `rated`.
+  Worker `visit_bonus` adds `awaiting_rating_jobs`, `awaiting_rating_up_to_inr`, `max_per_job_inr` and `rating_based`.
+  Worker job detail adds `visit_bonus_rating_based` (`visit_bonus_inr` is the max).
+
+## 4. Copy
+- FAQ (customer C1/C8: Rs 20 visiting fee, 5% Govt GST for plumbing and carpentry; worker W1: bonus up to Rs 20 by rating).
+- Payment / fee notes, bill notes (server + demo), PDF labels and release notes (`mobile/release_notes.json`) updated.
+- App version is now 1.1.1+1.
+
+## Assumptions
+1. "Use whatever value the system already auto-fills": the existing auto-rating is a neutral row with `overall = 0.0`,
+   excluded from averages. A 0★ bonus would contradict "neutral", so an auto-rated job counts as `visit_bonus_auto_stars` =
+   5★ (full Rs 20). This is one config value; set it to e.g. 3.0 if the owner prefers.
+2. Several flagged trades on one job: the highest rate applies. Team jobs use the same per-trade rate (it is a legal rate, not
+   a v3 rule).
+3. A rating may come before the balance is confirmed. It fixes the amount; the bonus is earned only when the balance is confirmed.
+4. Pending (not yet earned) bonus rows created before 0016 keep their old amount (Rs 30) as their max.
+
+## Open questions
+- CA to confirm the 5% labour rate and the exact trade list (still "pending CA confirmation" in admin), and GST on the visiting fee.
+- Auto-rated jobs: full bonus (current default) or a lower neutral value?
+- Should a customer's later 1★ rating still lower an auto-fixed bonus before payout? (Currently yes, while unpaid.)
+
+## Testing
+- Backend: **219 passed**: 211 existing (updated to the new amounts) + 8 new in `tests/test_v111.py`. Migration 0016
+  up/down/up was verified, and seed reset is OK. In one of four full runs, `test_trust.py::test_customer_sees_a_4_digit_code…`
+  failed once. It is a random 4-digit code that can collide with another number in `str(...)`; it was not reproduced and is
+  not related to this change.
+- Admin: `tsc -b && vite build` pass.
+- App: no Flutter SDK here. Imports, l10n keys and placeholder counts, and bracket balance were checked by script.
+  - New Dart tests: `pay3_test.dart` group "v1.1.1" (5% split, labels, bonus math, 5★/3★/4.5★, auto after 48 h, later rating
+    replaces auto, re-fix forfeit, cancel-after-arrival full) and "v1.1.1 widgets" (bonus card text, split banner, "Govt GST on
+    work (5%)").
+  - Updated: money/flow/feat1 tests.
+  - Screenshots: new `p3_payment_plumber_gst5`; updated `p3_payment_homeowner` (₹84), `p3_worker_visit_bonus` and
+    `p3_worker_upi` (stars / auto / cancel / pending rows), `p3_worker_balance` (rated banner), and `m_receipt` labour GST at 5%.
+  - All of these must run in CI.
