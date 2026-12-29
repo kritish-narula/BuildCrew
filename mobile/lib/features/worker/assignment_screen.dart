@@ -499,6 +499,9 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       next = step(icon: Icons.build_circle_rounded, color: BC.money, title: l.refixDoneTitle, sub: l.refixDoneSub);
     } else if (cash) {
       next = step(icon: Icons.payments_outlined, color: BC.money, title: l.mCashWagesTitle, sub: l.mYouGet100Sub);
+    } else if (status == 'completed' && escrow == 'held' && pay != null && isAdvancePay(pay)) {
+      // 25% advance jobs: the advance comes after "Paisa mila", not after the customer's rating
+      next = step(icon: Icons.currency_rupee_rounded, color: BC.money, title: l.wk5PayCardTitle, sub: l.wk5PayCardAdvance(inr(pay['worker_payout_inr'] as num?)));
     } else if (status == 'completed' && escrow == 'held') {
       next = step(icon: Icons.star_half_rounded, color: BC.brand, title: l.waitingForRating, sub: l.speechHeld(inr(pay?['worker_payout_inr'] as num?)));
     } else {
