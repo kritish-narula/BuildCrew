@@ -299,7 +299,7 @@ void main() {
       expect(todo, findsOneWidget, reason: 'Ramesh has older jobs to rate');
       expect(t.getTopLeft(card).dy, lessThan(t.getTopLeft(hero).dy));
       expect(t.getTopLeft(hero).dy, lessThan(t.getTopLeft(todo).dy), reason: 'payment confirmation and bonus come before the rating to-do');
-      expect(t.widget<Badge>(find.byKey(const ValueKey('jobsPayBadge'))).isLabelVisible, isTrue);
+      expect(_jobsBadge(t).isLabelVisible, isTrue);
       await done(t);
     });
 
@@ -326,7 +326,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('bonusSuccessOk')));
       await _settle(t, 2500);
       expect(find.byKey(const ValueKey('balanceConfirm-ap')), findsNothing);
-      expect(t.widget<Badge>(find.byKey(const ValueKey('jobsPayBadge'))).isLabelVisible, isFalse);
+      expect(_jobsBadge(t).isLabelVisible, isFalse);
 
       final a = await ap(t);
       expect((a['balance'] as Map)['state'], 'confirmed');
@@ -402,3 +402,9 @@ void main() {
     });
   });
 }
+
+
+/// The Jobs tab badge: the selected tab shows `selectedIcon`, the others `icon` — find whichever is built.
+Badge _jobsBadge(WidgetTester t) => t.widget<Badge>(find
+    .byWidgetPredicate((w) => w is Badge && (w.key == const ValueKey('jobsPayBadge') || w.key == const ValueKey('jobsPayBadgeSel')))
+    .first);

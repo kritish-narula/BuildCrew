@@ -134,7 +134,7 @@ class _WorkerShellState extends State<WorkerShell> with WidgetsBindingObserver {
               icon: Badge(
                   key: const ValueKey('jobsPayBadge'), isLabelVisible: _payCount > 0, backgroundColor: BC.danger, label: Text('$_payCount'),
                   child: const Icon(Icons.handyman_outlined)),
-              selectedIcon: Badge(isLabelVisible: _payCount > 0, backgroundColor: BC.danger, label: Text('$_payCount'), child: const Icon(Icons.handyman)),
+              selectedIcon: Badge(key: const ValueKey('jobsPayBadgeSel'), isLabelVisible: _payCount > 0, backgroundColor: BC.danger, label: Text('$_payCount'), child: const Icon(Icons.handyman)),
               label: l.tabJobs,
               tooltip: _payCount > 0 ? '${l.tabJobs} · ${l.wk5PayBadge('$_payCount')}' : null,
             ),
