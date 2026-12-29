@@ -581,8 +581,7 @@ class InfoTip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
         tooltip: L.of(context).cxMoreInfo,
-        visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48), // 48dp tap target (a11y)
         icon: const Icon(Icons.info_outline_rounded, size: 22, color: BC.inkSoft),
         onPressed: () => showModalBottomSheet<void>(
           context: context,
