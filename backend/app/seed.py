@@ -39,7 +39,8 @@ def _pay(f) -> dict:
     """Payment columns from a fee breakdown (domain/fees.py)."""
     return dict(amount_paise=f.customer_pays_paise, platform_fee_paise=f.platform_fee_paise, worker_payout_paise=f.worker_payout_paise,
                 labour_paise=f.labour_paise, days=f.days, base_fee_paise=f.base_fee_paise, fee_gst_paise=f.fee_gst_paise,
-                labour_gst_paise=f.labour_gst_paise)
+                labour_gst_paise=f.labour_gst_paise, scheme=f.scheme, advance_paise=f.advance_paise, balance_paise=f.balance_paise,
+                visiting_fee_paise=f.visiting_fee_paise)
 
 
 def photo(seed: str) -> str:  # neutral placeholder (KYC document sample only)
@@ -240,10 +241,18 @@ def run(do_reset: bool = False):
                        started_at=started, completed_at=completed)
         db.add(a)
         db.flush()
-        fees = compute_fees(bid.quoted_price_paise)
-        db.add(Payment(assignment_id=a.id, **_pay(fees), escrow_state=escrow,
-                       razorpay_ref=f"order_mock_seed{str(a.id)[:8]}", method="upi",
-                       paid_at=bid.created_at + timedelta(hours=1) if escrow != EscrowState.created else None))
+        fees = compute_fees(bid.quoted_price_paise, city=job.city, advance_pct=25)  # payment v3: 25% advance + fees upfront
+        pay = Payment(assignment_id=a.id, **_pay(fees), escrow_state=escrow,
+                      razorpay_ref=f"order_mock_seed{str(a.id)[:8]}", method="upi",
+                      paid_at=bid.created_at + timedelta(hours=1) if escrow != EscrowState.created else None)
+        db.add(pay)
+        db.flush()
+        if escrow == EscrowState.held:
+            from .domain import bonus
+            bonus.create_pending(db, a, pay)
+        elif escrow == EscrowState.released:  # finished: the balance was paid directly and the worker confirmed it
+            pay.balance_marked_at = pay.balance_answered_at = completed or NOW
+            pay.balance_method, pay.balance_answer, pay.advance_outcome = "cash", "paid", "confirmed"
         if escrow != EscrowState.created:
             trust.new_nonce(a)  # the customer's 4-digit start code (derived, never stored)
         if started:  # worker travelled and is on site
@@ -423,9 +432,14 @@ def run(do_reset: bool = False):
                     started_at=done - timedelta(hours=4), completed_at=done)
     db.add(ra)
     db.flush()
-    rf = compute_fees(rprice)
+    rf = compute_fees(rprice, city="Pune", advance_pct=25)  # v3: Rs 325 advance via BuildCrew, Rs 975 paid directly by UPI
     db.add(Payment(assignment_id=ra.id, **_pay(rf), escrow_state=EscrowState.released, razorpay_ref="order_mock_seedwarranty",
-                   method="upi", paid_at=done - timedelta(days=1), released_at=done + timedelta(hours=2)))
+                   method="upi", paid_at=done - timedelta(days=1), released_at=done + timedelta(hours=2),
+                   balance_marked_at=done + timedelta(hours=1), balance_method="upi", balance_utr="412398765432",
+                   balance_answer="paid", balance_answered_at=done + timedelta(hours=2), advance_outcome="confirmed"))
+    from .models import VisitBonus
+    db.add(VisitBonus(assignment_id=ra.id, worker_id=imran.id, amount_paise=3000, status="earned", earned_at=done + timedelta(hours=2),
+                      month=(done + timedelta(hours=2)).astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m")))
     db.add(Rating(assignment_id=ra.id, direction=RatingDirection.customer_to_worker, rater_id=priya.id, ratee_id=imran.id, quality=5,
                   timeliness=5, behaviour=5, value_for_money=4, overall=4.75, comment="Fixed it neatly", created_at=done + timedelta(hours=2)))
     # Same-day pay: the worker's payout from that job went to UPI the moment it was released (shows in "Paid today").
