@@ -67,11 +67,14 @@ export type Kpis = {
 export type VisitBonusSummary = {
   month: string; pending_inr: number; pending_count: number; earned_this_month_inr: number; earned_this_month_count: number;
   payable_now_inr: number; payable_now_count: number; paid_inr: number; paid_count: number; forfeited_inr: number; forfeited_count: number;
+  awaiting_rating_count?: number; max_per_job_inr?: number;  // v1.1.1: bonus = max x stars / 5, paid only once rated
 };
 export type VisitBonusRow = {
   id: string; job_id: string | null; locality: string | null; customer_name: string | null; amount_inr: number;
   status: "pending" | "earned" | "forfeited" | "paid"; reason: string | null; month: string | null; date: string; pay_on: string | null;
   worker: string | null; worker_id: string;
+  // v1.1.1 rating-based: basis null = pending rating ("up to" max_inr); rating | auto | cancel (full max) | legacy (flat)
+  max_inr?: number; stars?: number | null; basis?: "rating" | "auto" | "cancel" | "legacy" | null; rated?: boolean;
 };
 export type BalanceView = {
   state: "due" | "marked" | "confirmed" | "auto" | "not_paid" | "settled"; amount_inr: number; advance_inr: number; price_inr: number;
@@ -83,7 +86,7 @@ export type CityRow = {
   visiting_fee_inr?: number; visit_bonus_inr?: number;
   min_wage: { unskilled: number; semi_skilled: number; skilled: number }; note: string | null; placeholder: boolean;
 };
-export type TradeFlag = { trade: string; gst_on_labour: boolean; note: string | null };
+export type TradeFlag = { trade: string; gst_on_labour: boolean; labour_gst_bp?: number; labour_gst_pct?: number; note: string | null };
 export type WalletTxn = { id: string; kind: string; amount_inr: number; fee_inr: number; gst_inr: number; offer_code: string | null; offer_inr: number; day: string | null; at: string };
 export type WalletRow = {
   user_id: string; name: string | null; phone: string; business: string | null; balance_inr: number; topups_inr: number; fees_inr: number; gst_inr: number;

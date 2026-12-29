@@ -74,7 +74,7 @@ function Cities({ onSaved }: { onSaved: (m: string) => void }) {
       {!d.data ? <Loading /> : (
         <table className="w-full text-sm">
           <thead><tr className="text-left text-stone-500 border-b">
-            <th className="py-2">City</th><th>State</th><th className="text-right">₹ / worker</th><th className="text-right">₹ / extra day</th><th className="text-right">Visiting fee</th><th className="text-right">Visit bonus</th>
+            <th className="py-2">City</th><th>State</th><th className="text-right">₹ / worker</th><th className="text-right">₹ / extra day</th><th className="text-right">Visiting fee</th><th className="text-right">Max visit bonus</th>
             <th className="text-right">Unskilled</th><th className="text-right">Semi-skilled</th><th className="text-right">Skilled</th><th>Note</th><th />
           </tr></thead>
           <tbody>{d.data.map((c) => (
@@ -83,8 +83,8 @@ function Cities({ onSaved }: { onSaved: (m: string) => void }) {
               <td><input className="w-12 rounded-lg border border-stone-200 px-2 py-1" value={val(c, "sc", c.state_code)} onChange={(e) => set(c.key, "sc", e.target.value)} /></td>
               <td className="text-right"><input className={input} value={val(c, "fw", c.fee_per_worker_inr)} onChange={(e) => set(c.key, "fw", e.target.value)} /></td>
               <td className="text-right"><input className={input} value={val(c, "fd", c.fee_per_day_inr)} onChange={(e) => set(c.key, "fd", e.target.value)} /></td>
-              <td className="text-right"><input className={input} value={val(c, "vf", c.visiting_fee_inr ?? 50)} onChange={(e) => set(c.key, "vf", e.target.value)} aria-label="Visiting fee" /></td>
-              <td className="text-right"><input className={input} value={val(c, "vb", c.visit_bonus_inr ?? 30)} onChange={(e) => set(c.key, "vb", e.target.value)} aria-label="Visit bonus" /></td>
+              <td className="text-right"><input className={input} value={val(c, "vf", c.visiting_fee_inr ?? 20)} onChange={(e) => set(c.key, "vf", e.target.value)} aria-label="Visiting fee" /></td>
+              <td className="text-right"><input className={input} value={val(c, "vb", c.visit_bonus_inr ?? 20)} onChange={(e) => set(c.key, "vb", e.target.value)} aria-label="Max visit bonus" /></td>
               <td className="text-right"><input className={input} value={val(c, "u", c.min_wage.unskilled)} onChange={(e) => set(c.key, "u", e.target.value)} /></td>
               <td className="text-right"><input className={input} value={val(c, "s", c.min_wage.semi_skilled)} onChange={(e) => set(c.key, "s", e.target.value)} /></td>
               <td className="text-right"><input className={input} value={val(c, "k", c.min_wage.skilled)} onChange={(e) => set(c.key, "k", e.target.value)} /></td>
@@ -94,8 +94,9 @@ function Cities({ onSaved }: { onSaved: (m: string) => void }) {
           ))}</tbody>
         </table>
       )}
-      <p className="mt-3 text-xs text-stone-500">Homeowner jobs pay upfront: 25% advance (held for the worker) + visiting fee + platform fee + 18% GST on both fees; the rest goes
-        directly to the worker. Of the visiting fee, the visit bonus (must be ≤ the visiting fee) is paid to the worker monthly. Platform fee per worker = ₹/worker + ₹/extra day × (days − 1), with 18% GST added on top. Wages are rupees per 8-hour day and
+      <p className="mt-3 text-xs text-stone-500">Homeowner jobs pay upfront: 25% advance (held for the worker) + visiting fee (default ₹20) + platform fee + 18% GST on both fees
+        (+ Govt GST on work at the trade's rate for flagged trades); the rest goes directly to the worker. The max visit bonus (must be ≤ the visiting fee) is paid to the worker
+        monthly by rating: max × stars ÷ 5 (5★ ₹20, 4★ ₹16, 3★ ₹12); the rest of the visiting fee stays with BuildCrew. Platform fee per worker = ₹/worker + ₹/extra day × (days − 1), with 18% GST added on top. Wages are rupees per 8-hour day and
         drive the Fair Wage Shield (contractor wage offers below the floor are refused). Cities without a row use <b>default</b>.</p>
     </Card>
   );
@@ -103,20 +104,37 @@ function Cities({ onSaved }: { onSaved: (m: string) => void }) {
 
 function Trades({ onSaved }: { onSaved: (m: string) => void }) {
   const d = useData(() => api<TradeFlag[]>("/admin/trades"));
+  const [rates, setRates] = useState<Record<string, string>>({});
+  const pct = (t: TradeFlag) => t.labour_gst_pct ?? (t.labour_gst_bp ?? 500) / 100;
   const toggle = async (t: TradeFlag) => {
     try { await put(`/admin/trades/${t.trade}`, { gst_on_labour: !t.gst_on_labour }); onSaved(`${t.trade}: Govt GST on work ${!t.gst_on_labour ? "on" : "off"}`); d.reload(); }
     catch (err) { onSaved(err instanceof Error ? err.message : "Save failed"); }
+  };
+  const saveRate = async (t: TradeFlag) => {
+    const v = Number(rates[t.trade]);
+    if (!Number.isFinite(v) || v < 0 || v > 28) { onSaved("Rate must be between 0 and 28%"); return; }
+    try {
+      await put(`/admin/trades/${t.trade}`, { labour_gst_bp: Math.round(v * 100) });
+      onSaved(`${t.trade}: Govt GST on work rate ${v}% (new payments only)`);
+      setRates((r) => { const n = { ...r }; delete n[t.trade]; return n; });
+      d.reload();
+    } catch (err) { onSaved(err instanceof Error ? err.message : "Save failed"); }
   };
   return (
     <Card title="Govt GST on work (e-commerce operator, CGST s.9(5))">
       <ErrorBox msg={d.error} />
       {!d.data ? <Loading /> : (
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-stone-500 border-b"><th className="py-2">Trade</th><th>18% GST on the worker's charge</th><th>Note</th><th /></tr></thead>
+          <thead><tr className="text-left text-stone-500 border-b"><th className="py-2">Trade</th><th>GST on the worker's charge</th><th>Rate %</th><th>Note</th><th /></tr></thead>
           <tbody>{d.data.map((t) => (
             <tr key={t.trade} className="border-b border-stone-100">
               <td className="py-2 font-semibold">{tradeLabel(t.trade)}</td>
-              <td>{t.gst_on_labour ? <Chip tone="bg-sky-100 text-sky-800">charged (unless the worker has a GSTIN)</Chip> : <Chip>not charged</Chip>}</td>
+              <td>{t.gst_on_labour ? <Chip tone="bg-sky-100 text-sky-800">{pct(t)}% charged (unless the worker has a GSTIN)</Chip> : <Chip>not charged</Chip>}</td>
+              <td className="whitespace-nowrap">
+                <input className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-right text-sm tabular-nums" aria-label={`${t.trade} labour GST rate %`}
+                  value={rates[t.trade] ?? String(pct(t))} onChange={(e) => setRates((r) => ({ ...r, [t.trade]: e.target.value }))} />
+                {rates[t.trade] != null && rates[t.trade] !== String(pct(t)) && <Btn small kind="ghost" onClick={() => saveRate(t)}>Save</Btn>}
+              </td>
               <td className="text-xs text-amber-700">{t.note ?? "pending CA confirmation"}</td>
               <td className="text-right"><Btn small kind="ghost" onClick={() => toggle(t)}>{t.gst_on_labour ? "Turn off" : "Turn on"}</Btn></td>
             </tr>
@@ -124,7 +142,9 @@ function Trades({ onSaved }: { onSaved: (m: string) => void }) {
         </table>
       )}
       <p className="mt-3 text-xs text-stone-500">The worker still receives 100% of his price; this GST is collected from the customer as its own line and paid to the
-        government (a liability, never revenue). Workers who add a valid GSTIN in their profile are exempt.</p>
+        government (a liability, never revenue). Workers who add a valid GSTIN in their profile are exempt. Default rate 5% (2.5% CGST + 2.5% SGST, or 5% IGST):
+        "house-keeping services such as plumbing, carpentering" supplied through an e-commerce operator, CGST s.9(5) — pending CA confirmation. A rate change applies
+        to new payments only; paid bills keep their amounts. GST on BuildCrew's own fees stays 18%.</p>
     </Card>
   );
 }
@@ -170,6 +190,10 @@ function Wallets() {
   );
 }
 
+const bonusBasis = (b: VisitBonusRow) =>
+  b.basis === "rating" ? `${b.stars ?? "—"}★` : b.basis === "auto" ? `auto ${b.stars ?? 5}★` : b.basis === "cancel" ? "cancelled after arrival · full"
+    : b.basis === "legacy" ? "flat (before v1.1.1)" : b.rated === false ? "pending rating" : "—";
+
 const BONUS_TONE: Record<string, string> = { pending: "bg-amber-100 text-amber-800", earned: "bg-emerald-100 text-emerald-800", paid: "bg-sky-100 text-sky-800", forfeited: "bg-red-100 text-red-700" };
 
 /** Visit bonus: the worker's share of each homeowner job's visiting fee, paid monthly (1st of the next month, IST). */
@@ -193,7 +217,7 @@ function Bonuses({ onSaved }: { onSaved: (m: string) => void }) {
       <ErrorBox msg={d.error} />
       {s && (
         <div className="grid grid-cols-2 xl:grid-cols-5 gap-3 mb-4">
-          <Stat label="Pending (job running)" value={inr(s.pending_inr)} hint={`${s.pending_count} jobs`} />
+          <Stat label="Pending (job running)" value={inr(s.pending_inr)} hint={`${s.pending_count} jobs · up to · ${s.awaiting_rating_count ?? 0} awaiting rating`} />
           <Stat label={`Earned in ${s.month}`} value={inr(s.earned_this_month_inr)} tone="text-emerald-700" hint={`${s.earned_this_month_count} jobs · paid on the 1st`} />
           <Stat label="Payable now" value={inr(s.payable_now_inr)} tone={s.payable_now_count ? "text-amber-700" : undefined} hint={`${s.payable_now_count} jobs from earlier months`} />
           <Stat label="Paid" value={inr(s.paid_inr)} hint={`${s.paid_count} jobs`} />
@@ -205,13 +229,14 @@ function Bonuses({ onSaved }: { onSaved: (m: string) => void }) {
       </div>
       {!d.data ? <Loading /> : d.data.rows.length === 0 ? <Empty>No visit bonuses here.</Empty> : (
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-stone-500 border-b"><th className="py-2">Worker</th><th>Job</th><th>Date</th><th className="text-right">Amount</th><th>Status</th><th>Month</th><th /></tr></thead>
+          <thead><tr className="text-left text-stone-500 border-b"><th className="py-2">Worker</th><th>Job</th><th>Date</th><th>Rating</th><th className="text-right">Amount</th><th>Status</th><th>Month</th><th /></tr></thead>
           <tbody>{d.data.rows.map((b) => (
             <tr key={b.id} className="border-b border-stone-100">
               <td className="py-2 font-semibold">{b.worker}</td>
               <td>{b.locality} <span className="text-xs text-stone-500">{b.customer_name}</span></td>
               <td className="text-xs">{b.date}</td>
-              <td className="text-right tabular-nums">{inr(b.amount_inr)}</td>
+              <td className="text-xs whitespace-nowrap">{bonusBasis(b)}</td>
+              <td className="text-right tabular-nums">{b.rated === false ? <span className="text-stone-500">up to {inr(b.max_inr ?? b.amount_inr)}</span> : <>{inr(b.amount_inr)}{b.max_inr != null && <span className="text-xs text-stone-500"> of {inr(b.max_inr)}</span>}</>}</td>
               <td><Chip tone={BONUS_TONE[b.status]}>{b.status}{b.reason ? ` · ${b.reason.replace("_", " ")}` : ""}</Chip></td>
               <td className="text-xs">{b.month ?? "—"}</td>
               <td className="text-right">{b.status === "forfeited" && <Btn small kind="ghost" onClick={() => restore(b)}>Restore</Btn>}</td>
@@ -219,7 +244,9 @@ function Bonuses({ onSaved }: { onSaved: (m: string) => void }) {
           ))}</tbody>
         </table>
       )}
-      <p className="mt-3 text-xs text-stone-500">Earned when the job is completed and the worker's direct balance is confirmed ("Paisa mila" or 48 h auto), or when the customer cancels after the
+      <p className="mt-3 text-xs text-stone-500">Amount = max visit bonus (₹20) × the customer's stars ÷ 5, in paise (5★ ₹20, 4★ ₹16, 3★ ₹12); unrated after 48 h = neutral
+        auto-rating (counted as 5★); a customer cancelling after the worker arrived = the full max. It is paid only once the rating is final. The rest of the visiting fee stays with BuildCrew.
+        Earned when the job is completed and the worker's direct balance is confirmed ("Paisa mila" or 48 h auto), or when the customer cancels after the
         worker arrived. Forfeited on a warranty re-fix, a dispute lost by the worker, or a no-show / worker cancellation. Earned bonuses are paid on the 1st of the next month (IST) as one
         "Monthly visit bonus" per worker; the run is idempotent.</p>
     </Card>

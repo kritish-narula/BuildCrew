@@ -108,7 +108,7 @@ db.disputes = [{
 }, {
   // payment v3: the worker says the 75% balance (paid directly, outside BuildCrew) never came
   id: "d2", status: "open", dispute_kind: "balance_unpaid", created_at: ago(20), raised_by: "Imran Shaikh", job_id: "j6", locality: "Salt Lake",
-  worker: "Imran Shaikh", customer: "Anil Deshmukh", amount_inr: 739.4, resolution: null,
+  worker: "Imran Shaikh", customer: "Anil Deshmukh", amount_inr: 509, resolution: null,
   reason: "Balance Rs 1125 not received (paid directly, outside BuildCrew). Worker says: Nahi mila. Customer marked paid by upi, UPI ref 412345678901.",
   balance: { state: "not_paid", amount_inr: 1125, advance_inr: 375, price_inr: 1500, marked_at: ago(22), method: "upi", utr: "412345678901",
     answer: "not_paid", answered_at: ago(20), advance_state: "held", advance_outcome: null, dispute_open: true },
