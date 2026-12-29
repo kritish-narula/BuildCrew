@@ -238,5 +238,5 @@ Branch `agent-pay4`. Commits: `d95d223` backend, `f07343b` admin, `dd189c3` app,
     work (5%)").
   - Updated: money/flow/feat1 tests.
   - Screenshots: new `p3_payment_plumber_gst5`; updated `p3_payment_homeowner` (₹84), `p3_worker_visit_bonus` and
-    `p3_worker_upi` (stars / auto / cancel / pending rows), `p3_worker_balance` (rated banner), and `m_receipt` labour GST at 5%.
+    `p3_worker_upi` (stars / auto / cancel / pending rows), `p3_worker_balance` (rated banner), and `m_receipt_labour_gst` (labour GST at 5%).
   - All of these must run in CI.
