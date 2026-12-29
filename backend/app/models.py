@@ -343,6 +343,26 @@ class Payment(Base):
     # (CGST s.9(5)) when the worker has no GSTIN. A platform LIABILITY (remitted to govt), never revenue.
     labour_gst_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     card_charge_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # "Payment charges" (card only)
+    # ---- Payment v3 ("25% advance", single/homeowner jobs; domain/fees.py + domain/balance.py). scheme = full (v2 escrow of
+    # the whole price: team jobs + rows from before v3) | advance. For advance rows:
+    #   amount = advance + labour_gst (on the FULL price) + (base_fee - offer) + visiting + fee_gst + urgent - referral + card
+    #   labour_paise = the worker's FULL price; worker_payout_paise = advance (what BuildCrew holds + pays him);
+    #   balance_paise = labour - advance: paid by the customer DIRECTLY to the worker, never through BuildCrew;
+    #   platform_fee_paise = base_fee - offer + visiting (BuildCrew revenue, GST excluded); fee_gst on both fees.
+    scheme: Mapped[str] = mapped_column(String(8), default="full", server_default="full")
+    advance_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    balance_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    visiting_fee_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Direct balance payment: customer side ("I've paid") and worker side ("Paisa mila" / "Nahi mila")
+    balance_marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    balance_method: Mapped[str | None] = mapped_column(String(6))        # upi | cash
+    balance_utr: Mapped[str | None] = mapped_column(String(40))
+    balance_answer: Mapped[str | None] = mapped_column(String(8))        # paid | not_paid (the worker's answer)
+    balance_answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    balance_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    balance_dispute_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("disputes.id", ondelete="SET NULL"))
+    # how the held advance ended: confirmed | auto | admin_release | admin_refund | refund (cancel / dispute)
+    advance_outcome: Mapped[str | None] = mapped_column(String(14))
 
 
 class Payout(Base):  # addition: worker withdrawals of released earnings to UPI
@@ -380,7 +400,7 @@ class Dispute(Base):
     reason: Mapped[str] = mapped_column(Text)
     evidence_refs: Mapped[list[str]] = mapped_column(ARRAY(String(500)), default=list)
     status: Mapped[DisputeStatus] = mapped_column(_enum(DisputeStatus), default=DisputeStatus.open)
-    kind: Mapped[str] = mapped_column(String(14), default="work", server_default="work")  # work | cash_unpaid ("Nahi mila")
+    kind: Mapped[str] = mapped_column(String(14), default="work", server_default="work")  # work | cash_unpaid | balance_unpaid ("Nahi mila")
     resolution: Mapped[str | None] = mapped_column(Text)
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -561,6 +581,8 @@ class CityConfig(Base):
     state_code: Mapped[str | None] = mapped_column(String(2))        # GST state code: DL=07, HR=06, UP=09, PB=03
     fee_per_worker_paise: Mapped[int] = mapped_column(BigInteger)
     fee_per_day_paise: Mapped[int] = mapped_column(BigInteger)
+    visiting_fee_paise: Mapped[int] = mapped_column(BigInteger, default=5000, server_default="5000")  # payment v3: single jobs
+    visit_bonus_paise: Mapped[int] = mapped_column(BigInteger, default=3000, server_default="3000")    # worker's share, paid monthly
     min_wage_unskilled_inr: Mapped[int] = mapped_column(Integer)
     min_wage_semi_skilled_inr: Mapped[int] = mapped_column(Integer)
     min_wage_skilled_inr: Mapped[int] = mapped_column(Integer)
@@ -619,5 +641,23 @@ class WageConfirm(Base):
     amount_paise: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(8))   # paid | not_paid
     dispute_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("disputes.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class VisitBonus(Base):
+    """Payment v3: the worker's share of a single job's visiting fee (city visit_bonus, default Rs 30), paid MONTHLY.
+    status: pending (job running) | earned (job done + balance confirmed, or customer cancelled after arrival) |
+    forfeited (re-fix / dispute lost / no-show / worker cancelled; admin may restore) | paid (in a monthly payout)."""
+    __tablename__ = "visit_bonuses"
+    id: Mapped[uuid.UUID] = _pk()
+    assignment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"), unique=True)
+    worker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    amount_paise: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    reason: Mapped[str | None] = mapped_column(String(20))      # forfeit reason: refix | dispute | no_show | worker_cancelled
+    month: Mapped[str | None] = mapped_column(String(7), index=True)  # IST month it was earned: 2026-12
+    earned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payout_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("payouts.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

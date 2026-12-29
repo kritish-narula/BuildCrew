@@ -11,7 +11,7 @@ from ..audit import audit
 from ..config import get_settings
 from ..crypto import mask_upi
 from ..db import get_db
-from ..domain import billing, cash, flows, job_edit, levels, pricing, reputation, team, trust, urgent, worker_extras
+from ..domain import balance, billing, bonus, cash, fees, flows, job_edit, levels, pricing, reputation, team, trust, urgent, worker_extras
 from ..domain.policies import can_access_job_media
 from ..enums import JobStatus, Role, Trade
 from ..errors import AppError
@@ -192,6 +192,11 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
            "fair_range": pricing.scale_range(pricing.fair_range(job, wp.trades), mult),
            "level": lvl["code"], "level_multiplier": mult,
            "you_get_pct": 100, "cash_payment": cash.is_cash(job),  # no commission: the worker keeps 100% of his price
+           # v3 single jobs: advance_pct% comes from BuildCrew (held until the balance is confirmed), the rest directly from
+           # the customer; plus a monthly visit bonus
+           "advance_pct": get_settings().advance_pct if job.kind != "team" else None,
+           "visit_bonus_inr": fees.visit_bonus(job.city) / 100 if job.kind != "team" else 0,
+           "has_upi": bool(wp.upi_id),
            "price_locked": bool(mine and mine.status.value == "accepted"),
            "direct": ({"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat(),
                        "state": trust.direct_state(job)} if job.direct_worker_id == user.id else None)}
@@ -377,7 +382,9 @@ def earnings(user: User = Depends(W), db: Session = Depends(get_db)):
                           .where(Assignment.worker_id == user.id).order_by(Payment.released_at.desc().nullslast())).all()
     rows = [{"kind": "job", "amount_inr": p.worker_payout_paise / 100, "state": p.escrow_state.value,
              "date": (p.released_at or a.completed_at or a.job.created_at).isoformat(), "locality": a.job.locality,
-             "trades": sorted({wi.trade.value for wi in a.job.work_items})} for p, a in released]
+             "trades": sorted({wi.trade.value for wi in a.job.work_items}),
+             **({"advance_inr": p.advance_paise / 100, "direct_inr": p.balance_paise / 100, "price_inr": p.labour_paise / 100,
+                 "balance_state": balance.state(p)} if p.scheme == "advance" else {})} for p, a in released]
     rows += [{"kind": "referral", "amount_inr": c.amount_paise / 100, "state": "released", "date": c.created_at.isoformat(),
               "locality": None, "trades": []}
              for c in db.scalars(select(WalletCredit).where(WalletCredit.user_id == user.id, WalletCredit.kind == "worker_referral"))]
@@ -392,8 +399,13 @@ def earnings(user: User = Depends(W), db: Session = Depends(get_db)):
             todays.append({**trust.payout_view(po), "locality": a.job.locality if a else None,
                            "trades": sorted({wi.trade.value for wi in a.job.work_items}) if a else []})
     wp = user.worker_profile
+    direct = [(p, a) for p, a in released if p.scheme == "advance" and p.balance_answer == "paid"]
+    has_advance = any(p.scheme == "advance" for p, _ in released)
+    vb = bonus.worker_view(db, user.id)
     db.commit()
-    return {"available_inr": bal["available_paise"] / 100, "held_inr": bal["held_paise"] / 100,
+    return {"visit_bonus": vb, "direct_received_inr": sum(p.balance_paise for p, _ in direct) / 100,
+            "needs_upi_for_direct": bool(has_advance and not wp.upi_id),
+            "available_inr": bal["available_paise"] / 100, "held_inr": bal["held_paise"] / 100,
             "total_earned_inr": bal["total_earned_paise"] / 100, "paid_out_inr": bal["paid_out_paise"] / 100,
             "upi": mask_upi(wp.upi_id), "kyc": flows.kyc_state(user), "history": rows,
             "paid_today": {"total_inr": sum(x["amount_inr"] for x in todays), "items": todays},
@@ -442,6 +454,8 @@ def profile(user: User = Depends(W), db: Session = Depends(get_db)):
     """S8: overall + parameter-wise ratings, history with photos, badges, KYC state."""
     wp = user.worker_profile
     return {**worker_summary(db, user), "phone": user.phone, "upi": mask_upi(wp.upi_id), "is_online": wp.is_online,
+            "upi_id": wp.upi_id,  # his own full UPI ID (customers he works for pay the balance to it)
+            "visit_bonus": {k: v for k, v in bonus.worker_view(db, user.id).items() if k not in ("jobs", "payouts")},
             "breakdown": rating_breakdown(db, user.id), "history": worker_history(db, user.id),
             "kyc": flows.kyc_state(user), "eshram_registered": bool(wp.eshram_id), "strikes": wp.strikes,
             "level_card": levels.level_view(wp), "streak": levels.streak(db, user.id),
@@ -534,6 +548,7 @@ class ProfilePatch(BaseModel):
     home_lat: float | None = Field(default=None, ge=6, le=37.5)
     home_lng: float | None = Field(default=None, ge=68, le=97.5)
     gstin: str | None = Field(default=None, max_length=20)  # "" clears it; validated (same rule as customer GSTIN)
+    upi_id: str | None = Field(default=None, max_length=120)  # v3: customers pay the balance to it ("" clears it)
 
 
 @router.patch("/profile")
@@ -548,8 +563,11 @@ def patch_profile(body: ProfilePatch, user: User = Depends(W), db: Session = Dep
     if body.gstin is not None:
         wp.gstin = billing.normalize_gstin(body.gstin)
         audit(db, actor_id=user.id, action="worker.gstin", entity="user", entity_id=user.id, set=bool(wp.gstin))
+    if body.upi_id is not None:
+        wp.upi_id = balance.normalize_vpa(body.upi_id)
+        audit(db, actor_id=user.id, action="worker.upi_id", entity="user", entity_id=user.id, set=bool(wp.upi_id))
     db.commit()
-    return {"ok": True, "gstin": wp.gstin}
+    return {"ok": True, "gstin": wp.gstin, "upi_id": wp.upi_id, "upi": mask_upi(wp.upi_id)}
 
 
 class WageConfirmIn(BaseModel):
@@ -561,5 +579,19 @@ class WageConfirmIn(BaseModel):
 def wage_confirm(assignment_id: uuid.UUID, body: WageConfirmIn, user: User = Depends(W), db: Session = Depends(get_db)):
     """Cash site: "Paisa mila" (paid=true) / "Nahi mila" (paid=false -> complaint to BuildCrew, contractor's score drops)."""
     out = cash.confirm_wage(db, user, _my_assignment(db, user, assignment_id), body.day, body.paid)
+    db.commit()
+    return out
+
+
+class BalanceConfirmIn(BaseModel):
+    paid: bool
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/assignments/{assignment_id}/balance-confirm")
+def balance_confirm(assignment_id: uuid.UUID, body: BalanceConfirmIn, user: User = Depends(W), db: Session = Depends(get_db)):
+    """v3 homeowner job: "Paisa mila" (paid=true -> the held advance is released to him) / "Nahi mila" (paid=false ->
+    complaint to BuildCrew, the advance stays held until an admin decides)."""
+    out = balance.worker_answer(db, user, _my_assignment(db, user, assignment_id), body.paid, body.note)
     db.commit()
     return out

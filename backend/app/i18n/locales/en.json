@@ -146,5 +146,19 @@
  "err.wage_mode_locked": "Payment mode can't be changed now: money has already moved for this site.",
  "err.cash_job_no_escrow": "You pay these workers in cash. Only fees are paid, from your fee wallet.",
  "notif.wage_unpaid.title": "Worker says wage not paid",
- "notif.wage_unpaid.body": "{name} says the ₹{amount} wage was not paid. Please pay today."
+ "notif.wage_unpaid.body": "{name} says the ₹{amount} wage was not paid. Please pay today.",
+ "err.balance_unpaid_block": "You cannot post a new job: {count} workers say you have not paid them. Pay them directly, then ask them to tap Paisa mila.",
+ "err.balance_not_due": "You can do this after the work is done.",
+ "err.utr_invalid": "The UPI reference number has 12 digits.",
+ "err.upi_vpa_invalid": "Enter a UPI ID like name@bank.",
+ "notif.balance_marked.title": "{name} says ₹{amount} is paid",
+ "notif.balance_marked.body": "Did you get ₹{amount}? Tap Paisa mila or Nahi mila.",
+ "notif.balance_unpaid.title": "Worker says ₹{amount} not received",
+ "notif.balance_unpaid.body": "{name} says the ₹{amount} balance was not paid. Please pay {name} directly today.",
+ "notif.balance_reminder.title": "Pay ₹{amount} to {name}",
+ "notif.balance_reminder.body": "The work is done. Pay ₹{amount} directly to {name} by UPI or cash, then tap I've paid.",
+ "notif.visit_bonus_paid.title": "Visit bonus ₹{amount} paid",
+ "notif.visit_bonus_paid.body": "₹{amount} visit bonus for {jobs} jobs ({month}) is added to your earnings.",
+ "notif.visit_cancelled.title": "Customer cancelled after you came",
+ "notif.visit_cancelled.body": "You still get the visit bonus at month end."
 }

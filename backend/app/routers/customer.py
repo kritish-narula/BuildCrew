@@ -11,7 +11,7 @@ from .. import services
 from ..audit import audit
 from ..config import get_settings
 from ..db import get_db
-from ..domain import availability, cash, fees, flows, job_edit, levels, matching, offers, pricing, team, trust, urgent, wallet
+from ..domain import availability, balance, cash, fees, flows, job_edit, levels, matching, offers, pricing, team, trust, urgent, wallet
 from ..domain.notify import notify_nearby_workers
 from ..domain.state import transition
 from ..enums import AudioUploadState, BidStatus, EscrowState, JobStatus, Role, Trade
@@ -149,6 +149,7 @@ def create_job(body: JobIn, background: BackgroundTasks, user: User = Depends(C)
     s = get_settings()
     if not body.work_items:
         raise AppError("err.no_work_items", 422)
+    balance.check_can_post(db, user)  # v3: >= 2 open "Nahi mila" balance complaints block new posts
     if body.urgent:
         body.start_date = flows.today_ist()  # urgent = starts now, whatever date the client sent
     if body.start_date < flows.today_ist():
@@ -421,11 +422,14 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends
                      "expires_at": b.expires_at.isoformat() if b.expires_at else None, "expired": urgent.quote_expired(b),
                      "warranty_days": trust.warranty_for_quote(job, b.worker),
                      "fair": pricing.fair_check(b.quoted_price_paise / 100, job, b.worker.worker_profile.trades,
-                                                _level_mult(b.worker))} for b in bids],
+                                                _level_mult(b.worker)),
+                     "split": flows.quote_split(db, user, job, b) if b.status == BidStatus.pending else None} for b in bids],
            "direct": trust.direct_view(db, job), "can_edit": job_edit.can_edit(db, job),
            "assignment": assignment_view(db, a, user.language_code, viewer="customer") if job.kind != "team" else None,
            "fee_inr": fees.hire_fee(job.city) / 100, "fee_per_day_inr": fees.day_fee(job.city) / 100,
-           "gst_rate_pct": get_settings().gst_rate_pct, "card_charge_pct": get_settings().card_charge_pct}
+           "gst_rate_pct": get_settings().gst_rate_pct, "card_charge_pct": get_settings().card_charge_pct,
+           "advance_pct": get_settings().advance_pct if job.kind != "team" else None,
+           "visiting_fee_inr": fees.visiting_fee(job.city) / 100 if job.kind != "team" else 0}
     code, off = offers.best(db, user, job, fees.base_fee(1, job.city))
     out["offer_preview"] = {"code": code, "amount_inr": off / 100} if code else None  # "First booking: no platform fee"
     if job.kind != "team":
@@ -474,7 +478,7 @@ class PayIn(BaseModel):
 def _checkout(p: Payment, remaining: int) -> dict:
     """Everything the app needs to open Razorpay Checkout. key_id is PUBLIC; the secret never leaves the server."""
     return {"provider": "razorpay", "order_id": p.razorpay_ref, "key_id": services.payment().checkout_key_id(),
-            "amount": p.amount_paise, "currency": "INR", "name": "BuildCrew", "description": "Work payment (held safely until you rate)",
+            "amount": p.amount_paise, "currency": "INR", "name": "BuildCrew", "description": "Advance + BuildCrew fees" if p.scheme == "advance" else "Work payment (held safely until you rate)",
             "remaining": remaining}
 
 
@@ -599,6 +603,10 @@ def cancel(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends(get
         out = flows.customer_cancel_hire(db, user, a, reopen=False)
         db.commit()
         return out
+    if job.status == JobStatus.in_progress and a and job.kind != "team" and a.started_at and not a.worker_done_at:
+        out = flows.cancel_after_arrival(db, user, a)  # v3: worker came; advance refunded, visiting + platform fee kept
+        db.commit()
+        return out
     raise AppError("err.job_started_dispute" if job.status == JobStatus.in_progress else "err.job_closed", 409)
 
 
@@ -645,6 +653,20 @@ def rework(job_id: uuid.UUID, body: ReworkIn, user: User = Depends(C), db: Sessi
     """"Not done yet - send back" (rounds 1-2). The 3rd disagreement opens a dispute automatically."""
     job = _own(db, user, job_id)
     out = flows.request_rework(db, user, _assignment(db, job), body.reasons, body.note, body.photos)
+    db.commit()
+    return out
+
+
+class BalancePaidIn(BaseModel):
+    method: str = Field(pattern="^(upi|cash)$")
+    utr: str | None = Field(default=None, max_length=40)  # optional 12-digit UPI reference
+
+
+@router.post("/jobs/{job_id}/balance-paid")
+def balance_paid(job_id: uuid.UUID, body: BalancePaidIn, user: User = Depends(C), db: Session = Depends(get_db)):
+    """v3: "I've paid Rs X" directly to the worker (UPI / cash). The worker then confirms "Paisa mila" / "Nahi mila"."""
+    job = _own(db, user, job_id)
+    out = balance.mark_paid(db, user, _assignment(db, job), body.method, body.utr)
     db.commit()
     return out
 

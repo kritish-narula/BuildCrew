@@ -64,9 +64,10 @@ def test_full_lifecycle_with_mandatory_rating():
     det = client.get(f"/customer/jobs/{jid}", headers=cust).json()
     assert det["status"] == "bidding" and len(det["bids"]) == 2
 
-    # C3: accept → escrow for quote + Govt GST on work (plumber) + ₹30 fee + 18% GST on the fee
+    # C3: accept → (v3) 25% advance + Govt GST on work (plumber, on the full 1500) + ₹30 fee + ₹50 visiting fee + 18% GST on fees
     acc = client.post(f"/customer/jobs/{jid}/bids/{b1['id']}/accept", headers=cust).json()
-    assert acc["payment"]["escrow_state"] == "created" and acc["payment"]["amount_inr"] == 1500 + 270 + 30 + 5.4
+    assert acc["payment"]["escrow_state"] == "created" and acc["payment"]["amount_inr"] == 375 + 270 + 30 + 50 + 14.4
+    assert acc["payment"]["scheme"] == "advance" and acc["payment"]["balance_inr"] == 1125
     asg = acc["assignment_id"]
     # nobody starts before the money is in escrow
     r = client.post(f"/worker/assignments/{asg}/journey", headers=plumber, json={})
@@ -109,12 +110,20 @@ def test_full_lifecycle_with_mandatory_rating():
     assert client.post(f"/customer/jobs/{jid}/complete", headers=cust).status_code == 200
     before = client.get("/worker/earnings", headers=plumber).json()["available_inr"]
     rated = client.post(f"/customer/jobs/{jid}/rate", headers=cust, json=stars).json()
-    assert rated["overall"] == 4.5 and rated["payment"]["escrow_state"] == "released"
+    assert rated["overall"] == 4.5 and rated["payment"]["escrow_state"] == "held"  # v3: the advance waits for the balance
     assert client.post(f"/customer/jobs/{jid}/rate", headers=cust, json=stars).status_code == 409  # once only
+    assert client.post(f"/customer/jobs/{jid}/release", headers=cust).json()["error"]["code"] == "err.balance_not_due"
+    # the customer pays Rs 1,125 directly and says so; the worker confirms "Paisa mila" -> the 375 advance is released
+    upi = client.get(f"/customer/jobs/{jid}", headers=cust).json()["assignment"]["balance"]
+    assert upi["amount_inr"] == 1125 and upi["state"] == "due" and upi["worker_upi"]
+    assert client.post(f"/customer/jobs/{jid}/balance-paid", headers=cust, json={"method": "upi", "utr": "123"}).status_code == 422
+    assert client.post(f"/customer/jobs/{jid}/balance-paid", headers=cust, json={"method": "upi", "utr": "412345678901"}).json()["state"] == "marked"
+    assert client.post(f"/worker/assignments/{asg}/balance-confirm", headers=plumber, json={"paid": True}).json()["state"] == "confirmed"
 
     earn = client.get("/worker/earnings", headers=plumber).json()
-    assert earn["available_inr"] == before  # same-day pay: the 1500 went straight to UPI (see test_trust)
-    assert any(x["amount_inr"] == 1500 and x["source"] == "auto" for x in earn["paid_today"]["items"])
+    assert earn["available_inr"] == before  # same-day pay: the 375 advance went straight to UPI (see test_trust)
+    assert any(x["amount_inr"] == 375 and x["source"] == "auto" for x in earn["paid_today"]["items"])
+    assert earn["direct_received_inr"] >= 1125
     w = client.post("/worker/withdraw", headers=plumber).json()  # the leftover balance can still be withdrawn by hand
     assert w["amount_inr"] == before and "*" in w["upi"]
     assert client.post("/worker/withdraw", headers=plumber).status_code == 409  # nothing left

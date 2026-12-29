@@ -15,7 +15,7 @@ log = logging.getLogger("app.notify")
 KINDS = ("new_job", "new_quote", "quote_accepted", "payment_held", "worker_on_way", "worker_arrived", "work_finished",
          "work_confirmed", "sent_back", "dispute_opened", "dispute_resolved", "payment_released", "payout_paid",
          "chat_message", "direct_request", "refix_requested", "payment_failed", "refund_done", "urgent_job", "urgent_lapsed", "referral_reward", "job_edited",
-         "wage_unpaid")
+         "wage_unpaid", "balance_marked", "balance_unpaid", "balance_reminder", "visit_bonus_paid", "visit_cancelled")
 
 # ---- preferences: which push categories a user wants, and quiet hours (no sound; the inbox still records everything)
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -23,7 +23,8 @@ CATEGORIES = ("quotes", "work", "payments", "messages", "offers")
 CATEGORY_OF = {
     "new_quote": "quotes", "quote_accepted": "quotes", "direct_request": "quotes", "job_edited": "quotes",
     "payment_held": "payments", "payment_released": "payments", "payout_paid": "payments", "payment_failed": "payments",
-    "refund_done": "payments", "wage_unpaid": "payments",
+    "refund_done": "payments", "wage_unpaid": "payments", "balance_marked": "payments", "balance_unpaid": "payments",
+    "balance_reminder": "payments", "visit_bonus_paid": "payments",
     "chat_message": "messages",
     "referral_reward": "offers",
 }  # everything else is "work" (new jobs, progress, disputes, urgent)

@@ -27,7 +27,8 @@ JOB_TRANSITIONS: dict[JobStatus, set[JobStatus]] = {
     # assigned → bidding/open = the hire was released before work started (worker withdrew / no-show /
     # customer changed worker); the job goes back to the market. assigned → cancelled = customer cancelled.
     JobStatus.assigned: {JobStatus.in_progress, JobStatus.cancelled, JobStatus.disputed, JobStatus.bidding, JobStatus.open},
-    JobStatus.in_progress: {JobStatus.completed, JobStatus.disputed},
+    # in_progress → cancelled = payment v3: the customer cancelled after the worker arrived, before the work
+    JobStatus.in_progress: {JobStatus.completed, JobStatus.disputed, JobStatus.cancelled},
     JobStatus.completed: {JobStatus.disputed},  # dispute window after completion
     JobStatus.disputed: {JobStatus.completed, JobStatus.cancelled},  # admin resolution
     JobStatus.cancelled: set(),

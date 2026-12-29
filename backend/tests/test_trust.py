@@ -114,10 +114,13 @@ class Hire:
         assert r.status_code == 200, r.text
 
     def finish(self):
-        """done -> customer confirms -> rated -> released."""
+        """done -> customer confirms -> rated -> (v3) balance paid directly + "Paisa mila" -> advance released."""
         self.done()
         assert client.post(f"/customer/jobs/{self.jid}/complete", headers=self.c).status_code == 200
         r = client.post(f"/customer/jobs/{self.jid}/rate", headers=self.c, json=STARS)
+        assert r.status_code == 200, r.text
+        assert client.post(f"/customer/jobs/{self.jid}/balance-paid", headers=self.c, json={"method": "cash"}).status_code == 200
+        r = client.post(f"/worker/assignments/{self.asg}/balance-confirm", headers=self.w, json={"paid": True})
         assert r.status_code == 200, r.text
 
     def sql(self, fn):
@@ -408,6 +411,7 @@ def test_refix_after_the_warranty_window_is_refused():
     with SessionLocal() as db:  # 31 days later (plumber: 30 days)
         p = db.scalar(select(Payment).where(Payment.assignment_id == uuid.UUID(h.asg)))
         p.released_at = datetime.now(timezone.utc) - timedelta(days=31)
+        db.get(Assignment, uuid.UUID(h.asg)).completed_at = p.released_at  # v3: the warranty runs from completion
         db.commit()
     r = client.post(f"/customer/jobs/{h.jid}/refix", headers=h.c, json=body)
     assert r.status_code == 409 and err(r) == "err.warranty_expired"
@@ -426,10 +430,10 @@ def test_release_sends_the_payout_straight_to_upi_and_settles_in_seconds():
     h.finish()
     e = client.get("/worker/earnings", headers=h.w).json()
     assert e["available_inr"] == before["available_inr"]  # nothing waits in the balance
-    mine = next(x for x in e["paid_today"]["items"] if x["amount_inr"] == 1500 and x["locality"])
+    mine = next(x for x in e["paid_today"]["items"] if x["amount_inr"] == 375 and x["locality"])  # v3: the 25% advance
     assert mine["state"] == "processing" and "*" in mine["upi"] and mine["upi"].endswith("@okaxis")
     n = client.get("/worker/notices", headers=h.w).json()
-    note = next(x for x in n if x["amount_inr"] == 1500)
+    note = next(x for x in n if x["amount_inr"] == 375)
     assert note["kind"] == "payout_sent" and "*" in note["upi"]
     with SessionLocal() as db:  # a few seconds later
         p = db.get(Payout, uuid.UUID(mine["id"]))
@@ -437,20 +441,21 @@ def test_release_sends_the_payout_straight_to_upi_and_settles_in_seconds():
         db.commit()
     e2 = client.get("/worker/earnings", headers=h.w).json()
     assert next(x for x in e2["paid_today"]["items"] if x["id"] == mine["id"])["state"] == "paid"
-    assert e2["paid_today"]["total_inr"] >= 1500
+    assert e2["paid_today"]["total_inr"] >= 375
     assert client.post("/worker/notices/ack", headers=h.w, json={"ids": [x["id"] for x in n]}).status_code == 200
-    assert all(x["amount_inr"] != 1500 for x in client.get("/worker/notices", headers=h.w).json())
+    assert all(x["amount_inr"] != 375 for x in client.get("/worker/notices", headers=h.w).json())
 
 
 def test_no_upi_yet_means_the_money_waits_in_the_balance_with_a_nudge():
     h = Hire(worker=new_l0_worker(), trade="carpenter", price=2000)  # level-0 worker: no UPI
     h.finish()
     e = client.get("/worker/earnings", headers=h.w).json()
-    assert e["available_inr"] == 2000 and e["nudge_add_upi"] is True and not e["paid_today"]["items"]
+    assert e["available_inr"] == 500 and e["nudge_add_upi"] is True and not e["paid_today"]["items"]  # v3: 25% advance
+    assert e["needs_upi_for_direct"] is True
     assert err(client.post("/worker/withdraw", headers=h.w)) == "err.upi_required"
     # adds UPI later -> the leftover balance is withdrawn by hand (manual withdraw still works)
     assert client.post("/worker/kyc/level1", headers=h.w, json={"name": "Mohan Jadhav", "upi_id": "mohan@okaxis"}).status_code == 200
-    assert client.post("/worker/withdraw", headers=h.w).json()["amount_inr"] == 2000
+    assert client.post("/worker/withdraw", headers=h.w).json()["amount_inr"] == 500
 
 
 # ================================================================== 6. skill ladder + streak

@@ -62,6 +62,11 @@ def customer_summary(db: Session, customer_id) -> dict:
     cash_paid, cash_unpaid = cash.pay_facts(db, customer_id)
     counted += cash_paid + cash_unpaid
     on_time += cash_paid
+    from . import balance  # v3 homeowner jobs: the worker's answer on the direct balance counts the same way
+    bal_paid, bal_unpaid = balance.pay_facts(db, customer_id)
+    counted += bal_paid + bal_unpaid
+    on_time += bal_paid
+    open_balance = balance.open_unpaid(db, customer_id)
     pay = None
     if counted >= 1 and on_time / counted >= ON_TIME_RATE:
         pay = "on_time"
@@ -79,10 +84,10 @@ def customer_summary(db: Session, customer_id) -> dict:
         risk = "disputes"
     elif pay == "late":
         risk = "late_pay"
-    if cash_unpaid and cash.open_unpaid(db, customer_id):
-        risk = risk or "unpaid_cash"
+    if (cash_unpaid and cash.open_unpaid(db, customer_id)) or open_balance:
+        risk = risk or "unpaid_cash"  # same label in the app: "Workers said they were not paid"
     return {"name": first, "rating": round(cp.overall_rating, 1) if cp and rating_count else None,
             "rating_count": rating_count, "jobs_completed": completed,
             "cancelled_recent": cancelled_recent, "recent_total": len(recent), "pay": pay, "disputes": disputes,
             "is_new": rating_count == 0 and completed == 0 and not asg, "risk": risk,
-            "unpaid_reports": cash.open_unpaid(db, customer_id), "pays_digitally": cash.pays_digitally(db, customer_id)}
+            "unpaid_reports": cash.open_unpaid(db, customer_id) + open_balance, "pays_digitally": cash.pays_digitally(db, customer_id)}

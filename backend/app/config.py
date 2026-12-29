@@ -37,6 +37,15 @@ class Settings(BaseSettings):
     fee_per_day_inr: int = 5
     # Card payments: a separate "Payment charges" line (% of the amount); UPI has no extra charge.
     card_charge_pct: float = 2.0
+    # --- Payment v3 (homeowner / single jobs, domain/fees.py + domain/balance.py) -----------------
+    # Upfront online: advance_pct% of the worker's price (HELD for the worker) + visiting fee (city config) + platform fee
+    # + GST on both fees (+ Govt GST on work on the FULL price). The rest is paid by the customer DIRECTLY to the worker.
+    advance_pct: int = 25
+    visiting_fee_inr: int = 50                # default for new city rows; each city row has its own visiting fee
+    visit_bonus_inr: int = 30                 # of the visiting fee, earmarked for the worker, paid monthly (domain/bonus.py)
+    balance_auto_release_hours: int = 48      # customer said "paid", worker silent this long -> advance released to him
+    balance_reminder_hours: int = 24          # work done, customer has not said "paid" this long -> reminder
+    balance_unpaid_block_open: int = 2        # this many OPEN "Nahi mila" balance disputes block new job posts
     # --- Launch offers (domain/offers.py): one per phone number AND per device id; never stacked with a referral discount
     offer_first_booking_cap_inr: int = 50     # first booking: platform fee waived up to this much (whole booking)
     offer_second_booking_inr: int = 25        # second booking paid within N days of the first: this much off the fee

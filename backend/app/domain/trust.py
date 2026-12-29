@@ -274,7 +274,15 @@ def warranty_for_quote(job: Job, worker: User) -> int:
 
 def _settled_payment(db: Session, a: Assignment) -> Payment | None:
     p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
+    if p and p.scheme == "advance":  # v3: the work is paid for once it is done (the balance goes directly to the worker)
+        ok = a.job.status == JobStatus.completed and a.completed_at and p.escrow_state in (
+            EscrowState.held, EscrowState.released, EscrowState.split)
+        return p if ok else None
     return p if p and p.escrow_state in (EscrowState.released, EscrowState.split) and p.worker_payout_paise > 0 else None
+
+
+def _warranty_start(p: Payment, a: Assignment):
+    return a.completed_at if p.scheme == "advance" else p.released_at
 
 
 def refixes_of(db: Session, a: Assignment) -> list[Assignment]:
@@ -294,10 +302,11 @@ def warranty_view(db: Session, a: Assignment) -> dict | None:
     out["refixes_used"] = len(kids)
     open_kid = next((k for k in kids if k.job.status not in (JobStatus.completed, JobStatus.cancelled)), None)
     out["open_job_id"] = str(open_kid.job_id) if open_kid else None
-    if not p or not p.released_at:
+    start = _warranty_start(p, a) if p else None
+    if not start:
         out["reason"] = "not_released"
         return out
-    until = p.released_at + timedelta(days=days)
+    until = start + timedelta(days=days)
     out["until"] = until.isoformat()
     out["active"] = days > 0 and now() <= until
     if not out["active"]:
@@ -355,6 +364,8 @@ def request_refix(db: Session, customer: User, a: Assignment, reason: str, photo
     db.flush()
     new_nonce(r)
     a.worker.worker_profile.refix_count += 1
+    from . import bonus
+    bonus.forfeit(db, a, "refix")  # payment v3: a job that came back earns no visit bonus
     flows.add_event(db, a, "refix_requested", "customer", note=reason[:500], photos=photos)
     audit(db, actor_id=customer.id, action="refix.requested", entity="assignment", entity_id=r.id, parent=a.id)
     notify(db, a.worker_id, "refix_requested", job_id=job.id, assignment_id=r.id, locality=orig.locality, reason=reason[:80])

@@ -146,5 +146,19 @@
  "err.wage_mode_locked": "Payment ka tareeka ab nahi badal sakta: is site ka paisa pehle hi ja chuka hai.",
  "err.cash_job_no_escrow": "Aap in mazdooron ko cash dete hain. Sirf fee aapke fee wallet se jaati hai.",
  "notif.wage_unpaid.title": "Mazdoor keh raha hai paisa nahi mila",
- "notif.wage_unpaid.body": "{name} keh rahe hain ₹{amount} ki mazdoori nahi mili. Please aaj hi dein."
+ "notif.wage_unpaid.body": "{name} keh rahe hain ₹{amount} ki mazdoori nahi mili. Please aaj hi dein.",
+ "err.balance_unpaid_block": "Naya kaam post nahi kar sakte: {count} mazdoor keh rahe hain aapne paise nahi diye. Unhe seedhe paise dein, phir unse 'Paisa mila' dabane ko kahein.",
+ "err.balance_not_due": "Yeh kaam poora hone ke baad kar sakte hain.",
+ "err.utr_invalid": "UPI reference number 12 digit ka hota hai.",
+ "err.upi_vpa_invalid": "UPI ID aise likhein: name@bank",
+ "notif.balance_marked.title": "{name} keh rahe hain ₹{amount} de diye",
+ "notif.balance_marked.body": "Kya aapko ₹{amount} mile? 'Paisa mila' ya 'Nahi mila' dabayein.",
+ "notif.balance_unpaid.title": "Mazdoor keh raha hai ₹{amount} nahi mile",
+ "notif.balance_unpaid.body": "{name} keh rahe hain ₹{amount} baaki nahi mile. Please aaj hi {name} ko seedhe dein.",
+ "notif.balance_reminder.title": "{name} ko ₹{amount} dein",
+ "notif.balance_reminder.body": "Kaam poora hua. {name} ko ₹{amount} seedhe UPI ya cash dein, phir 'Maine de diye' dabayein.",
+ "notif.visit_bonus_paid.title": "Visit bonus ₹{amount} mila",
+ "notif.visit_bonus_paid.body": "{jobs} kaam ({month}) ka ₹{amount} bonus aapki kamai mein jud gaya.",
+ "notif.visit_cancelled.title": "Aapke aane ke baad customer ne kaam cancel kiya",
+ "notif.visit_cancelled.body": "Mahine ke end mein visit bonus phir bhi milega."
 }

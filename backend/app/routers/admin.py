@@ -12,13 +12,13 @@ from sqlalchemy.orm import Session
 from .. import services
 from ..audit import audit
 from ..db import get_db
-from ..domain import cash, cities, flows, levels, team, trust, wallet
+from ..domain import balance, bonus, cash, cities, flows, levels, team, trust, wallet
 from ..domain.state import transition
 from ..enums import BidStatus, DisputeStatus, DocStatus, EscrowState, JobStatus, Role, TicketStatus
 from ..errors import AppError
 from ..models import (
     Assignment, AssignmentEvent, Attendance, AuditLog, Bid, ChatMessage, Dispute, Job, Notification, Payment, Payout, Rating,
-    SupportTicket, User, WalletTxn, WebhookEvent, WorkerProfile, WorkItem, FeeWallet,
+    SupportTicket, User, VisitBonus, WalletTxn, WebhookEvent, WorkerProfile, WorkItem, FeeWallet,
 )
 from ..security import require
 from .views import assignment_view, job_card, payment_view, rating_breakdown, signed, work_item_view, worker_summary
@@ -75,6 +75,14 @@ def kpis(user: User = Depends(A), db: Session = Depends(get_db)):
     pend = db.execute(select(Payout.status, func.count(), func.coalesce(func.sum(Payout.amount_paise), 0))
                       .where(Payout.status.in_(["processing", "failed"])).group_by(Payout.status)).all()
     pend = {st: (n, int(amt) / 100) for st, n, amt in pend}
+    bonus_cost = int(db.scalar(select(func.coalesce(func.sum(VisitBonus.amount_paise), 0)).where(
+        VisitBonus.status.in_(["earned", "paid"]))) or 0)
+    direct: dict = {}
+    for p in db.scalars(select(Payment).where(Payment.scheme == "advance", Payment.escrow_state != EscrowState.created)):
+        st = balance.state(p) or "due"
+        d = direct.setdefault(st, {"count": 0, "amount_inr": 0.0})
+        d["count"] += 1
+        d["amount_inr"] += p.balance_paise / 100
     loc = db.execute(select(Job.locality, Job.city, func.count()).where(Job.created_at >= since30)
                      .group_by(Job.locality, Job.city).order_by(func.count().desc()).limit(6)).all()
     return {
@@ -86,10 +94,19 @@ def kpis(user: User = Depends(A), db: Session = Depends(get_db)):
                               .where(Payment.escrow_state != EscrowState.created)) or 0) / 100,
         "in_escrow_inr": (db.scalar(select(func.coalesce(func.sum(Payment.amount_paise), 0))
                                     .where(Payment.escrow_state == EscrowState.held)) or 0) / 100,
-        # Revenue = BuildCrew's own fees (escrow fee net of offers + urgent fee + card charges + fee-wallet fees), GST EXCLUDED.
-        # GST collected (fee GST + "Govt GST on work") is a liability shown separately, never revenue.
+        # Revenue = BuildCrew's own fees (platform fee net of offers + visiting fee - workers' visit bonuses + urgent fee + card
+        # charges + fee-wallet fees), GST EXCLUDED. GST collected (fee GST + "Govt GST on work") is a liability shown
+        # separately, never revenue. Advances held for workers are a liability too.
         "platform_revenue_inr": (_sum(db, Payment.platform_fee_paise + Payment.urgent_fee_paise + Payment.card_charge_paise, settled)
-                                 + _wallet_sum(db, WalletTxn.fee_paise)) / 100,
+                                 + _wallet_sum(db, WalletTxn.fee_paise) - bonus_cost) / 100,
+        "visiting_fees_inr": _sum(db, Payment.visiting_fee_paise, settled) / 100,
+        "visit_bonus_cost_inr": bonus_cost / 100,
+        "advances_held_inr": (db.scalar(select(func.coalesce(func.sum(Payment.advance_paise), 0)).where(
+            Payment.scheme == "advance", Payment.escrow_state == EscrowState.held)) or 0) / 100,
+        "direct_balances": direct,
+        "balance_disputes_open": db.scalar(select(func.count()).select_from(Dispute).where(
+            Dispute.kind == "balance_unpaid", Dispute.status != DisputeStatus.resolved)) or 0,
+        "visit_bonus": bonus.admin_summary(db),
         "gst_collected_inr": (_sum(db, Payment.fee_gst_paise + Payment.labour_gst_paise, settled) + _wallet_sum(db, WalletTxn.gst_paise)) / 100,
         "labour_gst_collected_inr": _sum(db, Payment.labour_gst_paise, settled) / 100,
         "fee_gst_collected_inr": (_sum(db, Payment.fee_gst_paise, settled) + _wallet_sum(db, WalletTxn.gst_paise)) / 100,
@@ -384,7 +401,8 @@ def disputes(status: str = "all", min_amount: float | None = None, max_amount: f
                     "raised_by": db.get(User, d.raised_by).name, "job_id": str(a.job_id), "locality": a.job.locality,
                     "worker": a.worker.name, "customer": db.get(User, a.job.customer_id).name,
                     "amount_inr": amount, "escrow_state": p.escrow_state.value if p else None, "resolution": d.resolution,
-                    "kind": a.job.kind, "dispute_kind": d.kind, "cash_payment": cash.is_cash(a.job), **_urgent(a.job)})
+                    "kind": a.job.kind, "dispute_kind": d.kind, "cash_payment": cash.is_cash(a.job), **_urgent(a.job),
+                    "balance": balance.view(db, a, p, "admin") if p else None})
     return out
 
 
@@ -611,6 +629,8 @@ class CityIn(BaseModel):
     state_code: str | None = Field(default=None, max_length=2)
     fee_per_worker_inr: float | None = Field(default=None, ge=0, le=1000)
     fee_per_day_inr: float | None = Field(default=None, ge=0, le=1000)
+    visiting_fee_inr: float | None = Field(default=None, ge=0, le=1000)   # v3 single jobs (BuildCrew's)
+    visit_bonus_inr: float | None = Field(default=None, ge=0, le=1000)    # worker's monthly share (<= visiting fee)
     min_wage_unskilled_inr: int | None = Field(default=None, ge=100, le=10_000)
     min_wage_semi_skilled_inr: int | None = Field(default=None, ge=100, le=10_000)
     min_wage_skilled_inr: int | None = Field(default=None, ge=100, le=10_000)
@@ -621,7 +641,7 @@ class CityIn(BaseModel):
 def city_put(key: str, body: CityIn, user: User = Depends(A), db: Session = Depends(get_db)):
     """Create or edit a city row (fees in rupees here, stored in paise)."""
     data = body.model_dump(exclude_unset=True)
-    for k in ("fee_per_worker", "fee_per_day"):
+    for k in ("fee_per_worker", "fee_per_day", "visiting_fee", "visit_bonus"):
         if data.get(f"{k}_inr") is not None:
             data[f"{k}_paise"] = int(round(data.pop(f"{k}_inr") * 100))
         else:
@@ -665,3 +685,24 @@ def wallets(user: User = Depends(A), db: Session = Depends(get_db)):
                     "recent": [wallet.txn_view(t) for t in sorted(txns, key=lambda t: t.created_at, reverse=True)[:10]]})
     out.sort(key=lambda r: (-r["open_complaints"], r["balance_inr"]))
     return out
+
+
+# ------------------------------------------------------------------ payment v3: visit bonuses (worker's share of the visiting fee)
+@router.get("/visit-bonuses")
+def visit_bonuses(status: str | None = None, user: User = Depends(A), db: Session = Depends(get_db)):
+    return {"summary": bonus.admin_summary(db), "rows": bonus.admin_rows(db, status)}
+
+
+@router.post("/visit-bonuses/run")
+def visit_bonus_run(user: User = Depends(A), db: Session = Depends(get_db)):
+    """Pay every earned bonus of earlier months now (the sweep does this on/after the 1st by itself). Idempotent."""
+    out = bonus.run_monthly(db, actor_id=user.id)
+    db.commit()
+    return out
+
+
+@router.post("/visit-bonuses/{bonus_id}/restore")
+def visit_bonus_restore(bonus_id: uuid.UUID, user: User = Depends(A), db: Session = Depends(get_db)):
+    vb = bonus.restore(db, user, bonus_id)
+    db.commit()
+    return bonus.row_view(db, vb)

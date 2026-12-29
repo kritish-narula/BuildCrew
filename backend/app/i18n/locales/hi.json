@@ -146,5 +146,19 @@
  "err.wage_mode_locked": "भुगतान का तरीका अब नहीं बदल सकता: इस साइट का पैसा पहले ही जा चुका है।",
  "err.cash_job_no_escrow": "आप इन मज़दूरों को नकद देते हैं। सिर्फ़ फीस आपके फीस वॉलेट से जाती है।",
  "notif.wage_unpaid.title": "मज़दूर कह रहा है पैसा नहीं मिला",
- "notif.wage_unpaid.body": "{name} कह रहे हैं ₹{amount} की मज़दूरी नहीं मिली। कृपया आज ही दें।"
+ "notif.wage_unpaid.body": "{name} कह रहे हैं ₹{amount} की मज़दूरी नहीं मिली। कृपया आज ही दें।",
+ "err.balance_unpaid_block": "नया काम नहीं डाल सकते: {count} मज़दूर कह रहे हैं कि आपने पैसे नहीं दिए। उन्हें सीधे पैसे दें, फिर उनसे 'पैसा मिला' दबाने को कहें।",
+ "err.balance_not_due": "यह काम पूरा होने के बाद कर सकते हैं।",
+ "err.utr_invalid": "UPI रेफ़रेंस नंबर 12 अंकों का होता है।",
+ "err.upi_vpa_invalid": "UPI ID ऐसे लिखें: name@bank",
+ "notif.balance_marked.title": "{name} कह रहे हैं ₹{amount} दे दिए",
+ "notif.balance_marked.body": "क्या आपको ₹{amount} मिले? 'पैसा मिला' या 'नहीं मिला' दबाएँ।",
+ "notif.balance_unpaid.title": "मज़दूर कह रहा है ₹{amount} नहीं मिले",
+ "notif.balance_unpaid.body": "{name} कह रहे हैं ₹{amount} बाकी नहीं मिले। कृपया आज ही {name} को सीधे दें।",
+ "notif.balance_reminder.title": "{name} को ₹{amount} दें",
+ "notif.balance_reminder.body": "काम पूरा हुआ। {name} को ₹{amount} सीधे UPI या नकद दें, फिर 'मैंने दे दिए' दबाएँ।",
+ "notif.visit_bonus_paid.title": "आने का बोनस ₹{amount} मिला",
+ "notif.visit_bonus_paid.body": "{jobs} कामों ({month}) का ₹{amount} बोनस आपकी कमाई में जुड़ गया।",
+ "notif.visit_cancelled.title": "आपके आने के बाद ग्राहक ने काम रद्द किया",
+ "notif.visit_cancelled.body": "महीने के अंत में आने का बोनस फिर भी मिलेगा।"
 }

@@ -146,5 +146,19 @@
  "err.wage_mode_locked": null,
  "err.cash_job_no_escrow": null,
  "notif.wage_unpaid.title": null,
- "notif.wage_unpaid.body": null
+ "notif.wage_unpaid.body": null,
+ "err.balance_unpaid_block": null,
+ "err.balance_not_due": null,
+ "err.utr_invalid": null,
+ "err.upi_vpa_invalid": null,
+ "notif.balance_marked.title": null,
+ "notif.balance_marked.body": null,
+ "notif.balance_unpaid.title": null,
+ "notif.balance_unpaid.body": null,
+ "notif.balance_reminder.title": null,
+ "notif.balance_reminder.body": null,
+ "notif.visit_bonus_paid.title": null,
+ "notif.visit_bonus_paid.body": null,
+ "notif.visit_cancelled.title": null,
+ "notif.visit_cancelled.body": null
 }

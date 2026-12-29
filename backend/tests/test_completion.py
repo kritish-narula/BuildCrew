@@ -66,9 +66,10 @@ def photo(h, name="x.jpg"):
     return r.json()["key"]
 
 
-# Paid in full for a Rs 1,500 plumber quote (fee model v2): quote + "Govt GST on work" 18% (plumber is a gst_on_labour
-# trade, worker has no GSTIN) + Rs 30 platform fee (default city) + 18% GST on the fee.
-FULL = 1500 + 270 + 30 + 5.4
+# Paid upfront for a Rs 1,500 plumber quote (payment v3): 25% advance + "Govt GST on work" 18% on the FULL price (plumber is
+# a gst_on_labour trade, worker has no GSTIN) + Rs 30 platform fee (default city) + Rs 50 visiting fee + 18% GST on both
+# fees. The other Rs 1,125 is paid by the customer directly to the worker after the work.
+FULL = 375 + 270 + 30 + 50 + 14.4
 
 
 class Hire:
@@ -115,6 +116,13 @@ class Hire:
 
     def rework(self, reasons=("incomplete",), note="not finished", photos=()):
         return client.post(f"/customer/jobs/{self.jid}/rework", headers=self.c, json={"reasons": list(reasons), "note": note, "photos": list(photos)})
+
+    def settle_balance(self):
+        """v3: customer pays the 75% directly and says so, the worker says "Paisa mila" -> the advance is released."""
+        assert client.post(f"/customer/jobs/{self.jid}/balance-paid", headers=self.c, json={"method": "cash"}).status_code == 200
+        r = client.post(f"/worker/assignments/{self.asg}/balance-confirm", headers=self.w, json={"paid": True})
+        assert r.status_code == 200, r.text
+        return r.json()
 
     def pay_state(self):
         return self.a()["payment"]["escrow_state"] if self.a() else None
@@ -166,7 +174,9 @@ def test_send_back_redo_then_confirm_rate_and_release():
     assert client.post(f"/customer/jobs/{h.jid}/complete", headers=h.c).status_code == 200
     assert client.post(f"/customer/jobs/{h.jid}/complete", headers=h.c).status_code == 200  # idempotent
     assert client.post(f"/customer/jobs/{h.jid}/release", headers=h.c).status_code == 409  # rating still required
-    assert client.post(f"/customer/jobs/{h.jid}/rate", headers=h.c, json=STARS).json()["payment"]["escrow_state"] == "released"
+    # v3: the rating no longer moves money; the advance waits for the direct balance
+    assert client.post(f"/customer/jobs/{h.jid}/rate", headers=h.c, json=STARS).json()["payment"]["escrow_state"] == "held"
+    assert h.settle_balance()["state"] == "confirmed" and h.pay_state() == "released"
     assert [e["kind"] for e in h.a()["timeline"]] == ["worker_done", "rework_requested", "worker_done", "confirmed"]
 
 
@@ -211,7 +221,7 @@ def test_third_disagreement_opens_dispute_and_money_stays_frozen():
     res = client.post(f"/admin/disputes/{d1['id']}/resolve", headers=admin, json={"worker_share_pct": 40, "penalise": False, "note": "split"})
     assert res.status_code == 200
     assert h.pay_state() == "split" and h.job()["status"] == "completed"
-    assert h.a()["payment"]["worker_payout_inr"] == 600  # 40 % of 1500
+    assert h.a()["payment"]["worker_payout_inr"] == 150  # v3: 40 % of the 375 advance (the rest is paid directly)
 
 
 def test_worker_can_raise_a_dispute_when_customer_is_unfair():
@@ -240,7 +250,8 @@ def test_auto_confirm_after_48h_pays_worker_with_neutral_rating():
     assert h.job()["status"] == "in_progress" and a["auto_confirm_at"] and not a["auto_confirmed"]
     backdate(h.asg, worker_done_at=49)
     j = h.job()  # the customer's next open after 48 h
-    assert j["status"] == "completed" and j["assignment"]["auto_confirmed"] and j["assignment"]["payment"]["escrow_state"] == "released"
+    assert j["status"] == "completed" and j["assignment"]["auto_confirmed"] and j["assignment"]["payment"]["escrow_state"] == "held"
+    assert j["assignment"]["balance"]["state"] == "due"  # v3: the advance now waits for the direct balance
     assert j["assignment"]["ratings"]["customer_to_worker"]["is_auto"] is True
     assert [e["kind"] for e in j["assignment"]["timeline"]] == ["worker_done", "auto_confirmed"]
     with SessionLocal() as db:
@@ -275,7 +286,7 @@ def test_confirmed_but_never_rated_for_48h_releases_with_neutral_rating():
     client.post(f"/customer/jobs/{h.jid}/complete", headers=h.c)
     assert h.pay_state() == "held"
     backdate(h.asg, completed_at=49)
-    assert h.job()["status"] == "completed" and h.pay_state() == "released"
+    assert h.job()["status"] == "completed" and h.pay_state() == "held"  # v3: rating gate gone; balance decides
     assert h.a()["timeline"][-1]["kind"] == "auto_rated"
 
 
@@ -284,7 +295,7 @@ def test_listing_sweeps_due_assignments_for_the_worker():
     h.done()
     backdate(h.asg, worker_done_at=50)
     mine = next(x for x in client.get("/worker/assignments", headers=h.w).json() if x["id"] == h.asg)
-    assert mine["job"]["status"] == "completed" and mine["payment"]["escrow_state"] == "released"
+    assert mine["job"]["status"] == "completed" and mine["payment"]["escrow_state"] == "held" and mine["balance"]["state"] == "due"
 
 
 # ------------------------------------------------------------------ cancel / refund / re-open
@@ -307,21 +318,29 @@ def test_cancel_after_payment_before_start_refunds_in_full():
     assert r["status"] == "cancelled" and r["refunded_inr"] == FULL  # quote + labour GST + platform fee + fee GST
     with SessionLocal() as db:
         p = db.query(Payment).filter(Payment.assignment_id == uuid.UUID(h.asg)).one()
-        assert p.escrow_state.value == "refunded" and p.refund_paise == 180540 and p.worker_payout_paise == 0
+        assert p.escrow_state.value == "refunded" and p.refund_paise == 73940 and p.worker_payout_paise == 0
     pays = client.get("/customer/payments", headers=h.c).json()
     assert any(x["job_id"] == h.jid and x["escrow_state"] == "refunded" for x in pays)
     assert all(x["id"] != h.asg for x in client.get("/worker/assignments", headers=h.w).json())  # gone from the worker's list
 
 
-def test_cancel_after_work_started_must_go_through_support():
+def test_cancel_after_arrival_refunds_the_advance_and_keeps_the_fees():
+    """v3: the worker came (start code verified): advance + Govt GST on work back, visiting + platform fee (+ GST) kept."""
     h = Hire()
     h.start()
-    r = client.post(f"/customer/jobs/{h.jid}/cancel", headers=h.c)
-    assert r.status_code == 409 and error(r) == "err.job_started_dispute"
-    assert h.pay_state() == "held"
-    assert client.post(f"/customer/jobs/{h.jid}/dispute", headers=h.c, json={"reason": "I want to stop this job"}).status_code == 200
     r = client.post(f"/customer/jobs/{h.jid}/reopen", headers=h.c)
-    assert r.status_code == 409
+    assert r.status_code == 409  # "choose another worker" is not possible once he is on site
+    r = client.post(f"/customer/jobs/{h.jid}/cancel", headers=h.c)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"status": "cancelled", "refunded_inr": 375 + 270, "kept_inr": 30 + 50 + 14.4}
+    with SessionLocal() as db:
+        p = db.query(Payment).filter(Payment.assignment_id == uuid.UUID(h.asg)).one()
+        assert p.escrow_state.value == "split" and p.worker_payout_paise == 0 and p.platform_fee_paise == 8000
+    # after he said "finished" the customer must go through support instead
+    f = Hire()
+    f.done()
+    assert error(client.post(f"/customer/jobs/{f.jid}/cancel", headers=f.c)) == "err.job_started_dispute"
+    assert f.pay_state() == "held"
 
 
 def test_change_worker_refunds_and_brings_earlier_quotes_back():

@@ -9,7 +9,7 @@ from ..config import get_settings
 from ..crypto import mask_phone
 from ..enums import RatingDirection
 from ..i18n import t
-from ..domain import availability, levels, trust
+from ..domain import availability, balance, levels, trust
 from ..models import Assignment, Attendance, Bid, Job, Payment, Rating, User, WorkerProfile, WorkItem
 
 
@@ -107,7 +107,12 @@ def payment_view(p: Payment | None) -> dict | None:
             "offer_discount_inr": (p.offer_discount_paise or 0) / 100, "fee_gst_inr": (p.fee_gst_paise or 0) / 100,
             "labour_gst_inr": (p.labour_gst_paise or 0) / 100, "card_charge_inr": (p.card_charge_paise or 0) / 100,
             "upi_total_inr": sub / 100, "card_charge_if_card_inr": bp_of(sub, get_settings().card_charge_bp) / 100,
-            "card_charge_pct": get_settings().card_charge_pct, "gst_rate_pct": get_settings().gst_rate_pct}
+            "card_charge_pct": get_settings().card_charge_pct, "gst_rate_pct": get_settings().gst_rate_pct,
+            # payment v3: "advance" = pay advance_pct% + fees now, the balance directly to the worker after the work
+            "scheme": p.scheme or "full", "advance_inr": (p.advance_paise or 0) / 100, "balance_inr": (p.balance_paise or 0) / 100,
+            "visiting_fee_inr": (p.visiting_fee_paise or 0) / 100,
+            "platform_fee_only_inr": (p.platform_fee_paise - (p.visiting_fee_paise or 0)) / 100,
+            "advance_pct": get_settings().advance_pct if p.scheme == "advance" else None, "advance_outcome": p.advance_outcome}
 
 
 def assignment_view(db: Session, a: Assignment | None, lang: str, viewer: str = "admin") -> dict | None:
@@ -161,6 +166,7 @@ def assignment_view(db: Session, a: Assignment | None, lang: str, viewer: str = 
             "started_at": a.started_at.isoformat() if a.started_at else None,
             "completed_at": a.completed_at.isoformat() if a.completed_at else None,
             "payment": payment_view(p), "ratings": ratings,
+            "balance": balance.view(db, a, p, viewer),  # v3 direct balance card (None for team / old payments)
             "attendance": [{"in": x.checkin_at.isoformat(), "out": x.checkout_at.isoformat() if x.checkout_at else None,
                             "offline": x.offline_synced, "geofence_ok": x.geofence_ok, "code_status": x.code_status,
                             "selfie": signed(x.checkin_selfie_url)} for x in att]}

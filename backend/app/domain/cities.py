@@ -17,7 +17,8 @@ from . import fees, pricing
 
 REFRESH_SECONDS = 30.0
 _loaded_at = 0.0
-FIELDS = ("display_name", "state_code", "fee_per_worker_paise", "fee_per_day_paise", "min_wage_unskilled_inr",
+FIELDS = ("display_name", "state_code", "fee_per_worker_paise", "fee_per_day_paise", "visiting_fee_paise", "visit_bonus_paise",
+          "min_wage_unskilled_inr",
           "min_wage_semi_skilled_inr", "min_wage_skilled_inr", "note")
 
 
@@ -48,6 +49,8 @@ def view(row: dict) -> dict:
     return {"key": row["key"], "display_name": row["display_name"], "state_code": row["state_code"],
             "fee_per_worker_inr": row["fee_per_worker_paise"] / 100, "fee_per_day_inr": row["fee_per_day_paise"] / 100,
             "fee_per_worker_paise": row["fee_per_worker_paise"], "fee_per_day_paise": row["fee_per_day_paise"],
+            "visiting_fee_paise": int(row.get("visiting_fee_paise", 5000)), "visiting_fee_inr": int(row.get("visiting_fee_paise", 5000)) / 100,
+            "visit_bonus_paise": int(row.get("visit_bonus_paise", 3000)), "visit_bonus_inr": int(row.get("visit_bonus_paise", 3000)) / 100,
             "min_wage": {"unskilled": row["min_wage_unskilled_inr"], "semi_skilled": row["min_wage_semi_skilled_inr"],
                          "skilled": row["min_wage_skilled_inr"]},
             "note": row["note"], "placeholder": "placeholder" in (row["note"] or "").lower()}
@@ -58,7 +61,7 @@ def public_config(city: str | None) -> dict:
     s = get_settings()
     row = pricing.city_row(city)
     return {**view(row), "city": city, "gst_rate_pct": s.gst_rate_pct, "fee_gst_exclusive": True,
-            "card_charge_pct": s.card_charge_pct, "trade_gst_on_labour": dict(fees.TRADE_GST),
+            "card_charge_pct": s.card_charge_pct, "advance_pct": s.advance_pct, "trade_gst_on_labour": dict(fees.TRADE_GST),
             "trade_skill": dict(pricing.TRADE_SKILL)}
 
 
@@ -84,9 +87,11 @@ def upsert_city(db: Session, admin: User, key: str, body: dict) -> dict:
         c.state_code = body["state_code"] or None
     if c.state_code and not (len(c.state_code) == 2 and c.state_code.isdigit()):
         raise AppError("err.validation", 422)
-    for f in ("fee_per_worker_paise", "fee_per_day_paise"):
+    for f in ("fee_per_worker_paise", "fee_per_day_paise", "visiting_fee_paise", "visit_bonus_paise"):
         if not 0 <= int(getattr(c, f)) <= 100_000:
             raise AppError("err.validation", 422)
+    if int(c.visit_bonus_paise) > int(c.visiting_fee_paise):  # the worker's share can never exceed the visiting fee
+        raise AppError("err.validation", 422)
     for f in ("min_wage_unskilled_inr", "min_wage_semi_skilled_inr", "min_wage_skilled_inr"):
         if not 100 <= int(getattr(c, f)) <= 10_000:
             raise AppError("err.validation", 422)

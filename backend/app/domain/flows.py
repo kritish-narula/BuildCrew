@@ -19,7 +19,7 @@ from ..errors import AppError
 from ..models import (
     Assignment, AssignmentEvent, Attendance, Bid, Dispute, Job, Payment, Payout, Rating, User, WorkerProfile,
 )
-from . import availability, fees, offers, referrals, trust, urgent
+from . import availability, balance, bonus, fees, offers, referrals, trust, urgent
 from .notify import notify
 from .fees import compute_fees
 from .state import transition
@@ -189,19 +189,26 @@ def _hire_terms(db: Session, a: Assignment, bid: Bid) -> tuple[int, int, bool]:
     return labour, days, fees.gst_on_labour(trades, valid_gstin(gstin))
 
 
+def advance_pct_for(job: Job, a: Assignment) -> int | None:
+    """Payment v3: single (homeowner) jobs pay `advance_pct`% upfront + fees; team jobs keep the v2 escrow (None)."""
+    return get_settings().advance_pct if job.kind != "team" and a.work_item_id is None and a.kind == "job" else None
+
+
 def new_payment(db: Session, customer: User, job: Job, a: Assignment, bid: Bid, *, urgent_fee_paise: int = 0,
                 with_referral: bool = True):
     """Escrow order for one hire. Launch offer vs referral discount: whichever is larger (never both)."""
     labour, days, lab_gst = _hire_terms(db, a, bid)
     base = fees.base_fee(days, job.city)
+    pct = advance_pct_for(job, a)
     code, offer = offers.best(db, customer, job, base)
-    discount, credit = referrals.discount_for(db, customer.id, labour) if with_referral else (0, None)
+    held = labour if pct is None else fees.advance_of(labour, pct)  # a referral credit never exceeds what goes to the worker via us
+    discount, credit = referrals.discount_for(db, customer.id, held) if with_referral else (0, None)
     if discount > offer:
         code, offer = None, 0
     else:
         discount, credit = 0, None
     f = compute_fees(labour, days=days, city=job.city, labour_gst=lab_gst, urgent_fee_paise=urgent_fee_paise, offer_paise=offer,
-                     offer_code=code, referral_paise=discount)
+                     offer_code=code, referral_paise=discount, advance_pct=pct)
     order = services.payment().create_escrow_order(
         receipt=f"asg_{a.id.hex[:20]}", amount_paise=f.customer_pays_paise,
         worker_payout_paise=f.worker_payout_paise, worker_account_id=f"worker_{bid.worker_id.hex[:12]}")
@@ -210,6 +217,23 @@ def new_payment(db: Session, customer: User, job: Job, a: Assignment, bid: Bid, 
     db.add(p)
     db.flush()
     return p, credit
+
+
+def quote_split(db: Session, customer: User, job: Job, bid: Bid) -> dict | None:
+    """Single job, before accepting: "You pay Rs X now, Rs Y to the worker after the work" (UPI, offer preview included,
+    no referral). Server-side numbers only; the payment screen shows the final ones."""
+    if job.kind == "team":
+        return None
+    from .billing import valid_gstin
+    days = max([wi.days or 1 for wi in job.work_items] or [1])
+    wp = bid.worker.worker_profile
+    lab_gst = fees.gst_on_labour([wi.trade.value for wi in job.work_items], valid_gstin(wp.gstin if wp else None))
+    base = fees.base_fee(days, job.city)
+    code, offer = offers.best(db, customer, job, base)
+    f = compute_fees(bid.quoted_price_paise, days=days, city=job.city, labour_gst=lab_gst, offer_paise=offer, offer_code=code,
+                     urgent_fee_paise=urgent.fee_for(job), advance_pct=get_settings().advance_pct)
+    return {"now_inr": f.customer_pays_paise / 100, "later_inr": f.balance_paise / 100, "advance_inr": f.advance_paise / 100,
+            "price_inr": f.labour_paise / 100, "advance_pct": get_settings().advance_pct}
 
 
 def reprice(db: Session, a: Assignment, p: Payment, method: str) -> Payment:
@@ -224,7 +248,8 @@ def reprice(db: Session, a: Assignment, p: Payment, method: str) -> Payment:
                                                                           exclude_payment_id=p.id)
     f = compute_fees(labour, days=days, city=a.job.city, labour_gst=lab_gst, urgent_fee_paise=p.urgent_fee_paise or 0,
                      offer_paise=offer, offer_code=code, referral_paise=p.referral_discount_paise or 0,
-                     method="card" if method == "card" else "upi")
+                     method="card" if method == "card" else "upi", advance_pct=advance_pct_for(a.job, a),
+                     visiting_fee_paise=p.visiting_fee_paise if p.scheme == "advance" else None)
     fees.apply_to(p, f)
     p.method = method
     return p
@@ -283,6 +308,7 @@ def mark_held(db: Session, p: Payment, a: Assignment, actor_id) -> None:
     a.escrow_status = EscrowState.held
     if not a.start_code_nonce:  # the customer now gets a start code to tell the worker on arrival
         trust.new_nonce(a)
+    bonus.create_pending(db, a, p)  # payment v3: the worker's share of the visiting fee, paid monthly once earned
     notify(db, a.worker_id, "payment_held", job_id=a.job_id, assignment_id=a.id, amount=round(p.worker_payout_paise / 100))
 
 
@@ -438,8 +464,14 @@ def _auto_rate(db: Session, a: Assignment) -> None:
                   ratee_id=a.worker_id, overall=0.0, is_auto=True, comment=None))
     db.flush()
     db.get(WorkerProfile, a.worker_id).completed_jobs += 1
+    if _scheme(db, a) == "advance":  # v3: the advance waits for the direct balance ("Paisa mila" / 48 h), not the rating
+        return
     release_payment(db, a, actor_id=None)
     audit(db, actor_id=None, action="payment.auto_released", entity="assignment", entity_id=a.id)
+
+
+def _scheme(db: Session, a: Assignment) -> str | None:
+    return db.scalar(select(Payment.scheme).where(Payment.assignment_id == a.id))
 
 
 def maybe_auto_confirm(db: Session, a: Assignment, at: datetime | None = None) -> bool:
@@ -449,6 +481,8 @@ def maybe_auto_confirm(db: Session, a: Assignment, at: datetime | None = None) -
     Only ever applies to money that is HELD, never in a dispute and never on a released hire."""
     at = at or now()
     job = a.job
+    if balance.tick(db, a, at):  # v3 direct balance: 48 h auto-release of the advance / 24 h "please pay" reminder
+        return True
     if a.kind == "refix":  # free visit: silence for 48 h confirms it (nothing to pay or rate)
         due = auto_confirm_at(a)
         if a.released_at is None and job.status == JobStatus.in_progress and due and at >= due:
@@ -487,6 +521,9 @@ def sweep_auto_confirm(db: Session, at: datetime | None = None) -> int:
          & (((Assignment.worker_done_at <= cutoff) & Assignment.rework_open.is_(False)) | (Assignment.completed_at <= cutoff)))
         | ((Assignment.kind == "refix") & (Assignment.worker_done_at <= cutoff) & Assignment.rework_open.is_(False)))).all()
     n = sum(1 for a in rows if maybe_auto_confirm(db, a, at))
+    n += balance.sweep(db, at)
+    if bonus.due_rows(db, at):  # on/after the 1st (IST): last month's visit bonuses are paid
+        n += bonus.run_monthly(db, at)["workers"]
     if n:
         db.flush()
     return n
@@ -547,6 +584,13 @@ def release_hire(db: Session, actor: User, a: Assignment, *, reason: str, reopen
                    actor_id=actor.id, reason=reason)
     else:
         transition(db, job, kind="job", field="status", new=JobStatus.cancelled, actor_id=actor.id, reason=reason)
+    if reason in ("worker_withdrew", "no_show"):
+        bonus.forfeit(db, a, "no_show" if reason == "no_show" else "worker_cancelled")
+    else:  # the customer cancelled before the worker arrived: everything was refunded, no visiting fee, no bonus
+        vb = bonus.of(db, a)
+        if vb and vb.status == "pending":
+            db.delete(vb)
+            db.flush()
     if paid and reason in ("worker_withdrew", "no_show"):
         wp = db.get(WorkerProfile, a.worker_id)
         wp.strikes += 1
@@ -655,6 +699,9 @@ def rate_worker(db: Session, customer: User, a: Assignment, *, quality: int, tim
     wp.completed_jobs += 1
     _award_badges(wp)
     audit(db, actor_id=customer.id, action="rating.submitted", entity="assignment", entity_id=a.id, overall=overall)
+    p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
+    if p and p.scheme == "advance":  # v3: rating no longer moves money; the advance follows the direct balance
+        return r
     release_payment(db, a, actor_id=customer.id)
     return r
 
@@ -692,7 +739,7 @@ def _award_badges(wp: WorkerProfile) -> None:
 
 
 # ------------------------------------------------------------------ escrow release / refund
-def release_payment(db: Session, a: Assignment, actor_id, *, by_admin: bool = False) -> Payment:
+def release_payment(db: Session, a: Assignment, actor_id, *, by_admin: bool = False, reason: str | None = None) -> Payment:
     """THE MANDATORY-RATING GATE. Money leaves escrow only if the customer→worker rating
     exists. This is enforced here, at the domain layer, so no endpoint (including a future
     one) can release without it. The only bypass is an admin resolving a dispute."""
@@ -703,9 +750,11 @@ def release_payment(db: Session, a: Assignment, actor_id, *, by_admin: bool = Fa
                                               Rating.direction == RatingDirection.customer_to_worker))
     if not rated and not by_admin:
         raise AppError("err.rating_required", 409)
+    if p.scheme == "advance" and not by_admin:  # v3: only the balance confirmation (or an admin) releases the advance
+        raise AppError("err.balance_not_due", 409)
     ref = services.payment().release(p.transfer_ref or p.razorpay_ref or "")
     transition(db, p, kind="escrow", field="escrow_state", new=EscrowState.released, actor_id=actor_id,
-               reason="admin_resolution" if by_admin else "rated")
+               reason=reason or ("admin_resolution" if by_admin else "rated"))
     p.released_at = now()
     a.escrow_status = EscrowState.released
     wp = db.get(WorkerProfile, a.worker_id)
@@ -728,6 +777,9 @@ def refund_or_split(db: Session, a: Assignment, admin: User, worker_share_pct: i
         raise AppError("err.payment_not_held", 409)
     if worker_share_pct >= 100:
         return release_payment(db, a, admin.id, by_admin=True)
+    if p.scheme == "advance":  # v3: only the held advance (+ its Govt GST on work) can go back; BuildCrew keeps its fees
+        refund_advance_part(db, a, p, admin.id, reason=f"worker_share={worker_share_pct}%", worker_share_pct=worker_share_pct)
+        return p
     worker_part = p.worker_payout_paise * worker_share_pct // 100
     lab_gst = p.labour_gst_paise * worker_share_pct // 100  # Govt GST on work follows the labour actually paid
     platform = (p.platform_fee_paise + p.fee_gst_paise + (p.urgent_fee_paise or 0) + p.card_charge_paise) if worker_share_pct else 0
@@ -752,6 +804,62 @@ def refund_or_split(db: Session, a: Assignment, admin: User, worker_share_pct: i
     return p
 
 
+def refund_advance_part(db: Session, a: Assignment, p: Payment, actor_id, *, reason: str, worker_share_pct: int = 0) -> int:
+    """Advance scheme: refund (100 - share)% of the held advance and of the Govt GST on work; the worker gets share% of
+    the advance; the visiting fee, platform fee, their GST, urgent fee and card charge stay with BuildCrew.
+    Escrow -> split (money was divided). Returns the refund in paise."""
+    if p.escrow_state != EscrowState.held:
+        raise AppError("err.payment_not_held", 409)
+    share = max(0, min(99, int(worker_share_pct)))
+    worker_part = p.advance_paise * share // 100
+    lab_keep = p.labour_gst_paise * share // 100
+    kept_fees = p.platform_fee_paise + p.fee_gst_paise + (p.urgent_fee_paise or 0) + p.card_charge_paise
+    refund = max(0, min(p.amount_paise - kept_fees, (p.advance_paise - worker_part) + (p.labour_gst_paise - lab_keep)))
+    if refund > 0:
+        p.refund_ref = services.payment().refund(p.razorpay_payment_id or p.razorpay_ref or "", refund, p.transfer_ref,
+                                                 p.worker_payout_paise - worker_part)
+        notify(db, a.job.customer_id, "refund_done", job_id=a.job_id, assignment_id=a.id, amount=round(refund / 100))
+    transition(db, p, kind="escrow", field="escrow_state", new=EscrowState.split, actor_id=actor_id, reason=reason)
+    p.refund_paise, p.worker_payout_paise, p.labour_gst_paise = refund, worker_part, lab_keep
+    p.released_at = now()
+    a.escrow_status = EscrowState.split
+    if worker_part:
+        db.get(WorkerProfile, a.worker_id).lifetime_earnings_paise += worker_part
+        trust.auto_payout(db, a, worker_part)
+    audit(db, actor_id=actor_id, action="payment.advance_refunded", entity="payment", entity_id=p.id, refund=refund,
+          worker_part=worker_part)
+    return refund
+
+
+def cancel_after_arrival(db: Session, customer: User, a: Assignment) -> dict:
+    """Payment v3: the customer cancels AFTER the worker arrived (start code verified) but before the work was finished.
+    The advance (+ Govt GST on work) is refunded; BuildCrew keeps the visiting + platform fee (+ GST): the worker came.
+    The worker's visit bonus is earned (he travelled). The job is cancelled."""
+    job = a.job
+    if job.customer_id != customer.id:
+        raise AppError("err.not_your_job", 403)
+    _ensure_active(a)
+    p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
+    if not p or p.scheme != "advance" or p.escrow_state != EscrowState.held:
+        raise AppError("err.job_started_dispute", 409)
+    if job.status != JobStatus.in_progress or not a.started_at or a.worker_done_at:
+        raise AppError("err.job_started_dispute", 409)
+    refunded = refund_advance_part(db, a, p, customer.id, reason="cancel_after_arrival")
+    p.advance_outcome = "refund"
+    referrals.free_credit(db, a)
+    a.released_at, a.release_reason = now(), "cancelled_after_arrival"
+    bid = db.get(Bid, a.accepted_bid_id)
+    transition(db, bid, kind="bid", field="status", new=BidStatus.withdrawn, actor_id=customer.id, reason="cancelled")
+    add_event(db, a, "released", "customer", reasons=["cancelled_after_arrival"])
+    transition(db, job, kind="job", field="status", new=JobStatus.cancelled, actor_id=customer.id, reason="cancelled_after_arrival")
+    bonus.earn(db, a)
+    availability.refresh_hired_days(db, a.worker_id)
+    notify(db, a.worker_id, "visit_cancelled", job_id=job.id, assignment_id=a.id)
+    audit(db, actor_id=customer.id, action="hire.cancelled_after_arrival", entity="assignment", entity_id=a.id, refunded=refunded)
+    services.realtime().publish(f"job:{a.job_id}", "hire_released", {"reason": "cancelled_after_arrival"})
+    return {"status": job.status.value, "refunded_inr": refunded / 100, "kept_inr": (p.amount_paise - refunded) / 100}
+
+
 # ------------------------------------------------------------------ earnings
 def worker_balance(db: Session, worker_id: uuid.UUID) -> dict:
     released = db.scalar(select(func.coalesce(func.sum(Payment.worker_payout_paise), 0))
@@ -765,6 +873,7 @@ def worker_balance(db: Session, worker_id: uuid.UUID) -> dict:
                          .where(Payout.worker_id == worker_id, Payout.status.in_(["processed", "processing", "paid"]))) or 0
     released, held, paid_out = int(released), int(held), int(paid_out)  # SUM() returns Decimal
     released += referrals.worker_credit_paise(db, worker_id)  # referral rewards are credited to earnings
+    released += bonus.credited_paise(db, worker_id)  # monthly visit bonuses (v3) are credited to earnings
     return {"available_paise": released - paid_out, "held_paise": held, "paid_out_paise": paid_out,
             "total_earned_paise": released}
 
@@ -903,12 +1012,19 @@ def resolve_dispute(db: Session, admin: User, d: Dispute, *, worker_share_pct: i
     if d.status == DisputeStatus.resolved:
         raise AppError("err.already_resolved", 409)
     a = db.get(Assignment, d.assignment_id)
+    if d.kind == "balance_unpaid":  # v3 "Nahi mila" on the direct balance: 100 = release the advance, 0 = refund it
+        if worker_share_pct not in (0, 100):
+            raise AppError("err.validation", 422)
+        balance.resolve(db, admin, d, release=worker_share_pct == 100, note=(note or "").strip())
+        return d
     if d.kind == "cash_unpaid":  # "Nahi mila": no money in escrow; support settles it with both sides, admin closes it
         d.status, d.resolution, d.resolved_by, d.resolved_at = DisputeStatus.resolved, (note or "closed by support").strip(), admin.id, now()
         audit(db, actor_id=admin.id, action="dispute.resolved", entity="dispute", entity_id=d.id, kind=d.kind)
         return d
     if a.kind != "refix":  # a free re-fix has no money to split
         refund_or_split(db, a, admin, max(0, min(100, worker_share_pct)))
+    if worker_share_pct < 100 or penalise:  # decided (partly) against the worker: no visit bonus for this job
+        bonus.forfeit(db, a, "dispute")
     if penalise:
         wp = db.get(WorkerProfile, a.worker_id)
         wp.strikes += 1
