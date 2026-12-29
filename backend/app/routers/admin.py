@@ -630,7 +630,7 @@ class CityIn(BaseModel):
     fee_per_worker_inr: float | None = Field(default=None, ge=0, le=1000)
     fee_per_day_inr: float | None = Field(default=None, ge=0, le=1000)
     visiting_fee_inr: float | None = Field(default=None, ge=0, le=1000)   # v3 single jobs (BuildCrew's)
-    visit_bonus_inr: float | None = Field(default=None, ge=0, le=1000)    # worker's monthly share (<= visiting fee)
+    visit_bonus_inr: float | None = Field(default=None, ge=0, le=1000)    # MAX worker bonus per job (<= visiting fee), x stars/5
     min_wage_unskilled_inr: int | None = Field(default=None, ge=100, le=10_000)
     min_wage_semi_skilled_inr: int | None = Field(default=None, ge=100, le=10_000)
     min_wage_skilled_inr: int | None = Field(default=None, ge=100, le=10_000)
@@ -657,12 +657,13 @@ def trade_flags(user: User = Depends(A), db: Session = Depends(get_db)):
 
 
 class TradeFlagIn(BaseModel):
-    gst_on_labour: bool
+    gst_on_labour: bool | None = None
+    labour_gst_bp: int | None = Field(default=None, ge=0, le=2800)   # 500 = 5% (pending CA confirmation)
 
 
 @router.put("/trades/{trade}")
 def trade_flag_put(trade: str, body: TradeFlagIn, user: User = Depends(A), db: Session = Depends(get_db)):
-    out = cities.set_trade(db, user, trade, body.gst_on_labour)
+    out = cities.set_trade(db, user, trade, body.gst_on_labour, body.labour_gst_bp)
     db.commit()
     return out
 

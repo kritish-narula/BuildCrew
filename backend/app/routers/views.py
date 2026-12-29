@@ -106,6 +106,7 @@ def payment_view(p: Payment | None) -> dict | None:
             "base_fee_inr": (p.base_fee_paise or 0) / 100, "offer_code": p.offer_code,
             "offer_discount_inr": (p.offer_discount_paise or 0) / 100, "fee_gst_inr": (p.fee_gst_paise or 0) / 100,
             "labour_gst_inr": (p.labour_gst_paise or 0) / 100, "card_charge_inr": (p.card_charge_paise or 0) / 100,
+            "labour_gst_pct": ((p.labour_gst_bp or get_settings().labour_gst_bp) / 100) if p.labour_gst_paise else 0,
             "upi_total_inr": sub / 100, "card_charge_if_card_inr": bp_of(sub, get_settings().card_charge_bp) / 100,
             "card_charge_pct": get_settings().card_charge_pct, "gst_rate_pct": get_settings().gst_rate_pct,
             # payment v3: "advance" = pay advance_pct% + fees now, the balance directly to the worker after the work

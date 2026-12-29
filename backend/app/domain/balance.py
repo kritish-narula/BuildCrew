@@ -259,5 +259,6 @@ def view(db: Session, a: Assignment, p: Payment | None, viewer: str) -> dict | N
         out["customer_name"] = _first(db, a.job.customer_id)
         vb = bonus.of(db, a)
         out["visit_bonus"] = {"amount_inr": vb.amount_paise / 100, "status": vb.status, "reason": vb.reason,
+                              "max_inr": bonus.max_of(vb) / 100, "stars": vb.stars, "basis": vb.basis, "rated": vb.basis is not None,
                               "pay_on": bonus.pay_date(vb.month).isoformat() if vb.month else None} if vb else None
     return out

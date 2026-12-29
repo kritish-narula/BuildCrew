@@ -2,8 +2,9 @@
 
 Money rules (the bill is a view of what was ACTUALLY paid, never a new calculation of fees):
   * labour is paid to the worker in full (100% his);
-  * "Govt GST on work" (18%): only for gst_on_labour trades when the worker has no GSTIN - collected by BuildCrew as
-    e-commerce operator (CGST s.9(5)), its own line;
+  * "Govt GST on work" (the trade's rate, 5% by default; the rate stored on the payment - old payments 18%): only for
+    gst_on_labour trades when the worker has no GSTIN - collected by BuildCrew as e-commerce operator (CGST s.9(5)), its
+    own line "Govt GST on work (5%)";
   * BuildCrew's platform fee is GST-EXCLUSIVE: fee line, launch-offer line (negative), then 18% GST (CGST+SGST in the
     platform's state, IGST otherwise); the urgent fee keeps its old GST-inclusive split;
   * referral discount: negative line (BuildCrew absorbs it); card payments: "Payment charges" line (no GST added);
@@ -28,7 +29,7 @@ from ..config import get_settings
 from ..enums import EscrowState
 from ..errors import AppError
 from ..models import Assignment, Bid, Bill, Job, Payment, User, WorkItem
-from . import team
+from . import fees, team
 
 IST = timezone(timedelta(hours=5, minutes=30))
 OFFER_LABEL = {"first_booking": "First booking offer", "second_booking": "Second booking offer",
@@ -36,13 +37,13 @@ OFFER_LABEL = {"first_booking": "First booking offer", "second_booking": "Second
 BILLABLE = (EscrowState.held, EscrowState.released, EscrowState.split)
 GSTIN_RE = re.compile(r"^(0[1-9]|[1-2]\d|3[0-8])[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 NOTE = ("Labour charges are paid in full to the worker. 'Govt GST on work' is charged only for trades notified for it when the "
-        "worker is not GST-registered; BuildCrew collects and pays it to the government. BuildCrew's platform fee is shown "
+        "worker is not GST-registered (5% for plumbing / carpentry); BuildCrew collects and pays it to the government. BuildCrew's platform fee is shown "
         "before GST; 18% GST on it is shown separately.")
 
 
 NOTE_V3 = ("The advance is held by BuildCrew and passed on to the worker after the balance is confirmed. The balance is paid by "
            "the customer directly to the worker and is outside this bill. 'Govt GST on work' (on the worker's full price) is "
-           "charged only for trades notified for it when the worker is not GST-registered. BuildCrew's visiting fee and "
+           "charged only for trades notified for it (5% for plumbing / carpentry) when the worker is not GST-registered. BuildCrew's visiting fee and "
            "platform fee are shown before GST; 18% GST on them is shown separately.")
 
 
@@ -126,7 +127,7 @@ def payment_parts(db: Session, a: Assignment, p: Payment) -> dict:
                 "offer_paise": int(p.offer_discount_paise or 0), "offer_code": p.offer_code, "fee_paise": fee,
                 "fee_gst_paise": int(p.fee_gst_paise or 0), "urgent_paise": int(p.urgent_fee_paise or 0),
                 "discount_paise": int(p.referral_discount_paise or 0), "card_paise": int(p.card_charge_paise or 0),
-                "total_paise": total, "balance_paise": int(p.balance_paise or 0)}
+                "total_paise": total, "balance_paise": int(p.balance_paise or 0), "labour_gst_bp": _lab_bp(p)}
     if a.work_item_id:  # team member: wage x days (days actually worked once he is settled)
         rate, unit = bid.quoted_price_paise, "day"
         qty = max(1, labour // rate) if rate else int(p.days or 1)
@@ -137,10 +138,17 @@ def payment_parts(db: Session, a: Assignment, p: Payment) -> dict:
          "offer_paise": int(p.offer_discount_paise or 0), "offer_code": p.offer_code, "fee_paise": int(p.platform_fee_paise),
          "fee_gst_paise": int(p.fee_gst_paise or 0), "urgent_paise": int(p.urgent_fee_paise or 0),
          "discount_paise": int(p.referral_discount_paise or 0), "card_paise": int(p.card_charge_paise or 0), "total_paise": total,
-         "visiting_paise": 0, "scheme": "full"}
+         "visiting_paise": 0, "scheme": "full", "labour_gst_bp": _lab_bp(p)}
     if x["base_fee_paise"] == 0 and x["fee_paise"] and not x["offer_paise"]:
         x["base_fee_paise"] = x["fee_paise"]  # rows from before the v2 fee model
     return x
+
+
+def _lab_bp(p: Payment) -> int:
+    """The labour GST rate a payment was charged at (bp). Rows from before 0016 were backfilled with 1800."""
+    if not p.labour_gst_paise:
+        return 0
+    return int(p.labour_gst_bp or get_settings().labour_gst_bp)
 
 
 def _state_code(gstin: str | None) -> str | None:
@@ -207,10 +215,12 @@ def build_bill(db: Session, customer: User, job: Job, assignment: Assignment | N
         "igst_paise": tax_fee["igst_paise"] + urgent_split["igst_paise"], "base_paise": fee + visit + urgent,
         "place_of_supply": supply_state})
     gst["labour_gst_paise"] = lab_gst
-    gst["labour_gst"] = {**gst_lines(lab_gst, igst=igst), "rate_pct": s.gst_rate_pct, "taxable_paise": sum(
+    lab_bp = max((x["labour_gst_bp"] for _, x in parts if x["labour_gst_paise"]), default=0)
+    gst["labour_gst"] = {**gst_lines(lab_gst, igst=igst), "rate_pct": lab_bp / 100, "rate_bp": lab_bp, "taxable_paise": sum(
         x.get("price_paise", x["labour_paise"]) for _, x in parts if x["labour_gst_paise"])} if lab_gst else None
     if lab_gst:
-        lines.append({"kind": "labour_gst", "description": "Govt GST on work (18%)", "amount_paise": lab_gst})
+        lines.append({"kind": "labour_gst", "description": f"Govt GST on work ({fees.rate_label(lab_bp)}%)", "amount_paise": lab_gst,
+                      "rate_bp": lab_bp})
     lines.append({"kind": "platform_fee", "description": "BuildCrew platform fee (incl. GST)" if legacy else "BuildCrew platform fee",
                   "sac": s.platform_fee_sac, "amount_paise": base})
     if offer:

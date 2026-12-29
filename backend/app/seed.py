@@ -40,7 +40,7 @@ def _pay(f) -> dict:
     return dict(amount_paise=f.customer_pays_paise, platform_fee_paise=f.platform_fee_paise, worker_payout_paise=f.worker_payout_paise,
                 labour_paise=f.labour_paise, days=f.days, base_fee_paise=f.base_fee_paise, fee_gst_paise=f.fee_gst_paise,
                 labour_gst_paise=f.labour_gst_paise, scheme=f.scheme, advance_paise=f.advance_paise, balance_paise=f.balance_paise,
-                visiting_fee_paise=f.visiting_fee_paise)
+                visiting_fee_paise=f.visiting_fee_paise, labour_gst_bp=f.labour_gst_bp)
 
 
 def photo(seed: str) -> str:  # neutral placeholder (KYC document sample only)

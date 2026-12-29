@@ -66,10 +66,10 @@ def photo(h, name="x.jpg"):
     return r.json()["key"]
 
 
-# Paid upfront for a Rs 1,500 plumber quote (payment v3): 25% advance + "Govt GST on work" 18% on the FULL price (plumber is
-# a gst_on_labour trade, worker has no GSTIN) + Rs 30 platform fee (default city) + Rs 50 visiting fee + 18% GST on both
+# Paid upfront for a Rs 1,500 plumber quote (payment v3): 25% advance + "Govt GST on work" 5% on the FULL price (plumber is
+# a gst_on_labour trade, worker has no GSTIN) + Rs 30 platform fee (default city) + Rs 20 visiting fee + 18% GST on both
 # fees. The other Rs 1,125 is paid by the customer directly to the worker after the work.
-FULL = 375 + 270 + 30 + 50 + 14.4
+FULL = 375 + 75 + 30 + 20 + 9
 
 
 class Hire:
@@ -318,7 +318,7 @@ def test_cancel_after_payment_before_start_refunds_in_full():
     assert r["status"] == "cancelled" and r["refunded_inr"] == FULL  # quote + labour GST + platform fee + fee GST
     with SessionLocal() as db:
         p = db.query(Payment).filter(Payment.assignment_id == uuid.UUID(h.asg)).one()
-        assert p.escrow_state.value == "refunded" and p.refund_paise == 73940 and p.worker_payout_paise == 0
+        assert p.escrow_state.value == "refunded" and p.refund_paise == 50900 and p.worker_payout_paise == 0
     pays = client.get("/customer/payments", headers=h.c).json()
     assert any(x["job_id"] == h.jid and x["escrow_state"] == "refunded" for x in pays)
     assert all(x["id"] != h.asg for x in client.get("/worker/assignments", headers=h.w).json())  # gone from the worker's list
@@ -332,10 +332,10 @@ def test_cancel_after_arrival_refunds_the_advance_and_keeps_the_fees():
     assert r.status_code == 409  # "choose another worker" is not possible once he is on site
     r = client.post(f"/customer/jobs/{h.jid}/cancel", headers=h.c)
     assert r.status_code == 200, r.text
-    assert r.json() == {"status": "cancelled", "refunded_inr": 375 + 270, "kept_inr": 30 + 50 + 14.4}
+    assert r.json() == {"status": "cancelled", "refunded_inr": 375 + 75, "kept_inr": 30 + 20 + 9}
     with SessionLocal() as db:
         p = db.query(Payment).filter(Payment.assignment_id == uuid.UUID(h.asg)).one()
-        assert p.escrow_state.value == "split" and p.worker_payout_paise == 0 and p.platform_fee_paise == 8000
+        assert p.escrow_state.value == "split" and p.worker_payout_paise == 0 and p.platform_fee_paise == 5000
     # after he said "finished" the customer must go through support instead
     f = Hire()
     f.done()

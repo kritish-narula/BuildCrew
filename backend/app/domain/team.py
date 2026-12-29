@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from .. import services
 from ..audit import audit
+from ..config import get_settings
 from ..enums import BidStatus, EscrowState, JobStatus, RatingDirection
 from ..errors import AppError
 from ..models import Assignment, Attendance, Bid, Job, Payment, Rating, User, WorkerProfile, WorkItem
@@ -241,7 +242,7 @@ def settle_worker(db: Session, customer: User, job: Job, a: Assignment, *, quali
         a.escrow_status = EscrowState.refunded
     else:  # pay the days worked; the unworked days' wage, Govt GST on work and per-day fees (+GST) go back
         charged = p.amount_paise
-        f = compute_fees(wage * worked, days=worked, city=job.city, labour_gst=p.labour_gst_paise > 0,
+        f = compute_fees(wage * worked, days=worked, city=job.city, labour_gst_bp=(p.labour_gst_bp or get_settings().labour_gst_bp) if p.labour_gst_paise > 0 else 0,
                          urgent_fee_paise=p.urgent_fee_paise or 0, offer_paise=p.offer_discount_paise, offer_code=p.offer_code,
                          referral_paise=p.referral_discount_paise or 0, method=p.method or "upi")
         refund = max(0, charged - f.customer_pays_paise)

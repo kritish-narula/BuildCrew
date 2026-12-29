@@ -41,8 +41,9 @@ class Settings(BaseSettings):
     # Upfront online: advance_pct% of the worker's price (HELD for the worker) + visiting fee (city config) + platform fee
     # + GST on both fees (+ Govt GST on work on the FULL price). The rest is paid by the customer DIRECTLY to the worker.
     advance_pct: int = 25
-    visiting_fee_inr: int = 50                # default for new city rows; each city row has its own visiting fee
-    visit_bonus_inr: int = 30                 # of the visiting fee, earmarked for the worker, paid monthly (domain/bonus.py)
+    visiting_fee_inr: int = 20                # default for new city rows; each city row has its own visiting fee
+    visit_bonus_inr: int = 20                 # MAX visit bonus per job (<= visiting fee); the worker gets max x stars/5, monthly
+    visit_bonus_auto_stars: float = 5.0       # stars used for the bonus when the customer never rates (48 h neutral auto-rating)
     balance_auto_release_hours: int = 48      # customer said "paid", worker silent this long -> advance released to him
     balance_reminder_hours: int = 24          # work done, customer has not said "paid" this long -> reminder
     balance_unpaid_block_open: int = 2        # this many OPEN "Nahi mila" balance disputes block new job posts
@@ -110,7 +111,8 @@ class Settings(BaseSettings):
     platform_address: str = ""
     platform_gst_state_code: str = "27"        # IGST instead of CGST+SGST when the customer's GSTIN is from another state
     platform_fee_sac: str = "998599"           # service accounting code printed beside the platform fee (confirm with your CA)
-    gst_rate_pct: int = 18
+    gst_rate_pct: int = 18                     # GST on BuildCrew's own fees (platform fee + visiting fee)
+    labour_gst_bp: int = 500                   # default "Govt GST on work" rate (5% = 500 bp) for a newly flagged trade
     bill_verify_base_url: str = "https://buildcrew.app/b"
 
     # --- Audio ------------------------------------------------------------------------

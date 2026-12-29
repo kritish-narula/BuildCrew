@@ -172,8 +172,8 @@ def accept_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignment:
     return a
 
 
-def _hire_terms(db: Session, a: Assignment, bid: Bid) -> tuple[int, int, bool]:
-    """(labour paise, days, Govt-GST-on-work?) for one hire. Team member: daily wage x planned days of his trade line."""
+def _hire_terms(db: Session, a: Assignment, bid: Bid) -> tuple[int, int, int]:
+    """(labour paise, days, Govt-GST-on-work rate in bp, 0 = none) for one hire. Team member: daily wage x planned days of his trade line."""
     from .billing import valid_gstin
     from ..models import WorkItem
     job = a.job
@@ -186,7 +186,7 @@ def _hire_terms(db: Session, a: Assignment, bid: Bid) -> tuple[int, int, bool]:
         trades, labour = [wi.trade.value for wi in job.work_items], bid.quoted_price_paise
     w = db.get(User, a.worker_id)
     gstin = w.worker_profile.gstin if w and w.worker_profile else None
-    return labour, days, fees.gst_on_labour(trades, valid_gstin(gstin))
+    return labour, days, fees.labour_gst_bp(trades, valid_gstin(gstin))
 
 
 def advance_pct_for(job: Job, a: Assignment) -> int | None:
@@ -207,7 +207,7 @@ def new_payment(db: Session, customer: User, job: Job, a: Assignment, bid: Bid, 
         code, offer = None, 0
     else:
         discount, credit = 0, None
-    f = compute_fees(labour, days=days, city=job.city, labour_gst=lab_gst, urgent_fee_paise=urgent_fee_paise, offer_paise=offer,
+    f = compute_fees(labour, days=days, city=job.city, labour_gst_bp=lab_gst, urgent_fee_paise=urgent_fee_paise, offer_paise=offer,
                      offer_code=code, referral_paise=discount, advance_pct=pct)
     order = services.payment().create_escrow_order(
         receipt=f"asg_{a.id.hex[:20]}", amount_paise=f.customer_pays_paise,
@@ -227,10 +227,10 @@ def quote_split(db: Session, customer: User, job: Job, bid: Bid) -> dict | None:
     from .billing import valid_gstin
     days = max([wi.days or 1 for wi in job.work_items] or [1])
     wp = bid.worker.worker_profile
-    lab_gst = fees.gst_on_labour([wi.trade.value for wi in job.work_items], valid_gstin(wp.gstin if wp else None))
+    lab_gst = fees.labour_gst_bp([wi.trade.value for wi in job.work_items], valid_gstin(wp.gstin if wp else None))
     base = fees.base_fee(days, job.city)
     code, offer = offers.best(db, customer, job, base)
-    f = compute_fees(bid.quoted_price_paise, days=days, city=job.city, labour_gst=lab_gst, offer_paise=offer, offer_code=code,
+    f = compute_fees(bid.quoted_price_paise, days=days, city=job.city, labour_gst_bp=lab_gst, offer_paise=offer, offer_code=code,
                      urgent_fee_paise=urgent.fee_for(job), advance_pct=get_settings().advance_pct)
     return {"now_inr": f.customer_pays_paise / 100, "later_inr": f.balance_paise / 100, "advance_inr": f.advance_paise / 100,
             "price_inr": f.labour_paise / 100, "advance_pct": get_settings().advance_pct}
@@ -246,7 +246,7 @@ def reprice(db: Session, a: Assignment, p: Payment, method: str) -> Payment:
     base = fees.base_fee(days, a.job.city)
     code, offer = (None, 0) if p.referral_discount_paise else offers.best(db, db.get(User, a.job.customer_id), a.job, base,
                                                                           exclude_payment_id=p.id)
-    f = compute_fees(labour, days=days, city=a.job.city, labour_gst=lab_gst, urgent_fee_paise=p.urgent_fee_paise or 0,
+    f = compute_fees(labour, days=days, city=a.job.city, labour_gst_bp=lab_gst, urgent_fee_paise=p.urgent_fee_paise or 0,
                      offer_paise=offer, offer_code=code, referral_paise=p.referral_discount_paise or 0,
                      method="card" if method == "card" else "upi", advance_pct=advance_pct_for(a.job, a),
                      visiting_fee_paise=p.visiting_fee_paise if p.scheme == "advance" else None)
@@ -464,6 +464,7 @@ def _auto_rate(db: Session, a: Assignment) -> None:
                   ratee_id=a.worker_id, overall=0.0, is_auto=True, comment=None))
     db.flush()
     db.get(WorkerProfile, a.worker_id).completed_jobs += 1
+    bonus.set_stars(db, a, None, "auto")  # v1.1.1: never rated -> visit bonus at visit_bonus_auto_stars
     if _scheme(db, a) == "advance":  # v3: the advance waits for the direct balance ("Paisa mila" / 48 h), not the rating
         return
     release_payment(db, a, actor_id=None)
@@ -522,6 +523,7 @@ def sweep_auto_confirm(db: Session, at: datetime | None = None) -> int:
         | ((Assignment.kind == "refix") & (Assignment.worker_done_at <= cutoff) & Assignment.rework_open.is_(False)))).all()
     n = sum(1 for a in rows if maybe_auto_confirm(db, a, at))
     n += balance.sweep(db, at)
+    bonus.finalize_due(db, at)  # v1.1.1: unrated jobs silent 48 h -> bonus at the auto-rating stars
     if bonus.due_rows(db, at):  # on/after the 1st (IST): last month's visit bonuses are paid
         n += bonus.run_monthly(db, at)["workers"]
     if n:
@@ -699,6 +701,7 @@ def rate_worker(db: Session, customer: User, a: Assignment, *, quality: int, tim
     wp.completed_jobs += 1
     _award_badges(wp)
     audit(db, actor_id=customer.id, action="rating.submitted", entity="assignment", entity_id=a.id, overall=overall)
+    bonus.set_stars(db, a, overall, "rating")  # v1.1.1: visit bonus = max x stars / 5
     p = db.scalar(select(Payment).where(Payment.assignment_id == a.id))
     if p and p.scheme == "advance":  # v3: rating no longer moves money; the advance follows the direct balance
         return r
@@ -852,7 +855,7 @@ def cancel_after_arrival(db: Session, customer: User, a: Assignment) -> dict:
     transition(db, bid, kind="bid", field="status", new=BidStatus.withdrawn, actor_id=customer.id, reason="cancelled")
     add_event(db, a, "released", "customer", reasons=["cancelled_after_arrival"])
     transition(db, job, kind="job", field="status", new=JobStatus.cancelled, actor_id=customer.id, reason="cancelled_after_arrival")
-    bonus.earn(db, a)
+    bonus.earn(db, a, full=True)  # he travelled, nothing to rate: the full max bonus
     availability.refresh_hired_days(db, a.worker_id)
     notify(db, a.worker_id, "visit_cancelled", job_id=job.id, assignment_id=a.id)
     audit(db, actor_id=customer.id, action="hire.cancelled_after_arrival", entity="assignment", entity_id=a.id, refunded=refunded)

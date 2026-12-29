@@ -95,7 +95,7 @@ def test_fee_formula_city_days_gst_exclusive_and_worker_keeps_100():
     assert f.customer_pays_paise == 80_000 + 6000 + 1080 and f.worker_payout_paise == 80_000  # 100% to the worker
     # Govt GST on work, card charges (2% of the whole amount, half-up), offers capped at the fee
     g = fees.compute_fees(1_000_00, city="Pune", labour_gst=True, method="card")
-    assert g.labour_gst_paise == 18_000 and g.subtotal_paise == 100_000 + 18_000 + 3000 + 540
+    assert g.labour_gst_paise == 5_000 and g.labour_gst_bp == 500 and g.subtotal_paise == 100_000 + 5_000 + 3000 + 540  # 5% (s.9(5))
     assert g.card_charge_paise == (g.subtotal_paise * 200 + 5000) // 10000 and g.customer_pays_paise == g.subtotal_paise + g.card_charge_paise
     o = fees.compute_fees(50_000, city="Delhi", offer_paise=9999, offer_code="first_booking")
     assert o.offer_paise == 5000 and o.platform_fee_paise == 0 and o.fee_gst_paise == 0 and o.customer_pays_paise == 50_000
@@ -106,6 +106,8 @@ def test_fee_formula_city_days_gst_exclusive_and_worker_keeps_100():
         assert x["cgst_paise"] + x["sgst_paise"] == t and abs(x["cgst_paise"] - x["sgst_paise"]) <= 1
     assert fees.gst_on_labour(["plumber"], False) and fees.gst_on_labour(["carpenter"], False)
     assert not fees.gst_on_labour(["plumber"], True) and not fees.gst_on_labour(["mason", "painter"], False)
+    assert fees.labour_gst_bp(["plumber"], False) == 500 and fees.labour_gst_bp(["plumber"], True) == 0
+    assert fees.labour_gst_bp(["mason"], False) == 0 and fees.rate_label(500) == "5" and fees.rate_label(250) == "2.5"
 
 
 def test_city_wage_floors_drive_the_fair_wage_shield():
@@ -148,6 +150,16 @@ def test_admin_edits_city_and_trade_flags():
     assert fees.gst_on_labour(["painter"], False)
     client.put("/admin/trades/painter", headers=a, json={"gst_on_labour": False})
     assert not fees.gst_on_labour(["painter"], False)
+    # v1.1.1: per-trade labour GST rate (default 5%, pending CA confirmation), editable next to the flag
+    assert trades["plumber"]["labour_gst_bp"] == 500 and trades["plumber"]["labour_gst_pct"] == 5
+    assert client.get("/meta/city-config").json()["trade_labour_gst_bp"]["carpenter"] == 500
+    r = client.put("/admin/trades/plumber", headers=a, json={"labour_gst_bp": 1200})
+    assert r.status_code == 200 and r.json()["labour_gst_bp"] == 1200 and r.json()["gst_on_labour"] is True
+    assert fees.labour_gst_bp(["plumber"], False) == 1200 and fees.labour_gst_bp(["plumber", "carpenter"], False) == 1200
+    assert fees.compute_fees(100_000, labour_gst_bp=fees.labour_gst_bp(["plumber"], False)).labour_gst_paise == 12_000
+    assert client.put("/admin/trades/plumber", headers=a, json={"labour_gst_bp": 3000}).status_code == 422
+    assert client.put("/admin/trades/plumber", headers=a, json={"labour_gst_bp": 500}).json()["labour_gst_bp"] == 500
+    assert fees.labour_gst_bp(["plumber"], False) == 500
 
 
 # ------------------------------------------------------------------ Govt GST on work + worker GSTIN
@@ -159,8 +171,8 @@ def test_labour_gst_only_without_worker_gstin_and_bill_line():
     try:
         jid = post_single(cust, "plumber")
         p = hire(cust, "9200000014", jid, 2000).json()["payment"]
-        # v3: 25% advance + Delhi Rs 50 fee + Rs 50 visiting fee + 18% on both fees; no Govt GST on work
-        assert p["labour_gst_inr"] == 0 and p["amount_inr"] == 500 + 50 + 50 + 18
+        # v3: 25% advance + Delhi Rs 50 fee + Rs 20 visiting fee + 18% on both fees; no Govt GST on work
+        assert p["labour_gst_inr"] == 0 and p["amount_inr"] == 500 + 50 + 20 + 12.6
         client.post(f"/customer/jobs/{jid}/cancel", headers=cust)
     finally:
         client.patch("/worker/profile", headers=w, json={"gstin": ""})
@@ -168,13 +180,14 @@ def test_labour_gst_only_without_worker_gstin_and_bill_line():
     jid = post_single(cust, "plumber")
     p = hire(cust, "9200000014", jid, 2000).json()["payment"]
     # Govt GST on work is on the FULL Rs 2000 price, though only the Rs 500 advance goes through BuildCrew
-    assert p["labour_gst_inr"] == 360 and p["worker_payout_inr"] == 500 and p["amount_inr"] == 500 + 360 + 50 + 50 + 18
+    assert p["labour_gst_inr"] == 100 and p["labour_gst_pct"] == 5 and p["worker_payout_inr"] == 500
+    assert p["amount_inr"] == 500 + 100 + 50 + 20 + 12.6
     assert client.post(f"/customer/jobs/{jid}/pay", headers=cust, json={"method": "upi"}).json()["escrow_state"] == "held"
     b = client.get(f"/customer/jobs/{jid}/bill", headers=cust).json()
     # Delhi site, Maharashtra platform, no customer GSTIN -> place of supply Delhi -> IGST
-    assert b["gst"]["type"] == "igst" and b["gst"]["igst_paise"] == 1800 and b["gst"]["labour_gst"]["igst_paise"] == 36000
+    assert b["gst"]["type"] == "igst" and b["gst"]["igst_paise"] == 1260 and b["gst"]["labour_gst"]["igst_paise"] == 10000  # 5% IGST
     assert [l["kind"] for l in b["lines"]] == ["advance", "labour_gst", "platform_fee", "visiting_fee", "fee_gst"]
-    assert b["lines"][1]["description"].startswith("Govt GST on work") and sum(l["amount_paise"] for l in b["lines"]) == b["total_paise"]
+    assert b["lines"][1]["description"] == "Govt GST on work (5%)" and sum(l["amount_paise"] for l in b["lines"]) == b["total_paise"]
     k = client.get("/admin/kpis", headers=tok(ADMIN)).json()
     assert k["gst_collected_inr"] >= 0 and "labour_gst_collected_inr" in k  # GST is a liability, reported apart from revenue
     client.post(f"/customer/jobs/{jid}/cancel", headers=cust)
@@ -185,13 +198,13 @@ def test_card_adds_payment_charges_upi_does_not():
     cust = tok("9100000003")
     jid = post_single(cust, "electrician")
     acc = hire(cust, "9200000015", jid, 1000).json()["payment"]
-    upi = 250 + 50 + 50 + 18  # v3 upfront: advance + fee + visiting fee + GST on both
+    upi = 332.6  # 250 + 50 + 20 + 12.6 - v3 upfront: advance + fee + visiting fee + GST on both
     assert acc["amount_inr"] == upi and acc["card_charge_inr"] == 0 and acc["card_charge_if_card_inr"] == round(upi * 0.02, 2)
     paid = client.post(f"/customer/jobs/{jid}/pay", headers=cust, json={"method": "card"}).json()
-    assert paid["method"] == "card" and paid["card_charge_inr"] == 7.36 and paid["amount_inr"] == upi + 7.36  # 2% of the upfront amount only
+    assert paid["method"] == "card" and paid["card_charge_inr"] == 6.65 and paid["amount_inr"] == round(upi + 6.65, 2)  # 2% of the upfront amount only
     b = client.get(f"/customer/jobs/{jid}/bill", headers=cust).json()
-    assert b["lines"][-1] == {"kind": "card_charge", "description": "Payment charges (card)", "amount_paise": 736}
-    assert b["total_paise"] == (upi * 100) + 736 and b["payment"]["method"] == "card"
+    assert b["lines"][-1] == {"kind": "card_charge", "description": "Payment charges (card)", "amount_paise": 665}
+    assert b["total_paise"] == 33260 + 665 and b["payment"]["method"] == "card"
     client.post(f"/customer/jobs/{jid}/cancel", headers=cust)
 
 
@@ -202,21 +215,21 @@ def test_first_and_second_booking_offers_and_device_guard():
     j1 = post_single(h)
     assert client.get(f"/customer/jobs/{j1}", headers=h).json()["offer_preview"] == {"code": "first_booking", "amount_inr": 50}
     p1 = hire(h, "9200000015", j1, 1200).json()["payment"]
-    assert p1["offer_code"] == "first_booking" and p1["offer_discount_inr"] == 50 and p1["fee_gst_inr"] == 9  # GST on visiting only
-    assert p1["amount_inr"] == 300 + 50 + 9  # Delhi Rs 50 fee fully waived (cap Rs 50 per booking); never the visiting fee
+    assert p1["offer_code"] == "first_booking" and p1["offer_discount_inr"] == 50 and p1["fee_gst_inr"] == 3.6  # GST on visiting only
+    assert p1["amount_inr"] == 300 + 20 + 3.6  # Delhi Rs 50 fee fully waived (cap Rs 50 per booking); never the visiting fee
     client.post(f"/customer/jobs/{j1}/pay", headers=h, json={"method": "upi"})
     assert client.get("/customer/offers", headers=h).json()["first_booking"] is False
     # second booking, paid within 30 days of the first: Rs 25 off the fee
     j2 = post_single(h)
     p2 = hire(h, "9200000016", j2, 1200).json()["payment"]
-    assert p2["offer_code"] == "second_booking" and p2["offer_discount_inr"] == 25 and p2["fee_gst_inr"] == 13.5
+    assert p2["offer_code"] == "second_booking" and p2["offer_discount_inr"] == 25 and p2["fee_gst_inr"] == 8.1
     # ... but only within 30 days: backdate the first payment -> re-checked at payment time
     with SessionLocal() as db:
         first = db.scalar(select(Payment).join(Assignment).where(Assignment.job_id == uuid.UUID(j1)))
         first.paid_at -= timedelta(days=31)
         db.commit()
     paid = client.post(f"/customer/jobs/{j2}/pay", headers=h, json={"method": "upi"}).json()
-    assert paid["offer_code"] is None and paid["amount_inr"] == 300 + 50 + 50 + 18
+    assert paid["offer_code"] is None and paid["amount_inr"] == 300 + 50 + 20 + 12.6
     # a third booking gets nothing
     j3 = post_single(h)
     assert hire(h, "9200000005", j3, 1200).json()["payment"]["offer_code"] is None
@@ -252,7 +265,7 @@ def test_offer_vs_referral_larger_one_wins(monkeypatch):
     assert client.get("/me/referral", headers=h).json()["pending_credit_inr"] == 20
     jid = post_single(h)
     p = hire(h, "9200000015", jid, 1000).json()["payment"]
-    assert p["offer_code"] == "first_booking" and p["referral_discount_inr"] == 0 and p["amount_inr"] == 250 + 50 + 9
+    assert p["offer_code"] == "first_booking" and p["referral_discount_inr"] == 0 and p["amount_inr"] == 250 + 20 + 3.6
     assert client.get("/me/referral", headers=h).json()["pending_credit_inr"] == 20  # the credit was NOT used up
     client.post(f"/customer/jobs/{jid}/cancel", headers=h)
 

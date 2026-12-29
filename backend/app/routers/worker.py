@@ -195,7 +195,8 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
            # v3 single jobs: advance_pct% comes from BuildCrew (held until the balance is confirmed), the rest directly from
            # the customer; plus a monthly visit bonus
            "advance_pct": get_settings().advance_pct if job.kind != "team" else None,
-           "visit_bonus_inr": fees.visit_bonus(job.city) / 100 if job.kind != "team" else 0,
+           "visit_bonus_inr": fees.visit_bonus(job.city) / 100 if job.kind != "team" else 0,  # MAX (x stars / 5)
+           "visit_bonus_rating_based": job.kind != "team",
            "has_upi": bool(wp.upi_id),
            "price_locked": bool(mine and mine.status.value == "accepted"),
            "direct": ({"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat(),

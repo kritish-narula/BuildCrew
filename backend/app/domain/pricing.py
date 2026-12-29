@@ -35,22 +35,22 @@ def city_multiplier(city: str | None) -> float:
 # Fees are paise; wages are RUPEES per 8-hour day. Values marked "placeholder" MUST be confirmed against the current
 # state notification (revised every April/October) BEFORE launch.
 CITY_SEED: list[dict] = [
-    {"key": "default", "display_name": "Other cities", "state_code": None, "fee_per_worker_paise": 3000, "fee_per_day_paise": 500, "visiting_fee_paise": 5000, "visit_bonus_paise": 3000,
+    {"key": "default", "display_name": "Other cities", "state_code": None, "fee_per_worker_paise": 3000, "fee_per_day_paise": 500, "visiting_fee_paise": 2000, "visit_bonus_paise": 2000,
      "min_wage_unskilled_inr": 783, "min_wage_semi_skilled_inr": 868, "min_wage_skilled_inr": 954,
      "note": "central-sphere placeholder - confirm"},
-    {"key": "delhi", "display_name": "Delhi", "state_code": "07", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 5000, "visit_bonus_paise": 3000,
+    {"key": "delhi", "display_name": "Delhi", "state_code": "07", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 2000, "visit_bonus_paise": 2000,
      "min_wage_unskilled_inr": 710, "min_wage_semi_skilled_inr": 784, "min_wage_skilled_inr": 862, "note": None},
-    {"key": "gurgaon", "display_name": "Gurugram", "state_code": "06", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 5000, "visit_bonus_paise": 3000,
+    {"key": "gurgaon", "display_name": "Gurugram", "state_code": "06", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 2000, "visit_bonus_paise": 2000,
      "min_wage_unskilled_inr": 585, "min_wage_semi_skilled_inr": 645, "min_wage_skilled_inr": 712,
      "note": "Haryana: unskilled Rs 15,221/month / 26 days; semi/skilled derived - confirm"},
-    {"key": "faridabad", "display_name": "Faridabad", "state_code": "06", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 5000, "visit_bonus_paise": 3000,
+    {"key": "faridabad", "display_name": "Faridabad", "state_code": "06", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 2000, "visit_bonus_paise": 2000,
      "min_wage_unskilled_inr": 585, "min_wage_semi_skilled_inr": 645, "min_wage_skilled_inr": 712,
      "note": "Haryana: unskilled Rs 15,221/month / 26 days; semi/skilled derived - confirm"},
-    {"key": "noida", "display_name": "Noida", "state_code": "09", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 5000, "visit_bonus_paise": 3000,
+    {"key": "noida", "display_name": "Noida", "state_code": "09", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 2000, "visit_bonus_paise": 2000,
      "min_wage_unskilled_inr": 500, "min_wage_semi_skilled_inr": 550, "min_wage_skilled_inr": 620, "note": "placeholder - confirm"},
-    {"key": "ghaziabad", "display_name": "Ghaziabad", "state_code": "09", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 5000, "visit_bonus_paise": 3000,
+    {"key": "ghaziabad", "display_name": "Ghaziabad", "state_code": "09", "fee_per_worker_paise": 5000, "fee_per_day_paise": 500, "visiting_fee_paise": 2000, "visit_bonus_paise": 2000,
      "min_wage_unskilled_inr": 500, "min_wage_semi_skilled_inr": 550, "min_wage_skilled_inr": 620, "note": "placeholder - confirm"},
-    {"key": "jalandhar", "display_name": "Jalandhar", "state_code": "03", "fee_per_worker_paise": 3000, "fee_per_day_paise": 500, "visiting_fee_paise": 5000, "visit_bonus_paise": 3000,
+    {"key": "jalandhar", "display_name": "Jalandhar", "state_code": "03", "fee_per_worker_paise": 3000, "fee_per_day_paise": 500, "visiting_fee_paise": 2000, "visit_bonus_paise": 2000,
      "min_wage_unskilled_inr": 519, "min_wage_semi_skilled_inr": 560, "min_wage_skilled_inr": 610, "note": "placeholder - confirm"},
 ]
 CITY_ALIASES = {"new delhi": "delhi", "delhi ncr": "delhi", "gurugram": "gurgaon", "greater noida": "noida"}

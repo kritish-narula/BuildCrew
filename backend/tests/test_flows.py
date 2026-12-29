@@ -64,9 +64,9 @@ def test_full_lifecycle_with_mandatory_rating():
     det = client.get(f"/customer/jobs/{jid}", headers=cust).json()
     assert det["status"] == "bidding" and len(det["bids"]) == 2
 
-    # C3: accept → (v3) 25% advance + Govt GST on work (plumber, on the full 1500) + ₹30 fee + ₹50 visiting fee + 18% GST on fees
+    # C3: accept → (v3) 25% advance + Govt GST on work (plumber 5%, on the full 1500) + ₹30 fee + ₹20 visiting fee + 18% GST on fees
     acc = client.post(f"/customer/jobs/{jid}/bids/{b1['id']}/accept", headers=cust).json()
-    assert acc["payment"]["escrow_state"] == "created" and acc["payment"]["amount_inr"] == 375 + 270 + 30 + 50 + 14.4
+    assert acc["payment"]["escrow_state"] == "created" and acc["payment"]["amount_inr"] == 375 + 75 + 30 + 20 + 9
     assert acc["payment"]["scheme"] == "advance" and acc["payment"]["balance_inr"] == 1125
     asg = acc["assignment_id"]
     # nobody starts before the money is in escrow

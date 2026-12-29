@@ -41,6 +41,7 @@ def public_config():
             "worker_keeps_pct": 100, "advance_pct": s.advance_pct, "visiting_fee_inr": s.visiting_fee_inr,
             "visit_bonus_inr": s.visit_bonus_inr, "balance_auto_release_hours": s.balance_auto_release_hours,
             "gst_rate_pct": s.gst_rate_pct, "fee_gst_exclusive": True, "card_charge_pct": s.card_charge_pct,
+            "labour_gst_pct": s.labour_gst_bp / 100,
             "offers": {"first_booking_cap_inr": s.offer_first_booking_cap_inr, "second_booking_inr": s.offer_second_booking_inr,
                        "second_booking_days": s.offer_second_booking_days, "contractor_trial_days": s.contractor_trial_days},
             "insurance": {"enabled": s.insurance_enabled, "partner_live": s.insurance_partner_live,

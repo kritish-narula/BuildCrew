@@ -339,9 +339,11 @@ class Payment(Base):
     offer_code: Mapped[str | None] = mapped_column(String(20))   # first_booking | second_booking | contractor_trial
     offer_discount_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     fee_gst_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")     # 18% on the platform fee
-    # "Govt GST on work": 18% on the labour of a gst_on_labour trade, collected by BuildCrew as e-commerce operator
-    # (CGST s.9(5)) when the worker has no GSTIN. A platform LIABILITY (remitted to govt), never revenue.
+    # "Govt GST on work": the trade's labour GST rate (trade_settings.labour_gst_bp, 5% default) on the labour of a
+    # gst_on_labour trade, collected by BuildCrew as e-commerce operator (CGST s.9(5)) when the worker has no GSTIN.
+    # A platform LIABILITY (remitted to govt), never revenue. labour_gst_bp = the rate used (rows before 0016: 1800).
     labour_gst_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    labour_gst_bp: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     card_charge_paise: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # "Payment charges" (card only)
     # ---- Payment v3 ("25% advance", single/homeowner jobs; domain/fees.py + domain/balance.py). scheme = full (v2 escrow of
     # the whole price: team jobs + rows from before v3) | advance. For advance rows:
@@ -581,8 +583,8 @@ class CityConfig(Base):
     state_code: Mapped[str | None] = mapped_column(String(2))        # GST state code: DL=07, HR=06, UP=09, PB=03
     fee_per_worker_paise: Mapped[int] = mapped_column(BigInteger)
     fee_per_day_paise: Mapped[int] = mapped_column(BigInteger)
-    visiting_fee_paise: Mapped[int] = mapped_column(BigInteger, default=5000, server_default="5000")  # payment v3: single jobs
-    visit_bonus_paise: Mapped[int] = mapped_column(BigInteger, default=3000, server_default="3000")    # worker's share, paid monthly
+    visiting_fee_paise: Mapped[int] = mapped_column(BigInteger, default=2000, server_default="2000")  # payment v3: single jobs
+    visit_bonus_paise: Mapped[int] = mapped_column(BigInteger, default=2000, server_default="2000")    # MAX worker bonus (x stars/5)
     min_wage_unskilled_inr: Mapped[int] = mapped_column(Integer)
     min_wage_semi_skilled_inr: Mapped[int] = mapped_column(Integer)
     min_wage_skilled_inr: Mapped[int] = mapped_column(Integer)
@@ -591,10 +593,12 @@ class CityConfig(Base):
 
 
 class TradeSetting(Base):
-    """Per-trade tax flags. gst_on_labour: the platform adds 18% "Govt GST on work" on this trade's labour (pending CA confirmation)."""
+    """Per-trade tax flags. gst_on_labour: the platform adds "Govt GST on work" at labour_gst_bp (default 500 = 5%:
+    CGST s.9(5) house-keeping services such as plumbing/carpentry via an ECO) on this trade's labour (pending CA confirmation)."""
     __tablename__ = "trade_settings"
     trade: Mapped[str] = mapped_column(String(20), primary_key=True)
     gst_on_labour: Mapped[bool] = mapped_column(Boolean, default=False)
+    labour_gst_bp: Mapped[int] = mapped_column(Integer, default=500, server_default="500")
     note: Mapped[str | None] = mapped_column(String(200))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -646,7 +650,10 @@ class WageConfirm(Base):
 
 
 class VisitBonus(Base):
-    """Payment v3: the worker's share of a single job's visiting fee (city visit_bonus, default Rs 30), paid MONTHLY.
+    """Payment v3: the worker's share of a single job's visiting fee, paid MONTHLY. max_paise = city visit_bonus (default
+    Rs 20, <= visiting fee); amount_paise = max x stars / 5 once the rating is final (until then = max, "up to").
+    basis: None (pending rating) | rating (customer's stars) | auto (never rated: 48 h neutral auto-rating) |
+    cancel (customer cancelled after arrival: full max) | legacy (earned before v1.1.1: flat amount).
     status: pending (job running) | earned (job done + balance confirmed, or customer cancelled after arrival) |
     forfeited (re-fix / dispute lost / no-show / worker cancelled; admin may restore) | paid (in a monthly payout)."""
     __tablename__ = "visit_bonuses"
@@ -654,6 +661,9 @@ class VisitBonus(Base):
     assignment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"), unique=True)
     worker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     amount_paise: Mapped[int] = mapped_column(BigInteger)
+    max_paise: Mapped[int | None] = mapped_column(BigInteger)
+    stars: Mapped[float | None] = mapped_column(Float)
+    basis: Mapped[str | None] = mapped_column(String(8))
     status: Mapped[str] = mapped_column(String(10), default="pending")
     reason: Mapped[str | None] = mapped_column(String(20))      # forfeit reason: refix | dispute | no_show | worker_cancelled
     month: Mapped[str | None] = mapped_column(String(7), index=True)  # IST month it was earned: 2026-12

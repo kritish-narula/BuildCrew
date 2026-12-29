@@ -1,7 +1,11 @@
 """Visit bonus (payment v3, single / homeowner jobs). Mirrored in DemoApi (`_vb*` in demo_money.dart).
 
-Of the visiting fee the customer pays upfront, `visit_bonus` (city config, default Rs 30, never more than the visiting
-fee) is earmarked for the worker. The customer's bill does not change: for BuildCrew it is an incentive expense.
+Of the visiting fee the customer pays upfront (Rs 20), up to `visit_bonus` (city config, default Rs 20, never more than
+the visiting fee) goes to the worker, by RATING: bonus = max x stars / 5, exact share in paise rounded half up
+(5* Rs 20, 4.5* Rs 18, 4* Rs 16, 3* Rs 12). Stars = the customer's overall rating of that job; if the customer never rates,
+the 48 h neutral auto-rating counts as `visit_bonus_auto_stars` (default 5*). Customer cancelled after the worker arrived
+(nothing to rate): the full max. The rest of the visiting fee stays with BuildCrew. The customer's bill does not change.
+Until the rating is final the amount is "up to" the max (basis None) and it is not paid out.
 
   pending   - created when the upfront payment is held
   earned    - the job is completed AND the direct balance is confirmed (worker "Paisa mila" / 48 h auto-release), or the
@@ -24,15 +28,67 @@ from sqlalchemy.orm import Session
 
 from .. import services
 from ..audit import audit
+from ..config import get_settings
 from ..crypto import mask_upi
 from ..errors import AppError
-from ..models import Assignment, Payment, Payout, User, VisitBonus
+from ..enums import RatingDirection
+from ..models import Assignment, Payment, Payout, Rating, User, VisitBonus
 from . import fees
 from .notify import notify
 
 IST = timezone(timedelta(hours=5, minutes=30))
 now = lambda: datetime.now(timezone.utc)  # noqa: E731
 FORFEIT_REASONS = ("refix", "dispute", "no_show", "worker_cancelled")
+RATING_FINAL_HOURS = 48  # = flows.AUTO_CONFIRM_HOURS: an unrated completed job counts as auto-rated after this
+
+
+def by_stars(max_paise: int, stars: float) -> int:
+    """max x stars / 5 in paise, rounded half up (stars clamped to 0..5, to 2 decimals). 2000 @ 4* -> 1600."""
+    st = max(0, min(500, int(round(float(stars) * 100))))
+    return (int(max_paise) * st + 250) // 500
+
+
+def max_of(vb: VisitBonus) -> int:
+    return int(vb.max_paise if vb.max_paise is not None else vb.amount_paise)
+
+
+def set_stars(db: Session, a: Assignment, stars: float | None, basis: str) -> VisitBonus | None:
+    """The job's rating is final: fix the bonus amount. basis rating (customer's stars) | auto (never rated).
+    A real customer rating replaces an auto one while the bonus is unpaid; cancel / legacy amounts never change."""
+    vb = of(db, a)
+    if not vb or vb.status == "paid" or vb.basis in ("cancel", "legacy") or (basis == "auto" and vb.basis == "rating"):
+        return vb
+    if basis == "auto" or stars is None:
+        basis, stars = "auto", float(get_settings().visit_bonus_auto_stars)
+    vb.stars, vb.basis = round(float(stars), 2), basis
+    vb.amount_paise = by_stars(max_of(vb), vb.stars)
+    db.flush()
+    return vb
+
+
+def finalize(db: Session, a: Assignment, at: datetime | None = None) -> VisitBonus | None:
+    """Lazy: fix an unrated bonus from the job's rating (customer's, or the neutral auto-rating), or after 48 h of silence."""
+    vb = of(db, a)
+    if not vb or vb.basis is not None or vb.status == "paid":
+        return vb
+    r = db.scalar(select(Rating).where(Rating.assignment_id == a.id, Rating.direction == RatingDirection.customer_to_worker))
+    if r is not None:
+        return set_stars(db, a, None if r.is_auto else r.overall, "auto" if r.is_auto else "rating")
+    at = at or now()
+    if a.completed_at and at >= a.completed_at + timedelta(hours=RATING_FINAL_HOURS):
+        return set_stars(db, a, None, "auto")
+    return vb
+
+
+def finalize_due(db: Session, at: datetime | None = None) -> int:
+    """Sweep: every unrated pending / earned bonus whose job has a rating or has been silent for 48 h."""
+    at = at or now()
+    n = 0
+    for vb in db.scalars(select(VisitBonus).where(VisitBonus.basis.is_(None), VisitBonus.status.in_(["pending", "earned"]))):
+        a = db.get(Assignment, vb.assignment_id)
+        if a and finalize(db, a, at) is not None and vb.basis is not None:
+            n += 1
+    return n
 
 
 def month_of(at: datetime) -> str:
@@ -59,18 +115,23 @@ def create_pending(db: Session, a: Assignment, p: Payment) -> VisitBonus | None:
     amount = min(fees.visit_bonus(a.job.city), int(p.visiting_fee_paise))
     if amount <= 0:
         return None
-    vb = VisitBonus(assignment_id=a.id, worker_id=a.worker_id, amount_paise=amount, status="pending")
+    vb = VisitBonus(assignment_id=a.id, worker_id=a.worker_id, amount_paise=amount, max_paise=amount, status="pending")
     db.add(vb)
     db.flush()
     return vb
 
 
-def earn(db: Session, a: Assignment, at: datetime | None = None) -> VisitBonus | None:
+def earn(db: Session, a: Assignment, at: datetime | None = None, *, full: bool = False) -> VisitBonus | None:
+    """full=True: customer cancelled after the worker arrived - nothing to rate, he gets the full max."""
     vb = of(db, a)
     if vb and vb.status == "pending":
         at = at or now()
         vb.status, vb.earned_at, vb.month, vb.reason = "earned", at, month_of(at), None
+        if full:
+            vb.basis, vb.stars, vb.amount_paise = "cancel", None, max_of(vb)
         db.flush()
+        if not full:
+            finalize(db, a, at)
     return vb
 
 
@@ -102,12 +163,14 @@ def restore(db: Session, admin: User, bonus_id) -> VisitBonus:
 def due_rows(db: Session, at: datetime | None = None) -> list[VisitBonus]:
     cur = month_of(at or now())
     return list(db.scalars(select(VisitBonus).where(VisitBonus.status == "earned", VisitBonus.payout_id.is_(None),
+                                                    VisitBonus.basis.is_not(None),  # amount final (rated)
                                                     VisitBonus.month < cur).order_by(VisitBonus.worker_id, VisitBonus.month)))
 
 
 def run_monthly(db: Session, at: datetime | None = None, actor_id=None) -> dict:
     """Pay every earned bonus of an EARLIER IST month: one credit (+ UPI payout when possible) per worker. Idempotent."""
     at = at or now()
+    finalize_due(db, at)
     rows = due_rows(db, at)
     by_worker: dict = defaultdict(list)
     for r in rows:
@@ -154,6 +217,7 @@ def row_view(db: Session, vb: VisitBonus) -> dict:
     return {"id": str(vb.id), "job_id": str(a.job_id) if a else None, "locality": a.job.locality if a else None,
             "customer_name": ((db.get(User, a.job.customer_id).name or "").split() or [""])[0] if a else None,
             "amount_inr": vb.amount_paise / 100, "status": vb.status, "reason": vb.reason, "month": vb.month,
+            "max_inr": max_of(vb) / 100, "stars": vb.stars, "basis": vb.basis, "rated": vb.basis is not None,
             "date": (vb.earned_at or vb.created_at).astimezone(IST).date().isoformat(),
             "pay_on": pay_date(vb.month).isoformat() if vb.month and vb.status == "earned" else None}
 
@@ -164,9 +228,15 @@ def worker_view(db: Session, worker_id, at: datetime | None = None) -> dict:
     cur = month_of(at)
     rows = list(db.scalars(select(VisitBonus).where(VisitBonus.worker_id == worker_id)
                            .order_by(VisitBonus.created_at.desc()).limit(60)))
+    for r in rows:  # lazy: a rating given / 48 h passed since the last look fixes the amount
+        if r.basis is None and r.status in ("pending", "earned"):
+            a = db.get(Assignment, r.assignment_id)
+            if a:
+                finalize(db, a, at)
     earned = [r for r in rows if r.status == "earned"]
     pending = [r for r in rows if r.status == "pending"]
-    month_rows = [r for r in earned if r.month == cur]
+    month_rows = [r for r in earned if r.month == cur and r.basis is not None]
+    awaiting = [r for r in earned if r.basis is None]  # job done + balance confirmed, rating not final yet
     history: dict[str, dict] = {}
     for r in db.scalars(select(VisitBonus).where(VisitBonus.worker_id == worker_id, VisitBonus.status == "paid")):
         h = history.setdefault(r.month or cur, {"month": r.month or cur, "amount_inr": 0.0, "jobs": 0,
@@ -177,6 +247,8 @@ def worker_view(db: Session, worker_id, at: datetime | None = None) -> dict:
             "this_month_inr": sum(r.amount_paise for r in month_rows) / 100, "this_month_jobs": len(month_rows),
             "earned_unpaid_inr": sum(r.amount_paise for r in earned) / 100,
             "pending_inr": sum(r.amount_paise for r in pending) / 100, "pending_jobs": len(pending),
+            "awaiting_rating_jobs": len(awaiting), "awaiting_rating_up_to_inr": sum(max_of(r) for r in awaiting) / 100,
+            "max_per_job_inr": fees.visit_bonus(None) / 100, "rating_based": True,
             "per_job_inr": None, "jobs": [row_view(db, r) for r in rows[:30]],
             "payouts": sorted(history.values(), key=lambda h: h["month"], reverse=True)}
 
@@ -197,7 +269,10 @@ def admin_summary(db: Session, at: datetime | None = None) -> dict:
     return {"month": cur, "pending_inr": tot("pending"), "pending_count": cnt("pending"),
             "earned_this_month_inr": tot("earned", True), "earned_this_month_count": cnt("earned", True),
             "payable_now_inr": sum(r.amount_paise for r in due) / 100, "payable_now_count": len(due),
-            "paid_inr": tot("paid"), "paid_count": cnt("paid"), "forfeited_inr": tot("forfeited"), "forfeited_count": cnt("forfeited")}
+            "paid_inr": tot("paid"), "paid_count": cnt("paid"), "forfeited_inr": tot("forfeited"), "forfeited_count": cnt("forfeited"),
+            "awaiting_rating_count": int(db.scalar(select(func.count()).select_from(VisitBonus).where(
+                VisitBonus.basis.is_(None), VisitBonus.status.in_(["pending", "earned"]))) or 0),
+            "max_per_job_inr": fees.visit_bonus(None) / 100}
 
 
 def admin_rows(db: Session, status: str | None = None, limit: int = 200) -> list[dict]:
