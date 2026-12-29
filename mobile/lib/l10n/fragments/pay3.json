@@ -1,0 +1,629 @@
+{
+  "p3AdvanceLine": {
+    "en": "Advance {pct}% (goes to the worker after the job)",
+    "hi": "एडवांस {pct}% (काम के बाद कारीगर को मिलेगा)",
+    "hinglish": "Advance {pct}% (kaam ke baad worker ko milega)",
+    "placeholders": {
+      "pct": "String"
+    }
+  },
+  "p3VisitingFee": {
+    "en": "Visiting fee",
+    "hi": "आने की फ़ीस",
+    "hinglish": "Visiting fee"
+  },
+  "p3FeesGst": {
+    "en": "GST 18% on fees",
+    "hi": "फ़ीस पर 18% GST",
+    "hinglish": "Fees par 18% GST"
+  },
+  "p3PayNow": {
+    "en": "Pay now",
+    "hi": "अभी दें",
+    "hinglish": "Abhi dein"
+  },
+  "p3PayLaterTitle": {
+    "en": "Pay later directly to {name}: {amount}",
+    "hi": "बाद में सीधे {name} को: {amount}",
+    "hinglish": "Baad mein seedhe {name} ko: {amount}",
+    "placeholders": {
+      "name": "String",
+      "amount": "String"
+    }
+  },
+  "p3PayLaterSub": {
+    "en": "After the work, by UPI or cash. No BuildCrew charges.",
+    "hi": "काम के बाद, UPI या नकद से। BuildCrew का कोई चार्ज नहीं।",
+    "hinglish": "Kaam ke baad, UPI ya cash se. BuildCrew ka koi charge nahi."
+  },
+  "p3FullPrice": {
+    "en": "Worker's full price: {amount}",
+    "hi": "कारीगर का पूरा दाम: {amount}",
+    "hinglish": "Worker ka poora daam: {amount}",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3EscrowExplain": {
+    "en": "You pay a small advance now. BuildCrew keeps it safe and gives it to the worker after the work. The rest you pay the worker directly.",
+    "hi": "अभी थोड़ा एडवांस दें। BuildCrew उसे सुरक्षित रखता है और काम के बाद कारीगर को देता है। बाकी पैसा आप सीधे कारीगर को दें।",
+    "hinglish": "Abhi thoda advance dein. BuildCrew use safe rakhta hai aur kaam ke baad worker ko deta hai. Baaki paisa aap seedhe worker ko dein."
+  },
+  "p3FeeNote": {
+    "en": "The worker gets his full price. GST is added only on the visiting fee and BuildCrew fee (and, for some trades, Govt GST on the full work price).",
+    "hi": "कारीगर को पूरा दाम मिलता है। GST सिर्फ़ आने की फ़ीस और BuildCrew फ़ीस पर लगता है (कुछ कामों में पूरे दाम पर सरकारी GST भी)।",
+    "hinglish": "Worker ko poora daam milta hai. GST sirf visiting fee aur BuildCrew fee par lagta hai (kuch kaamon mein poore daam par sarkari GST bhi)."
+  },
+  "p3PaidSuccess": {
+    "en": "{amount} paid. {name} gets the advance after the work. Pay the rest to {name} directly.",
+    "hi": "{amount} दे दिए। काम के बाद {name} को एडवांस मिलेगा। बाकी पैसा सीधे {name} को दें।",
+    "hinglish": "{amount} de diye. Kaam ke baad {name} ko advance milega. Baaki paisa seedhe {name} ko dein.",
+    "placeholders": {
+      "amount": "String",
+      "name": "String"
+    }
+  },
+  "p3QuoteSplit": {
+    "en": "You pay {now} now, {later} to the worker after the work",
+    "hi": "अभी {now}, काम के बाद {later} सीधे कारीगर को",
+    "hinglish": "Abhi {now}, kaam ke baad {later} seedhe worker ko",
+    "placeholders": {
+      "now": "String",
+      "later": "String"
+    }
+  },
+  "p3HowYouPayTitle": {
+    "en": "How you pay",
+    "hi": "पैसे कैसे देंगे",
+    "hinglish": "Paise kaise denge"
+  },
+  "p3HowYouPayNow": {
+    "en": "Now: {pct}% of the worker's price + {visit} visiting fee + BuildCrew fee + GST",
+    "hi": "अभी: कारीगर के दाम का {pct}% + {visit} आने की फ़ीस + BuildCrew फ़ीस + GST",
+    "hinglish": "Abhi: worker ke daam ka {pct}% + {visit} visiting fee + BuildCrew fee + GST",
+    "placeholders": {
+      "pct": "String",
+      "visit": "String"
+    }
+  },
+  "p3HowYouPayLater": {
+    "en": "After the work: the rest directly to the worker, by UPI or cash",
+    "hi": "काम के बाद: बाकी पैसा सीधे कारीगर को, UPI या नकद",
+    "hinglish": "Kaam ke baad: baaki paisa seedhe worker ko, UPI ya cash"
+  },
+  "p3HowYouPayQuotes": {
+    "en": "Workers send their price. You see the exact amount before you pay.",
+    "hi": "कारीगर अपना दाम भेजेंगे। पैसे देने से पहले पूरा हिसाब दिखेगा।",
+    "hinglish": "Worker apna daam bhejenge. Paise dene se pehle poora hisaab dikhega."
+  },
+  "p3StepReview": {
+    "en": "Check & post",
+    "hi": "जाँचें और डालें",
+    "hinglish": "Check karke post karein"
+  },
+  "p3PayDirectTitle": {
+    "en": "Pay {amount} to {name} directly",
+    "hi": "{name} को सीधे {amount} दें",
+    "hinglish": "{name} ko seedhe {amount} dein",
+    "placeholders": {
+      "amount": "String",
+      "name": "String"
+    }
+  },
+  "p3PayDirectSub": {
+    "en": "The work is done. Pay by UPI or cash. No BuildCrew charges.",
+    "hi": "काम पूरा हुआ। UPI या नकद से दें। BuildCrew का कोई चार्ज नहीं।",
+    "hinglish": "Kaam poora hua. UPI ya cash se dein. BuildCrew ka koi charge nahi."
+  },
+  "p3PayByUpi": {
+    "en": "Pay by UPI",
+    "hi": "UPI से दें",
+    "hinglish": "UPI se dein"
+  },
+  "p3PaidInCash": {
+    "en": "Paid in cash",
+    "hi": "नकद दे दिए",
+    "hinglish": "Cash de diye"
+  },
+  "p3IvePaid": {
+    "en": "I've paid {amount}",
+    "hi": "मैंने {amount} दे दिए",
+    "hinglish": "Maine {amount} de diye",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3NoUpiApp": {
+    "en": "No UPI app opened. Pay with any UPI app, or in cash, then tap I've paid.",
+    "hi": "कोई UPI ऐप नहीं खुला। किसी भी UPI ऐप या नकद से दें, फिर 'मैंने दे दिए' दबाएँ।",
+    "hinglish": "Koi UPI app nahi khula. Kisi bhi UPI app ya cash se dein, phir 'Maine de diye' dabayein."
+  },
+  "p3NoWorkerUpi": {
+    "en": "{name} has not added a UPI ID yet. Ask for their UPI number, or pay in cash.",
+    "hi": "{name} ने अभी UPI ID नहीं डाली। उनसे UPI नंबर पूछें, या नकद दें।",
+    "hinglish": "{name} ne abhi UPI ID nahi daali. Unse UPI number poochein, ya cash dein.",
+    "placeholders": {
+      "name": "String"
+    }
+  },
+  "p3MethodUpi": {
+    "en": "UPI",
+    "hi": "UPI",
+    "hinglish": "UPI"
+  },
+  "p3MethodCash": {
+    "en": "cash",
+    "hi": "नकद",
+    "hinglish": "cash"
+  },
+  "p3MarkedWaiting": {
+    "en": "You paid {amount} by {method}. Waiting for {name} to confirm.",
+    "hi": "आपने {amount} {method} से दिए। {name} के पक्का करने का इंतज़ार है।",
+    "hinglish": "Aapne {amount} {method} se diye. {name} ke confirm karne ka intezaar hai.",
+    "placeholders": {
+      "amount": "String",
+      "method": "String",
+      "name": "String"
+    }
+  },
+  "p3AutoIn": {
+    "en": "If {name} does not answer, it is confirmed by itself in {hours} hours.",
+    "hi": "अगर {name} जवाब नहीं देते, तो {hours} घंटे में अपने आप पक्का हो जाएगा।",
+    "hinglish": "Agar {name} jawab nahi dete, to {hours} ghante mein apne aap confirm ho jayega.",
+    "placeholders": {
+      "name": "String",
+      "hours": "int"
+    }
+  },
+  "p3ConfirmedBy": {
+    "en": "{name} confirmed: Paisa mila ✓",
+    "hi": "{name} ने पक्का किया: पैसा मिला ✓",
+    "hinglish": "{name} ne confirm kiya: Paisa mila ✓",
+    "placeholders": {
+      "name": "String"
+    }
+  },
+  "p3AutoConfirmedLine": {
+    "en": "Confirmed by itself after 48 hours.",
+    "hi": "48 घंटे बाद अपने आप पक्का हुआ।",
+    "hinglish": "48 ghante baad apne aap confirm hua."
+  },
+  "p3NotPaidCustomer": {
+    "en": "{name} says {amount} was not received. Please pay {name} directly, or call support.",
+    "hi": "{name} कह रहे हैं {amount} नहीं मिले। कृपया सीधे दें, या सहायता को फ़ोन करें।",
+    "hinglish": "{name} keh rahe hain {amount} nahi mile. Please seedhe dein, ya support ko call karein.",
+    "placeholders": {
+      "name": "String",
+      "amount": "String"
+    }
+  },
+  "p3SettledLine": {
+    "en": "Support has settled this payment.",
+    "hi": "सहायता टीम ने यह भुगतान सुलझा दिया।",
+    "hinglish": "Support team ne yeh payment suljha diya."
+  },
+  "p3SheetTitle": {
+    "en": "How did you pay {amount}?",
+    "hi": "{amount} कैसे दिए?",
+    "hinglish": "{amount} kaise diye?",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3Upi": {
+    "en": "UPI",
+    "hi": "UPI",
+    "hinglish": "UPI"
+  },
+  "p3Cash": {
+    "en": "Cash",
+    "hi": "नकद",
+    "hinglish": "Cash"
+  },
+  "p3UtrLabel": {
+    "en": "UPI reference number (optional)",
+    "hi": "UPI रेफ़रेंस नंबर (ज़रूरी नहीं)",
+    "hinglish": "UPI reference number (zaroori nahi)"
+  },
+  "p3UtrHelp": {
+    "en": "12 digits, from the payment details in your UPI app",
+    "hi": "12 अंक, UPI ऐप में भुगतान की जानकारी में",
+    "hinglish": "12 digit, UPI app mein payment details mein"
+  },
+  "p3UtrInvalid": {
+    "en": "The UPI reference has 12 digits",
+    "hi": "UPI रेफ़रेंस 12 अंकों का होता है",
+    "hinglish": "UPI reference 12 digit ka hota hai"
+  },
+  "p3ConfirmPaid": {
+    "en": "Yes, I've paid",
+    "hi": "हाँ, मैंने दे दिए",
+    "hinglish": "Haan, maine de diye"
+  },
+  "p3MarkedSnack": {
+    "en": "Thanks! {name} will confirm.",
+    "hi": "धन्यवाद! {name} पक्का करेंगे।",
+    "hinglish": "Shukriya! {name} confirm karenge.",
+    "placeholders": {
+      "name": "String"
+    }
+  },
+  "p3WorkerAsk": {
+    "en": "Did you get {amount} from {name}?",
+    "hi": "क्या {name} से {amount} मिले?",
+    "hinglish": "Kya {name} se {amount} mile?",
+    "placeholders": {
+      "amount": "String",
+      "name": "String"
+    }
+  },
+  "p3WorkerAskSub": {
+    "en": "Tap only when the money is in your hand or bank.",
+    "hi": "पैसा हाथ में या बैंक में आने पर ही दबाएँ।",
+    "hinglish": "Paisa haath mein ya bank mein aane par hi dabayein."
+  },
+  "p3WorkerMarked": {
+    "en": "{name} says paid by {method}.",
+    "hi": "{name} कह रहे हैं {method} से दिए।",
+    "hinglish": "{name} keh rahe hain {method} se diye.",
+    "placeholders": {
+      "name": "String",
+      "method": "String"
+    }
+  },
+  "p3WorkerConfirmed": {
+    "en": "Balance received ✓ Your {amount} advance is sent by BuildCrew.",
+    "hi": "बाकी पैसा मिला ✓ आपका {amount} एडवांस BuildCrew भेज रहा है।",
+    "hinglish": "Baaki paisa mila ✓ Aapka {amount} advance BuildCrew bhej raha hai.",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3WorkerNotPaid": {
+    "en": "We told BuildCrew. Support will call both of you. Your advance stays safe.",
+    "hi": "BuildCrew को बता दिया। सहायता टीम दोनों को फ़ोन करेगी। आपका एडवांस सुरक्षित है।",
+    "hinglish": "BuildCrew ko bata diya. Support team dono ko call karegi. Aapka advance safe hai."
+  },
+  "p3NahiTitle": {
+    "en": "Money not received?",
+    "hi": "पैसा नहीं मिला?",
+    "hinglish": "Paisa nahi mila?"
+  },
+  "p3NahiBody": {
+    "en": "BuildCrew will call the customer. Your advance stays safe until it is sorted.",
+    "hi": "BuildCrew ग्राहक को फ़ोन करेगा। मामला सुलझने तक आपका एडवांस सुरक्षित रहेगा।",
+    "hinglish": "BuildCrew customer ko call karega. Maamla suljhne tak aapka advance safe rahega."
+  },
+  "p3YouGetTitle": {
+    "en": "You get 100% = {amount}",
+    "hi": "आपको 100% = {amount}",
+    "hinglish": "Aapko 100% = {amount}",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3YouGetSub": {
+    "en": "{advance} from BuildCrew after you confirm payment + {balance} directly from the customer",
+    "hi": "पैसा मिलने की पुष्टि के बाद BuildCrew से {advance} + ग्राहक से सीधे {balance}",
+    "hinglish": "Payment confirm karne ke baad BuildCrew se {advance} + customer se seedhe {balance}",
+    "placeholders": {
+      "advance": "String",
+      "balance": "String"
+    }
+  },
+  "p3YouGetPct": {
+    "en": "{pct}% from BuildCrew after you confirm payment, the rest directly from the customer",
+    "hi": "पैसा मिलने की पुष्टि के बाद {pct}% BuildCrew से, बाकी ग्राहक से सीधे",
+    "hinglish": "Payment confirm karne ke baad {pct}% BuildCrew se, baaki customer se seedhe",
+    "placeholders": {
+      "pct": "String"
+    }
+  },
+  "p3VisitBonusPlus": {
+    "en": "+{amount} visit bonus at month end",
+    "hi": "+{amount} आने का बोनस महीने के अंत में",
+    "hinglish": "+{amount} visit bonus mahine ke end mein",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3AddUpiTitle": {
+    "en": "Add your UPI ID",
+    "hi": "अपनी UPI ID डालें",
+    "hinglish": "Apni UPI ID daalein"
+  },
+  "p3AddUpiSub": {
+    "en": "Customers pay most of your money straight to your UPI. Add it now.",
+    "hi": "ग्राहक ज़्यादातर पैसा सीधे आपके UPI में देंगे। अभी डालें।",
+    "hinglish": "Customer zyada paisa seedhe aapke UPI mein denge. Abhi daalein."
+  },
+  "p3UpiIdLabel": {
+    "en": "UPI ID",
+    "hi": "UPI ID",
+    "hinglish": "UPI ID"
+  },
+  "p3UpiInvalid": {
+    "en": "Write it like name@bank",
+    "hi": "ऐसे लिखें: name@bank",
+    "hinglish": "Aise likhein: name@bank"
+  },
+  "p3UpiSaved": {
+    "en": "UPI ID saved",
+    "hi": "UPI ID सेव हो गई",
+    "hinglish": "UPI ID save ho gayi"
+  },
+  "p3UpiCardTitle": {
+    "en": "UPI ID for payments",
+    "hi": "पैसे पाने की UPI ID",
+    "hinglish": "Paise paane ki UPI ID"
+  },
+  "p3UpiCardHelp": {
+    "en": "Customers pay you directly to this UPI ID. BuildCrew also sends your advance here.",
+    "hi": "ग्राहक इसी UPI ID पर सीधे पैसा देंगे। BuildCrew आपका एडवांस भी यहीं भेजेगा।",
+    "hinglish": "Customer isi UPI ID par seedhe paisa denge. BuildCrew aapka advance bhi yahin bhejega."
+  },
+  "p3DirectReceived": {
+    "en": "{amount} received directly from customers",
+    "hi": "{amount} ग्राहकों से सीधे मिले",
+    "hinglish": "{amount} customers se seedhe mile",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3JobRowSplit": {
+    "en": "{advance} via BuildCrew + {direct} direct",
+    "hi": "{advance} BuildCrew से + {direct} सीधे",
+    "hinglish": "{advance} BuildCrew se + {direct} seedhe",
+    "placeholders": {
+      "advance": "String",
+      "direct": "String"
+    }
+  },
+  "p3BonusTitle": {
+    "en": "Visit bonus",
+    "hi": "आने का बोनस",
+    "hinglish": "Visit bonus"
+  },
+  "p3BonusThisMonth": {
+    "en": "Visit bonus this month: {amount} ({n} jobs)",
+    "hi": "इस महीने का बोनस: {amount} ({n} काम)",
+    "hinglish": "Is mahine ka bonus: {amount} ({n} kaam)",
+    "placeholders": {
+      "amount": "String",
+      "n": "int"
+    }
+  },
+  "p3BonusPaidOn": {
+    "en": "Paid on {date} if there is no re-fix or complaint",
+    "hi": "{date} को मिलेगा, अगर दोबारा ठीक करना या शिकायत न हो",
+    "hinglish": "{date} ko milega, agar dobara theek karna ya shikayat na ho",
+    "placeholders": {
+      "date": "String"
+    }
+  },
+  "p3BonusWaiting": {
+    "en": "{amount} more after customers confirm ({n} jobs)",
+    "hi": "ग्राहक के पक्का करने पर {amount} और ({n} काम)",
+    "hinglish": "Customer ke confirm karne par {amount} aur ({n} kaam)",
+    "placeholders": {
+      "amount": "String",
+      "n": "int"
+    }
+  },
+  "p3BonusInfo": {
+    "en": "For every home job you finish, you get part of the visiting fee as a bonus, paid on the 1st of every month.",
+    "hi": "हर घर का काम पूरा करने पर आने की फ़ीस का हिस्सा बोनस में मिलता है, हर महीने की 1 तारीख को।",
+    "hinglish": "Har ghar ka kaam poora karne par visiting fee ka hissa bonus mein milta hai, har mahine ki 1 tareekh ko."
+  },
+  "p3BonusStPending": {
+    "en": "Waiting",
+    "hi": "इंतज़ार",
+    "hinglish": "Intezaar"
+  },
+  "p3BonusStEarned": {
+    "en": "Confirmed",
+    "hi": "पक्का",
+    "hinglish": "Pakka"
+  },
+  "p3BonusStForfeited": {
+    "en": "Not paid",
+    "hi": "नहीं मिलेगा",
+    "hinglish": "Nahi milega"
+  },
+  "p3BonusStPaid": {
+    "en": "Paid",
+    "hi": "मिल गया",
+    "hinglish": "Mil gaya"
+  },
+  "p3ReasonRefix": {
+    "en": "re-fix",
+    "hi": "दोबारा ठीक करना",
+    "hinglish": "dobara theek karna"
+  },
+  "p3ReasonDispute": {
+    "en": "complaint",
+    "hi": "शिकायत",
+    "hinglish": "shikayat"
+  },
+  "p3ReasonNoShow": {
+    "en": "did not come",
+    "hi": "नहीं आए",
+    "hinglish": "nahi aaye"
+  },
+  "p3ReasonCancel": {
+    "en": "you cancelled",
+    "hi": "आपने छोड़ा",
+    "hinglish": "aapne chhoda"
+  },
+  "p3BonusPayouts": {
+    "en": "Past bonus payments",
+    "hi": "पिछले बोनस",
+    "hinglish": "Pichhle bonus"
+  },
+  "p3BonusPayoutRow": {
+    "en": "{month} · {n} jobs",
+    "hi": "{month} · {n} काम",
+    "hinglish": "{month} · {n} kaam",
+    "placeholders": {
+      "month": "String",
+      "n": "int"
+    }
+  },
+  "p3BonusEmpty": {
+    "en": "Finish home jobs and get paid by customers to earn {amount} per job.",
+    "hi": "घर के काम पूरे करें और ग्राहक से पैसा मिलने पर हर काम का {amount} बोनस पाएँ।",
+    "hinglish": "Ghar ke kaam poore karein aur customer se paisa milne par har kaam ka {amount} bonus paayein.",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3AdvanceHeld": {
+    "en": "Advance held for worker",
+    "hi": "कारीगर के लिए रखा एडवांस",
+    "hinglish": "Worker ke liye rakha advance"
+  },
+  "p3PaidDirect": {
+    "en": "Paid directly to worker: {amount} (outside BuildCrew)",
+    "hi": "सीधे कारीगर को दिया: {amount} (BuildCrew से बाहर)",
+    "hinglish": "Seedhe worker ko diya: {amount} (BuildCrew se bahar)",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3StDue": {
+    "en": "not paid yet",
+    "hi": "अभी नहीं दिया",
+    "hinglish": "abhi nahi diya"
+  },
+  "p3StMarked": {
+    "en": "waiting for worker",
+    "hi": "कारीगर के जवाब का इंतज़ार",
+    "hinglish": "worker ke jawab ka intezaar"
+  },
+  "p3StConfirmed": {
+    "en": "confirmed by worker",
+    "hi": "कारीगर ने पक्का किया",
+    "hinglish": "worker ne confirm kiya"
+  },
+  "p3StAuto": {
+    "en": "confirmed (no reply in 48 h)",
+    "hi": "पक्का (48 घंटे में जवाब नहीं)",
+    "hinglish": "confirm (48 ghante mein jawab nahi)"
+  },
+  "p3StNotPaid": {
+    "en": "worker says not received",
+    "hi": "कारीगर कह रहा है नहीं मिला",
+    "hinglish": "worker keh raha hai nahi mila"
+  },
+  "p3StSettled": {
+    "en": "settled by support",
+    "hi": "सहायता टीम ने सुलझाया",
+    "hinglish": "support ne suljhaya"
+  },
+  "p3AdvanceHeldLine": {
+    "en": "{amount} advance held safely for the worker",
+    "hi": "{amount} एडवांस कारीगर के लिए सुरक्षित",
+    "hinglish": "{amount} advance worker ke liye safe",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3AdvancePaidLine": {
+    "en": "{amount} advance paid to worker",
+    "hi": "{amount} एडवांस कारीगर को दिया",
+    "hinglish": "{amount} advance worker ko diya",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "p3CancelAfterArrivalBody": {
+    "en": "The worker has come. You get the advance back; the visiting fee and BuildCrew fee are not refunded.",
+    "hi": "कारीगर आ चुका है। एडवांस वापस मिलेगा; आने की फ़ीस और BuildCrew फ़ीस वापस नहीं होगी।",
+    "hinglish": "Worker aa chuka hai. Advance wapas milega; visiting fee aur BuildCrew fee wapas nahi hogi."
+  },
+  "p3CancelledKept": {
+    "en": "Job cancelled. {refund} refunded. Visiting fee and BuildCrew fee kept.",
+    "hi": "काम रद्द। {refund} वापस। आने की फ़ीस और BuildCrew फ़ीस नहीं लौटेगी।",
+    "hinglish": "Kaam cancel. {refund} wapas. Visiting fee aur BuildCrew fee wapas nahi.",
+    "placeholders": {
+      "refund": "String"
+    }
+  },
+  "p3RefundBefore": {
+    "en": "Before the worker arrives: full refund.",
+    "hi": "कारीगर के आने से पहले: पूरा पैसा वापस।",
+    "hinglish": "Worker ke aane se pehle: poora paisa wapas."
+  },
+  "p3RefundAfterArrive": {
+    "en": "After the worker arrives, before the work: the advance is refunded. Visiting fee and BuildCrew fee are kept.",
+    "hi": "कारीगर के आने के बाद, काम से पहले: एडवांस वापस। आने की फ़ीस और BuildCrew फ़ीस नहीं लौटेगी।",
+    "hinglish": "Worker ke aane ke baad, kaam se pehle: advance wapas. Visiting fee aur BuildCrew fee wapas nahi."
+  },
+  "p3RefundWork": {
+    "en": "Problem with the work: support decides. Only the advance can be refunded.",
+    "hi": "काम में दिक्कत: सहायता टीम फ़ैसला करेगी। सिर्फ़ एडवांस वापस हो सकता है।",
+    "hinglish": "Kaam mein dikkat: support team faisla karegi. Sirf advance wapas ho sakta hai."
+  },
+  "p3RefundNoShow": {
+    "en": "Worker does not come or cancels: full refund.",
+    "hi": "कारीगर नहीं आया या छोड़ दिया: पूरा पैसा वापस।",
+    "hinglish": "Worker nahi aaya ya chhod diya: poora paisa wapas."
+  },
+  "p3RefundDirect": {
+    "en": "Money you pay the worker directly is not refunded by BuildCrew.",
+    "hi": "जो पैसा आप सीधे कारीगर को देते हैं, वह BuildCrew वापस नहीं करता।",
+    "hinglish": "Jo paisa aap seedhe worker ko dete hain, woh BuildCrew wapas nahi karta."
+  },
+  "p3PrPayDirect": {
+    "en": "Pay {amount} to {name}",
+    "hi": "{name} को {amount} दें",
+    "hinglish": "{name} ko {amount} dein",
+    "placeholders": {
+      "amount": "String",
+      "name": "String"
+    }
+  },
+  "p3PrPayDirectNext": {
+    "en": "Pay directly by UPI or cash, then tap I've paid.",
+    "hi": "सीधे UPI या नकद से दें, फिर 'मैंने दे दिए' दबाएँ।",
+    "hinglish": "Seedhe UPI ya cash se dein, phir 'Maine de diye' dabayein."
+  },
+  "p3PrPayNext": {
+    "en": "Pay the advance now. BuildCrew keeps it safe until the work is done.",
+    "hi": "अभी एडवांस दें। काम पूरा होने तक BuildCrew उसे सुरक्षित रखता है।",
+    "hinglish": "Abhi advance dein. Kaam poora hone tak BuildCrew use safe rakhta hai."
+  },
+  "p3WorkDoneSub": {
+    "en": "Next you pay the rest to the worker directly and rate the work.",
+    "hi": "इसके बाद बाकी पैसा सीधे कारीगर को दें और रेटिंग दें।",
+    "hinglish": "Iske baad baaki paisa seedhe worker ko dein aur rating dein."
+  },
+  "p3RateHelp": {
+    "en": "Your rating helps other families choose good workers.",
+    "hi": "आपकी रेटिंग से दूसरे परिवार अच्छे कारीगर चुनते हैं।",
+    "hinglish": "Aapki rating se doosre parivaar achhe worker chunte hain."
+  },
+  "p3SubmitRating": {
+    "en": "Submit rating",
+    "hi": "रेटिंग भेजें",
+    "hinglish": "Rating bhejein"
+  },
+  "p3ThanksRating": {
+    "en": "Thank you for rating!",
+    "hi": "रेटिंग के लिए धन्यवाद!",
+    "hinglish": "Rating ke liye shukriya!"
+  },
+  "p3ErrBlocked": {
+    "en": "You cannot post a new job: {count} workers say you have not paid them. Pay them directly, then ask them to tap Paisa mila.",
+    "hi": "नया काम नहीं डाल सकते: {count} कारीगर कह रहे हैं कि आपने पैसे नहीं दिए। उन्हें सीधे पैसे दें, फिर 'पैसा मिला' दबाने को कहें।",
+    "hinglish": "Naya kaam post nahi kar sakte: {count} worker keh rahe hain aapne paise nahi diye. Unhe seedhe paise dein, phir 'Paisa mila' dabane ko kahein.",
+    "placeholders": {
+      "count": "String"
+    }
+  },
+  "p3ErrNotDue": {
+    "en": "You can do this after the work is done.",
+    "hi": "यह काम पूरा होने के बाद कर सकते हैं।",
+    "hinglish": "Yeh kaam poora hone ke baad kar sakte hain."
+  }
+}

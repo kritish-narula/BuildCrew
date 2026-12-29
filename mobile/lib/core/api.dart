@@ -255,6 +255,13 @@ abstract class Api {
   Future<Json> wageConfirm(String assignmentId, String day, bool paid);
   /// Worker's optional GSTIN ('' clears it). A valid GSTIN means BuildCrew adds no "Govt GST on work" to his jobs.
   Future<Json> setWorkerGstin(String gstin);
+  /// Payment v3 (homeowner job): "I've paid Rs X" directly to the worker. [method] upi | cash; [utr] optional 12-digit UPI ref.
+  /// Returns the balance card (`assignment.balance`).
+  Future<Json> markBalancePaid(String jobId, {required String method, String? utr});
+  /// Payment v3, worker: "Paisa mila" ([paid] = true, releases the held advance) / "Nahi mila" (false, complaint to BuildCrew).
+  Future<Json> confirmBalance(String assignmentId, bool paid);
+  /// Worker's UPI ID for direct payments ('' clears it); validated as name@bank. Returns `{upi_id, upi}`.
+  Future<Json> setWorkerUpi(String upiId);
 
   static Api create() => AppConfig.isDemo ? DemoApi() : HttpApi(AppConfig.apiBaseUrl);
 }
@@ -546,6 +553,14 @@ class HttpApi implements Api {
       _map(await _post('/worker/assignments/$assignmentId/wage-confirm', {'day': day, 'paid': paid}));
   @override
   Future<Json> setWorkerGstin(String gstin) async => _map(await _patch('/worker/profile', {'gstin': gstin}));
+  @override
+  Future<Json> markBalancePaid(String jobId, {required String method, String? utr}) async =>
+      _map(await _post('/customer/jobs/$jobId/balance-paid', {'method': method, if (utr != null && utr.isNotEmpty) 'utr': utr}));
+  @override
+  Future<Json> confirmBalance(String assignmentId, bool paid) async =>
+      _map(await _post('/worker/assignments/$assignmentId/balance-confirm', {'paid': paid}));
+  @override
+  Future<Json> setWorkerUpi(String upiId) async => _map(await _patch('/worker/profile', {'upi_id': upiId}));
 
   @override
   Future<Json> upload(String kind, String filePath) async {

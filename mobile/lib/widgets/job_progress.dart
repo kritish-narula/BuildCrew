@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/theme.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'common.dart';
+import 'media.dart' show inr;
 
 /// Where a customer's single job stands, in words a homeowner understands.
 /// [step] 0..4 = Quotes · Hire & pay · Work · Check · Done.
@@ -36,7 +37,13 @@ JobProgressInfo? jobProgress(L l, Json job) {
   if (status == 'disputed') {
     return JobProgressInfo(step: 3, title: l.cxPrDisputed, next: l.cxPrDisputedNext, color: BC.danger, icon: Icons.gavel_rounded);
   }
-  if (needsRating) {
+  // payment v3: after the work the customer pays the balance directly ("Pay ₹75 to Ramesh")
+  final bal = a?['balance'] as Map?;
+  if (status == 'completed' && bal != null && const ['due', 'marked', 'not_paid'].contains(bal['state'])) {
+    return JobProgressInfo(step: 3, title: l.p3PrPayDirect(inr((bal['amount_inr'] as num?) ?? 0), name), next: l.p3PrPayDirectNext,
+        color: BC.brandDark, icon: Icons.handshake_rounded);
+  }
+  if (needsRating && pay?['scheme'] != 'advance') {
     return JobProgressInfo(step: 3, title: l.cxPrRate(name), next: l.cxPrRateNext, color: BC.brandDark, icon: Icons.star_rounded);
   }
   if (status == 'completed') {
@@ -50,7 +57,7 @@ JobProgressInfo? jobProgress(L l, Json job) {
   }
   if (status == 'assigned' || status == 'in_progress') {
     if (escrow == 'created') {
-      return JobProgressInfo(step: 1, title: l.payToConfirm(name), next: l.cxPrPayNext, color: BC.brandDark, icon: Icons.account_balance_wallet_rounded);
+      return JobProgressInfo(step: 1, title: l.payToConfirm(name), next: pay?['scheme'] == 'advance' ? l.p3PrPayNext : l.cxPrPayNext, color: BC.brandDark, icon: Icons.account_balance_wallet_rounded);
     }
     if (a?['rework_open'] == true) {
       return JobProgressInfo(step: 2, title: l.cxPrFixing(name), next: l.cxPrFixingNext, color: BC.pendingInk, icon: Icons.replay_rounded);

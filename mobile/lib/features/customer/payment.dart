@@ -12,12 +12,14 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/feat2_widgets.dart';
 import '../../widgets/money_widgets.dart';
+import '../../widgets/pay3_widgets.dart';
 import 'customer_home.dart' show customerRoute;
 import '../../widgets/media.dart';
 import '../../widgets/schedule.dart';
 
-/// C6 payment page. The customer pays quote + ₹30 into ESCROW: BuildCrew holds it and
-/// releases it to the worker only after the work is done and rated.
+/// C6 payment page. Homeowner jobs (payment v3): the customer pays 25% of the price (held for the worker) + visiting fee +
+/// BuildCrew fee + GST now; the rest goes directly to the worker after the work (shown in a separate "Pay later" box).
+/// Team jobs: quote + fee into ESCROW, released to the worker after the work is done and rated.
 ///
 /// Security: the app never sees or stores card numbers. With live Razorpay keys this screen
 /// hands off to Razorpay's own Checkout (their PCI-certified page) and the server accepts the
@@ -182,6 +184,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     // v2: the server's breakdown (GST on top, offer, card charge); without it the old simple sum (older server answers).
     final total = pv != null ? payTotal(pv, card: card) : widget.price + widget.fee + widget.urgentFee - widget.discount;
     final cardExtra = pv != null ? ((pv['card_charge_if_card_inr'] as num?) ?? 0) : 0;
+    final adv = isAdvancePay(pv);
     Widget method(String id, IconData icon, String title, String sub) {
       final on = _method == id;
       return Padding(
@@ -222,7 +225,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(color: BC.ink, borderRadius: BorderRadius.circular(28)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l.payingFor(widget.workerName), style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
+            Text(adv ? l.p3PayNow : l.payingFor(widget.workerName), style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(inr(total), style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.w700, fontFeatures: BC.tabular)),
             const SizedBox(height: 12),
@@ -236,14 +239,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ],
           ]),
         ),
+        if (adv) ...[
+          const SizedBox(height: 12),
+          PayLaterBox(workerName: widget.workerName, amount: (pv!['balance_inr'] as num?) ?? 0),
+        ],
         if (pv != null) ...[
           const SizedBox(height: 10),
-          Text(l.mFeeNote, style: const TextStyle(color: BC.inkSoft, fontSize: 13, height: 1.35)),
+          Text(adv ? l.p3FeeNote : l.mFeeNote, style: const TextStyle(color: BC.inkSoft, fontSize: 13, height: 1.35)),
         ],
         const SizedBox(height: 16),
-        InfoBanner(icon: Icons.verified_user_rounded, color: BC.money, text: l.escrowExplain),
+        InfoBanner(icon: Icons.verified_user_rounded, color: BC.money, text: adv ? l.p3EscrowExplain : l.escrowExplain),
         const SizedBox(height: 12),
-        const RefundPolicyBox(),
+        RefundPolicyBox(advance: adv),
         const SizedBox(height: 20),
         Text(l.choosePaymentMethod, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 10),
@@ -317,7 +324,8 @@ class PaymentSuccessScreen extends StatelessWidget {
             const SizedBox(height: 24),
             Text(l.paymentSuccessful, style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
             const SizedBox(height: 8),
-            Text(l.heldSafelyFor(inr(payment['amount_inr'] as num), workerName), textAlign: TextAlign.center,
+            Text(isAdvancePay(payment) ? l.p3PaidSuccess(inr(payment['amount_inr'] as num), workerName) : l.heldSafelyFor(inr(payment['amount_inr'] as num), workerName),
+                textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 17, color: BC.inkSoft)),
             const SizedBox(height: 20),
             Text('${l.transactionId}: ${payment['ref']}', style: const TextStyle(color: BC.inkSoft, fontWeight: FontWeight.w600)),
@@ -337,8 +345,12 @@ class PaymentSuccessScreen extends StatelessWidget {
 
 /// Receipt: what was paid, how, when, and where the money is now.
 class ReceiptScreen extends StatelessWidget {
-  const ReceiptScreen({super.key, required this.payment, required this.workerName, this.trades = const [], this.warrantyDays = 0, this.state, this.jobId, this.assignmentId});
+  const ReceiptScreen({super.key, required this.payment, required this.workerName, this.trades = const [], this.warrantyDays = 0, this.state, this.jobId, this.assignmentId,
+      this.balance});
   final Json payment;
+
+  /// Payment v3: `assignment.balance` (the part paid directly to the worker, outside BuildCrew, with its status).
+  final Json? balance;
   final String workerName;
   final List<String> trades;
 
@@ -360,7 +372,32 @@ class ReceiptScreen extends StatelessWidget {
     // old answers: the urgent fee was part of platform_fee_inr (a refunded payment has no fee left, so nothing is split out of it then)
     final urgentPart = v2 ? n('urgent_fee_inr') : (n('urgent_fee_inr') <= n('platform_fee_inr') ? n('urgent_fee_inr') : 0);
     final method = switch (payment['method']) { 'card' => l.payCard, 'netbanking' => l.payNetbanking, 'upi' => l.payUpi, _ => '—' };
-    final rows = [
+    final adv = isAdvancePay(payment);
+    final rows = adv
+        ? [
+            // payment v3: only what BuildCrew collected; the direct balance is a separate note at the end
+            (l.workerLabel, workerName),
+            if (trades.isNotEmpty) (l.workLabel, trades.map((t) => tradeLabel(l, t)).toSet().join(', ')),
+            (l.mWorkerPrice, inr(n('labour_inr'))),
+            (l.p3AdvanceHeld, inr(n('advance_inr'))),
+            if (n('labour_gst_inr') > 0) (l.mGovtGstOnWork, inr(n('labour_gst_inr'))),
+            (l.p3VisitingFee, inr(n('visiting_fee_inr'))),
+            (l.mPlatformFee, inr((payment['base_fee_inr'] as num?) ?? n('platform_fee_only_inr'))),
+            if (n('offer_discount_inr') > 0) (offerLabel(l, payment['offer_code'] as String?), '- ${inr(n('offer_discount_inr'))}'),
+            if (n('fee_gst_inr') > 0) (l.p3FeesGst, inr(n('fee_gst_inr'))),
+            if (n('urgent_fee_inr') > 0) (l.f1UrgentFeeLabel, inr(n('urgent_fee_inr'))),
+            if (n('referral_discount_inr') > 0) (l.f2ReferralDiscount, '- ${inr(n('referral_discount_inr'))}'),
+            if (n('card_charge_inr') > 0) (l.mPaymentCharges, inr(n('card_charge_inr'))),
+            (l.totalPaid, inr(payment['amount_inr'] as num)),
+            if (n('refund_inr') > 0) (l.refunded, inr(n('refund_inr'))),
+            (l.paymentMethod, method),
+            (l.paidOn, date(payment['paid_at'] as String?)),
+            (l.releasedOn, date(payment['released_at'] as String?)),
+            (l.transactionId, '${payment['ref']}'),
+            if (warrantyDays > 0) (l.warrantyTitle, l.warrantyChip(warrantyDays)),
+            if (n('balance_inr') > 0) (l.p3PaidDirect(inr(n('balance_inr'))), directStateText(l, balance?['state'] as String?)),
+          ]
+        : [
       (l.workerLabel, workerName),
       if (trades.isNotEmpty) (l.workLabel, trades.map((t) => tradeLabel(l, t)).toSet().join(', ')),
       (l.workerPrice, inr(payment['worker_payout_inr'] as num)),
@@ -381,6 +418,8 @@ class ReceiptScreen extends StatelessWidget {
       if (warrantyDays > 0) (l.warrantyTitle, l.warrantyChip(warrantyDays)),
     ];
     final statusText = switch (escrow) {
+      'released' when adv => l.p3AdvancePaidLine(inr(n('worker_payout_inr'))),
+      'held' when adv => l.p3AdvanceHeldLine(inr(n('advance_inr'))),
       'released' => l.receiptReleased(workerName),
       'held' => l.receiptHeld,
       'refunded' => l.escrowRefunded,
@@ -425,7 +464,7 @@ class ReceiptScreen extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 16),
-        const RefundPolicyBox(),
+        RefundPolicyBox(advance: adv),
         const SizedBox(height: 16),
         if (state != null && jobId != null && const ['held', 'released', 'split'].contains(escrow)) ...[
           BillButton(state: state!, jobId: jobId!, assignmentId: assignmentId),
@@ -444,7 +483,10 @@ class ReceiptScreen extends StatelessWidget {
 
 /// #16 Cancellation and refund policy, shown on the payment page and the receipt. Short, plain, with the support line.
 class RefundPolicyBox extends StatelessWidget {
-  const RefundPolicyBox({super.key});
+  const RefundPolicyBox({super.key, this.advance = false});
+
+  /// Payment v3 (homeowner job) rules: before arrival full refund; after arrival the advance only; disputes: the advance only.
+  final bool advance;
 
   @override
   Widget build(BuildContext context) {
@@ -466,10 +508,19 @@ class RefundPolicyBox extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(child: Text(l.refundPolicyTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
         ]),
-        bullet(l.refundPolicyBefore),
-        bullet(l.refundPolicyAfter),
-        bullet(l.refundPolicyNoShow),
-        bullet(l.refundPolicyWarranty),
+        if (advance) ...[
+          bullet(l.p3RefundBefore),
+          bullet(l.p3RefundAfterArrive),
+          bullet(l.p3RefundWork),
+          bullet(l.p3RefundNoShow),
+          bullet(l.refundPolicyWarranty),
+          bullet(l.p3RefundDirect),
+        ] else ...[
+          bullet(l.refundPolicyBefore),
+          bullet(l.refundPolicyAfter),
+          bullet(l.refundPolicyNoShow),
+          bullet(l.refundPolicyWarranty),
+        ],
         const SizedBox(height: 8),
         InkWell(
           onTap: () => launchUrl(Uri.parse('tel:$supportPhone')),

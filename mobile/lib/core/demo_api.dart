@@ -15,6 +15,7 @@ import 'routing.dart';
 
 part 'demo_feat2.dart';
 part 'demo_money.dart';
+part 'demo_pay3.dart';
 part 'demo_imp1.dart';
 part 'demo_imp2.dart';
 
@@ -151,6 +152,13 @@ class DemoApi implements Api {
   Future<Json> wageConfirm(String assignmentId, String day, bool paid) => _mWageConfirm(assignmentId, day, paid);
   @override
   Future<Json> setWorkerGstin(String gstin) => _mSetGstin(gstin);
+  // payment v3 (25% advance): the direct balance + the worker's UPI ID
+  @override
+  Future<Json> markBalancePaid(String jobId, {required String method, String? utr}) => _p3MarkPaid(jobId, method, utr);
+  @override
+  Future<Json> confirmBalance(String assignmentId, bool paid) => _p3WorkerAnswer(assignmentId, paid);
+  @override
+  Future<Json> setWorkerUpi(String upiId) => _p3SetUpi(upiId);
 
   // ---------------------------------------------------------------- hide / save jobs, earnings insights (see demo_imp2.dart)
   @override
@@ -386,6 +394,7 @@ class DemoApi implements Api {
       'tracking': _tracking(d, a), 'worker_done_at': a['worker_done_at'],
       'id': a['id'], 'worker': _workerSummary(d, a['worker_id'] as String), 'price_inr': teamDays == null ? bid['price'] : (bid['price'] as num) * teamDays,
       'started_at': a['started_at'], 'completed_at': a['completed_at'], 'payment': p == null ? null : _paymentView(p),
+      'balance': _p3BalanceView(d, a, p, viewer), // payment v3: the "pay the worker directly" card
       'ratings': ratings,
       'attendance': [
         for (final x in (d['attendance'] as List).cast<Map>().where((x) => x['assignment_id'] == a['id']))
@@ -789,7 +798,11 @@ class DemoApi implements Api {
     final (cashPaid, cashUnpaid) = _mPayFacts(d, cid);
     counted += cashPaid + cashUnpaid;
     onTime += cashPaid;
-    final openUnpaid = _mOpenUnpaid(d, cid);
+    final (balPaid, balUnpaid) = _p3PayFacts(d, cid); // v3: the worker's answer on the direct balance counts the same way
+    counted += balPaid + balUnpaid;
+    onTime += balPaid;
+    final openBalance = _p3OpenUnpaid(d, cid);
+    final openUnpaid = _mOpenUnpaid(d, cid) + openBalance;
     String? pay;
     if (counted >= 1 && onTime / counted >= 0.8) {
       pay = 'on_time';
@@ -812,7 +825,7 @@ class DemoApi implements Api {
     } else if (pay == 'late') {
       risk = 'late_pay';
     }
-    if (cashUnpaid > 0 && openUnpaid > 0) risk ??= 'unpaid_cash';
+    if ((cashUnpaid > 0 && openUnpaid > 0) || openBalance > 0) risk ??= 'unpaid_cash';
     return {
       'name': first.isEmpty ? 'Customer' : first, 'rating': cnt == 0 ? null : double.parse((sum / cnt).toStringAsFixed(1)), 'rating_count': cnt,
       'jobs_completed': completed, 'cancelled_recent': cancelled, 'recent_total': recent.length, 'pay': pay, 'disputes': disputes,
@@ -875,6 +888,7 @@ class DemoApi implements Api {
       'is_auto': true, 'comment': null, 'created_at': _now()});
     final w = _user(d, a['worker_id'] as String);
     w['completed'] = (w['completed'] as int) + 1; // the job counts; the average and rating_count do not move
+    if (_p3Adv(p)) return; // v3: the advance waits for the direct balance ("Paisa mila" / 48 h), not for the rating
     w['earned'] = ((w['earned'] as num?) ?? 0) + (p['payout'] as num);
     p['state'] = 'released';
     p['released_at'] = _now();
@@ -916,6 +930,7 @@ class DemoApi implements Api {
         _autoRate(d, a, p);
       }
     }
+    _p3Sweep(d); // v3: 48 h auto-release of advances, 24 h "please pay" reminders, the monthly visit bonus run
   }
 
   void _strike(Json d, String workerId) {
@@ -970,6 +985,11 @@ class DemoApi implements Api {
     } else {
       j['status'] = 'cancelled';
     }
+    if (reason == 'worker_withdrew' || reason == 'no_show') {
+      _p3BonusForfeit(d, a['id'] as String, reason == 'no_show' ? 'no_show' : 'worker_cancelled');
+    } else {
+      _p3BonusDropPending(d, a['id'] as String); // cancelled before he arrived: all refunded, no visiting fee, no bonus
+    }
     if (paid && (reason == 'worker_withdrew' || reason == 'no_show')) _strike(d, a['worker_id'] as String);
     return {'status': j['status'], 'refunded_inr': refunded};
   }
@@ -1012,6 +1032,19 @@ class DemoApi implements Api {
     final p = _paymentFor(d, a['id'] as String);
     final j = _row(d, 'jobs', a['job_id'] as String);
     if (p == null || p['state'] != 'held') return;
+    if (_p3Adv(p)) {
+      // v3: only the held advance is split (50/50, + half the Govt GST on work back); BuildCrew keeps its fees; no visit bonus
+      _p3RefundAdvance(d, a, p, sharePct: 50);
+      _p3BonusForfeit(d, a['id'] as String, 'dispute');
+      j['status'] = 'completed';
+      a['completed_at'] ??= _now();
+      a['rework_open'] = false;
+      for (final x in ((d['disputes'] as List?) ?? const []).cast<Map>().where((x) => x['assignment_id'] == a['id'] && x['kind'] != 'balance_unpaid')) {
+        x['status'] = 'resolved';
+      }
+      _event(a, 'dispute_resolved', 'admin', note: 'worker_share=50%');
+      return;
+    }
     // 50/50: the worker gets half his price (+ the matching half of Govt GST on work); BuildCrew keeps its own charges
     final payout = p['payout'] as num;
     final half = (payout / 2).round();
@@ -1066,6 +1099,12 @@ class DemoApi implements Api {
     final du = _at(dj['direct_until']);
     if (du != null) dj['direct_until'] = du.subtract(by).toIso8601String();
     if (a != null && dj['status'] == 'disputed' && by >= const Duration(hours: 24)) _demoResolveDispute(d, a);
+    if (a != null && by >= const Duration(hours: 24)) _p3DemoResolve(d, a); // support settles a "Nahi mila" for the worker
+    if (a != null) {
+      final bp = _paymentFor(d, a['id'] as String);
+      final bm = _at(bp?['bal_marked_at']);
+      if (bp != null && bm != null) bp['bal_marked_at'] = bm.subtract(by).toIso8601String();
+    }
     _sweepAuto(d);
     _sweepUrgent(d);
     await _save();
@@ -1218,6 +1257,11 @@ class DemoApi implements Api {
 
   Json? _settledPayment(Json d, Json a) {
     final p = _paymentFor(d, a['id'] as String);
+    if (_p3Adv(p)) {
+      // v3: the work is paid for once it is done (the balance goes directly to the worker); the warranty runs from completion
+      final j = _row(d, 'jobs', a['job_id'] as String);
+      return j['status'] == 'completed' && a['completed_at'] != null && const ['held', 'released', 'split'].contains(p!['state']) ? p : null;
+    }
     return p != null && (p['state'] == 'released' || p['state'] == 'split') && (p['payout'] as num) > 0 ? p : null;
   }
 
@@ -1229,7 +1273,7 @@ class DemoApi implements Api {
     final openKid = kids.where((k) => !const ['completed', 'cancelled'].contains(_row(d, 'jobs', k['job_id'] as String)['status'])).firstOrNull;
     final out = <String, dynamic>{'days': days, 'until': null, 'active': false, 'refixes_used': kids.length, 'refixes_max': maxRefix,
       'open_job_id': openKid?['job_id'], 'can_request': false, 'reason': null};
-    final rel = _at(p?['released_at']);
+    final rel = _p3Adv(p) ? _at(a['completed_at']) : _at(p?['released_at']);
     if (p == null || rel == null) {
       out['reason'] = 'not_released';
       return out;
@@ -1277,6 +1321,7 @@ class DemoApi implements Api {
     if (wv['active'] != true) throw ApiException('err.warranty_expired', '${wv['days']}');
     if (wv['reason'] == 'open') _err('err.refix_open');
     if (wv['reason'] == 'limit') throw ApiException('err.refix_limit', '$maxRefix');
+    _p3BonusForfeit(d, a['id'] as String, 'refix'); // v3: a job that came back earns no visit bonus
     final jid = _id('j'), bid = _id('b'), aid = _id('a');
     final n = DateTime.now();
     _t(d, 'jobs')[jid] = {
@@ -1598,6 +1643,8 @@ class DemoApi implements Api {
           : DemoPricing.fairRange(_pricingItems(j), _cityOf(d, j), myTrades, mult),
       'level': lvl['code'], 'level_multiplier': mult,
       'you_get_pct': MoneyRules.workerKeepsPct, 'cash_payment': _mIsCash(j), 'price_locked': mine?['status'] == 'accepted',
+      'advance_pct': isTeam ? null : MoneyRules.advancePct, 'visit_bonus_inr': isTeam ? 0 : MoneyRules.inr(MoneyRules.visitBonus(_mJobCity(d, j))),
+      'has_upi': me['upi'] != null,
       'direct': j['direct_worker'] == _me
           ? {'customer_name': _user(d, j['customer_id'] as String)['name'], 'until': j['direct_until'], 'state': _directState(j)}
           : null,
@@ -1863,6 +1910,7 @@ class DemoApi implements Api {
     }
     final paid = (d['payouts'] as List).cast<Map>().where((p) => p['worker_id'] == wid).fold<num>(0, (s, p) => s + (p['amount'] as num));
     released += _f2WorkerCredit(d, wid); // referral rewards are credited to earnings
+    released += _p3BonusCredited(d, wid); // monthly visit bonuses (v3)
     return {'available': released - paid, 'held': held, 'paid': paid, 'released': released};
   }
 
@@ -1885,7 +1933,8 @@ class DemoApi implements Api {
       if (p == null) continue;
       final j = _row(d, 'jobs', a['job_id'] as String);
       rows.add({'kind': 'job', 'amount_inr': p['payout'], 'state': p['state'], 'date': p['released_at'] ?? a['completed_at'] ?? j['created_at'],
-        'locality': j['locality'], 'trades': [for (final it in j['items'] as List) (it as Map)['trade']].toSet().toList()});
+        'locality': j['locality'], 'trades': [for (final it in j['items'] as List) (it as Map)['trade']].toSet().toList(),
+        if (_p3Adv(p)) ...{'advance_inr': p['advance'], 'direct_inr': p['balance'], 'price_inr': p['labour'], 'balance_state': _p3State(p)}});
     }
     for (final c in _f2l(_f2(d), 'credits').cast<Map>().where((c) => c['user'] == _me && c['kind'] == 'worker_referral')) {
       rows.add({'kind': 'referral', 'amount_inr': c['amount'], 'state': 'released', 'date': c['at'] ?? _now(), 'locality': null, 'trades': <String>[]});
@@ -1903,8 +1952,17 @@ class DemoApi implements Api {
       }
     }
     rows.sort((a, b) => (b['date'] as String).compareTo(a['date'] as String));
+    var direct = 0;
+    var hasAdvance = false;
+    for (final a in _all(d, 'assignments').where((a) => a['worker_id'] == _me)) {
+      final p = _paymentFor(d, a['id'] as String);
+      if (p == null || !_p3Adv(p)) continue;
+      hasAdvance = true;
+      if (p['bal_answer'] == 'paid') direct += MoneyRules.paise((p['balance'] as num?) ?? 0);
+    }
     await _save();
-    return {'available_inr': bal['available'], 'held_inr': bal['held'], 'total_earned_inr': bal['released'], 'paid_out_inr': bal['paid'],
+    return {'visit_bonus': _p3BonusView(d, _me!), 'direct_received_inr': MoneyRules.inr(direct), 'needs_upi_for_direct': hasAdvance && u['upi'] == null,
+      'available_inr': bal['available'], 'held_inr': bal['held'], 'total_earned_inr': bal['released'], 'paid_out_inr': bal['paid'],
       'upi': _maskUpi(u['upi'] as String?), 'kyc': _kyc(u), 'history': rows,
       'paid_today': {'total_inr': todays.fold<num>(0, (s, x) => s + (x['amount_inr'] as num)), 'items': todays},
       'nudge_add_upi': (bal['available'] as num) > 0 && u['upi'] == null};
@@ -1955,7 +2013,9 @@ class DemoApi implements Api {
     await _lag();
     final d = await _d;
     final u = _user(d);
+    final vb = _p3BonusView(d, _me!)..remove('jobs')..remove('payouts');
     return {..._workerSummary(d, _me!), 'phone': u['phone'], 'upi': _maskUpi(u['upi'] as String?), 'is_online': u['online'],
+      'upi_id': u['upi'], 'visit_bonus': vb,
       'breakdown': _breakdown(d, _me!), 'history': _history(d, _me!), 'kyc': _kyc(u), 'eshram_registered': u['eshram'] == true, 'strikes': (u['strikes'] as int?) ?? 0,
       'level_card': _levelCard(u), 'streak': _streak(d, _me!), 'warranty_record': _warrantyRecord(u),
       'police': {'status': (u['police'] as String?) ?? 'none', 'note': u['police_note'], 'requested_at': u['police_requested_at']},
@@ -2138,6 +2198,8 @@ class DemoApi implements Api {
     }
     final d = await _d;
     final isTeam = body['kind'] == 'team';
+    final openBal = _p3OpenUnpaid(d, _me ?? _err('err.unauthorized'));
+    if (MoneyRules.balanceBlocked(openBal)) throw ApiException('err.balance_unpaid_block', '$openBal'); // v3: pay your workers first
     if (isTeam && _user(d)['ctype'] != 'contractor') _err('err.contractor_only');
     if (urgent && (isTeam || body['direct_worker_id'] != null)) _err('err.urgent_not_allowed');
     if (!urgent) _validateSchedule(body);
@@ -2230,12 +2292,15 @@ class DemoApi implements Api {
             if (isTeam) ...teamBid(b),
             'warranty_days': _warrantyDays(_quoteTrades(d, j, b['worker_id'] as String)),
             'fair': DemoPricing.fairCheck(b['price'] as num, _pricingItems(j), _cityOf(d, j), _user(d, b['worker_id'] as String)['trades'] as List,
-                (_levelOf(_user(d, b['worker_id'] as String))['fair_multiplier'] as num).toDouble())}
+                (_levelOf(_user(d, b['worker_id'] as String))['fair_multiplier'] as num).toDouble()),
+            'split': b['status'] == 'pending' ? _p3Split(d, j, b) : null}
       ])),
       'direct': _directView(d, j), 'can_edit': _i1CanEdit(d, j),
       'assignment': a == null ? null : _assignmentView(d, a, viewer: 'customer'),
       'fee_inr': MoneyRules.inr(MoneyRules.hireFee(_mJobCity(d, j))), 'fee_per_day_inr': MoneyRules.inr(MoneyRules.dayFee(_mJobCity(d, j))),
       'gst_rate_pct': MoneyRules.gstRatePct, 'card_charge_pct': MoneyRules.cardChargePct,
+      'advance_pct': isTeam ? null : MoneyRules.advancePct,
+      'visiting_fee_inr': isTeam ? 0 : MoneyRules.inr(MoneyRules.visitingFee(_mJobCity(d, j))),
       'offer_preview': offerPreview,
       'no_quotes_24h': _noQuotes24h(d, j), 'nudged_at': j['nudged_at'],
       if (isTeam) 'team': _roster(d, j),
@@ -2374,6 +2439,7 @@ class DemoApi implements Api {
       a['nonce'] = _id('n'); // the customer now sees the 4-digit start code
       // Presentation helper: the hired worker sets off right away so the customer can watch
       // distance + ETA. (With a real backend the worker taps "I'm on my way".)
+      _p3BonusCreate(d, a, p); // v3: the worker's visit bonus starts as pending
       _beginJourney(d, a);
       _attachRoute(d, a);
       _notify(d, a['worker_id'] as String?, 'payment_held', jobId: jobId, assignmentId: a['id'] as String?);
@@ -2449,8 +2515,11 @@ class DemoApi implements Api {
     if (j['status'] != 'completed') _err('err.job_not_completed');
     final rs = d['ratings'] as List;
     if (rs.cast<Map>().any((r) => r['assignment_id'] == a['id'] && r['direction'] == 'customer_to_worker')) _err('err.already_rated');
-    final p = _paymentFor(d, a['id'] as String);
-    if (p == null || p['state'] != 'held') _err('err.payment_pending');
+    final pp = _paymentFor(d, a['id'] as String);
+    // v3: the advance may already be released ("Paisa mila" before the rating); the rating no longer moves money
+    final ok = pp != null && (pp['state'] == 'held' || (_p3Adv(pp) && (pp['state'] == 'released' || pp['state'] == 'split')));
+    if (!ok) _err('err.payment_pending');
+    final Json p = pp;
     final v = [stars['quality'], stars['timeliness'], stars['behaviour'], stars['value_for_money']].cast<int>();
     if (v.any((x) => x < 1 || x > 5)) _err('err.validation');
     final overall = v.reduce((a, b) => a + b) / 4; // average of the four operational parameters
@@ -2460,7 +2529,11 @@ class DemoApi implements Api {
     w['rating'] = double.parse((((w['rating'] as num) * (w['rating_count'] as int) + overall) / ((w['rating_count'] as int) + 1)).toStringAsFixed(2));
     w['rating_count'] = (w['rating_count'] as int) + 1;
     w['completed'] = (w['completed'] as int) + 1;
-    // MANDATORY RATING GATE → release only now
+    if (_p3Adv(p)) {
+      await _save();
+      return {'overall': overall, 'payment': _paymentView(p)};
+    }
+    // MANDATORY RATING GATE → release only now (team escrow / full scheme)
     p['state'] = 'released';
     p['released_at'] = _now();
     w['earned'] = ((w['earned'] as num?) ?? 0) + (p['payout'] as num);
@@ -2487,6 +2560,11 @@ class DemoApi implements Api {
     final a = _assignmentFor(d, jobId);
     if (j['status'] == 'assigned' && a != null) {
       final out = _releaseHire(d, a, 'cancelled', reopen: false);
+      await _save();
+      return out;
+    }
+    if (j['status'] == 'in_progress' && a != null && j['kind'] != 'team' && a['started_at'] != null && a['worker_done_at'] == null) {
+      final out = _p3CancelAfterArrival(d, j, a); // v3: the worker came - advance back, visiting + platform fee kept
       await _save();
       return out;
     }

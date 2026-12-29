@@ -18,6 +18,7 @@ import '../../widgets/feat1_widgets.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
 import '../../widgets/money_widgets.dart';
+import '../../widgets/pay3_widgets.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
 import '../common/chat.dart';
@@ -247,6 +248,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final isTeam = job['kind'] == 'team';
     final open = job['status'] == 'open' || job['status'] == 'bidding' || (isTeam && job['open_for_team'] == true);
     final myItem = job['my_item'] as Json?;
+    final adv = !isTeam && job['advance_pct'] is num; // payment v3: 25% via BuildCrew, the rest directly from the customer
     final where = '${job['address']}${job['distance_km'] != null ? ' · ${l.kmAway((job['distance_km'] as num).toStringAsFixed(1))}' : ''}';
     final direct = (job['direct'] as Map?)?.cast<String, dynamic>();
     final stacked = bigText(context, 1.2);
@@ -362,10 +364,24 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       if (myBid != null && myBid['status'] == 'accepted') ...[
         const PriceLockedLine(),
         const SizedBox(height: 10),
-        YouGet100Banner(amount: (myBid['price_inr'] as num) * (isTeam ? ((myItem?['days'] as num?) ?? 1) : 1)),
+        if (adv)
+          WorkerSplitBanner(price: myBid['price_inr'] as num, advancePct: (job['advance_pct'] as num).toInt(), visitBonus: (job['visit_bonus_inr'] as num?) ?? 0)
+        else
+          YouGet100Banner(amount: (myBid['price_inr'] as num) * (isTeam ? ((myItem?['days'] as num?) ?? 1) : 1)),
         const SizedBox(height: 12),
       ] else if (open && (_amount ?? 0) >= 100) ...[
-        YouGet100Banner(amount: _amount! * (isTeam ? ((myItem?['days'] as num?) ?? 1) : 1)),
+        if (adv)
+          WorkerSplitBanner(price: _amount!, advancePct: (job['advance_pct'] as num).toInt(), visitBonus: (job['visit_bonus_inr'] as num?) ?? 0)
+        else
+          YouGet100Banner(amount: _amount! * (isTeam ? ((myItem?['days'] as num?) ?? 1) : 1)),
+        const SizedBox(height: 12),
+      ] else if (open && adv) ...[
+        WorkerSplitBanner(advancePct: (job['advance_pct'] as num).toInt(), visitBonus: (job['visit_bonus_inr'] as num?) ?? 0),
+        const SizedBox(height: 12),
+      ],
+      // payment v3: most of the money comes straight from the customer - ask for a UPI ID when there is none
+      if (adv && job['has_upi'] == false) ...[
+        AddUpiNudge(state: widget.state, onSaved: _load),
         const SizedBox(height: 12),
       ],
       if (myBid != null && myBid['status'] != 'pending')

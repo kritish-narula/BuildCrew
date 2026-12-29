@@ -19,6 +19,7 @@ import '../customer/business_details.dart';
 import '../customer/fee_wallet.dart';
 import '../worker/availability_screen.dart';
 import '../worker/insurance_screen.dart';
+import '../worker/payments_screen.dart';
 import 'help.dart';
 import 'invite_screen.dart';
 import 'notification_prefs.dart';
@@ -59,6 +60,8 @@ List<Widget> settingsTiles(BuildContext context, AppState state) {
   void open(Widget w) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
   return [
     if (role == 'worker') tile(Icons.event_available_rounded, BC.money, l.f2AvailTitle, sub: l.f2AvailTileSub, onTap: () => open(AvailabilityScreen(state: state))),
+    if (role == 'worker')
+      tile(Icons.account_balance_wallet_rounded, BC.money, l.p3UpiCardTitle, sub: l.p3UpiCardHelp, onTap: () => open(WorkerPaymentsScreen(state: state))),
     if (role == 'worker')
       tile(Icons.health_and_safety_rounded, BC.info, l.mInsuranceTitle, sub: l.mInsuranceOnlyCheckin, onTap: () => open(WorkerInsuranceScreen(state: state))),
     if (state.user?.isContractor == true)

@@ -42,10 +42,25 @@ List<String> billTextLines(J bill) {
     'Total paid: ${_rs((bill['total_paise'] as num).toInt())}',
     if (g['type'] == 'igst') 'IGST ${g['rate_pct']}%: ${g['igst_paise']}' else ...['CGST ${(g['rate_pct'] as num) ~/ 2}%: ${g['cgst_paise']}', 'SGST ${(g['rate_pct'] as num) ~/ 2}%: ${g['sgst_paise']}'],
     if (g['labour_gst'] is Map) 'Govt GST on work: ${bill['labour_gst_paise']}',
+    if (bill['direct_payment'] is Map) _directLine((bill['direct_payment'] as Map).cast<String, dynamic>()),
     if (bill['note'] != null) '${bill['note']}',
     'Verify at ${(bill['verify_url'] as String).replaceFirst('https://', '')}',
   ];
   return [for (final x in lines) pdfSafe(x)];
+}
+
+/// Payment v3: the non-tax note for the part paid directly to the worker (outside BuildCrew), with its status.
+String _directLine(J d) {
+  final st = switch (d['state']) {
+    'marked' => 'customer says paid, waiting for the worker',
+    'confirmed' => 'confirmed by the worker',
+    'auto' => 'confirmed (no reply from the worker in 48 h)',
+    'not_paid' => 'worker says not received',
+    'settled' => 'settled by BuildCrew support',
+    _ => 'not paid yet',
+  };
+  final how = d['method'] == null ? '' : ' by ${d['method'] == 'cash' ? 'cash' : 'UPI'}${d['utr'] != null ? ' (ref ${d['utr']})' : ''}';
+  return 'Paid directly to worker: ${_rs((d['amount_paise'] as num).toInt())} (outside BuildCrew, not part of this bill)$how - $st';
 }
 
 Future<Uint8List> buildBillPdf(J bill) async {
@@ -55,8 +70,11 @@ Future<Uint8List> buildBillPdf(J bill) async {
   final gst = (bill['gst'] as Map).cast<String, dynamic>();
   final pay = (bill['payment'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
   final lines = (bill['lines'] as List).cast<Map>().map((e) => e.cast<String, dynamic>()).toList();
-  final labour = lines.where((l) => l['kind'] == 'labour').toList();
-  final others = lines.where((l) => l['kind'] != 'labour').toList();
+  // labour lines (team / old bills) and the v3 "advance held for the worker" line share the worker table
+  final labour = lines.where((l) => l['kind'] == 'labour' || l['kind'] == 'advance').toList();
+  final others = lines.where((l) => l['kind'] != 'labour' && l['kind'] != 'advance').toList();
+  final advance = lines.any((l) => l['kind'] == 'advance');
+  final direct = (bill['direct_payment'] as Map?)?.cast<String, dynamic>();
   final igst = gst['type'] == 'igst';
   final inclusive = gst['inclusive'] == true; // bills from before the v2 fee model: GST included in the fee
   final labourGst = (gst['labour_gst'] as Map?)?.cast<String, dynamic>();
@@ -144,7 +162,8 @@ Future<Uint8List> buildBillPdf(J bill) async {
             pw.TableRow(children: [
               cell(l['worker']),
               cell(l['trade']),
-              cell('${l['qty']} ${l['unit']}${(l['qty'] as num) == 1 ? '' : 's'}', align: pw.Alignment.centerRight),
+              cell(l['kind'] == 'advance' ? '${l['advance_pct'] ?? 25}% of ${_rs(((l['price_paise'] as num?) ?? 0).toInt())}' : '${l['qty']} ${l['unit']}${(l['qty'] as num) == 1 ? '' : 's'}',
+                  align: pw.Alignment.centerRight),
               cell(_rs((l['rate_paise'] as num).toInt()), align: pw.Alignment.centerRight),
               cell(_rs((l['amount_paise'] as num).toInt()), align: pw.Alignment.centerRight),
             ]),
@@ -164,14 +183,15 @@ Future<Uint8List> buildBillPdf(J bill) async {
         child: pw.SizedBox(
           width: 250,
           child: pw.Column(children: [
-            amountRow('Labour charges (100% to the worker)', n('labour_paise')),
+            amountRow(advance ? 'Advance held for the worker' : 'Labour charges (100% to the worker)', n('labour_paise')),
             if (n('labour_gst_paise') > 0) amountRow('Govt GST on work', n('labour_gst_paise')),
             if (inclusive)
               amountRow('Platform charges (incl. GST)', n('platform_fee_paise') + n('urgent_fee_paise'))
             else ...[
               amountRow('Platform fee', n('platform_fee_paise') + n('offer_paise')),
               if (n('offer_paise') > 0) amountRow('Offer', -n('offer_paise'), color: PdfColors.green800),
-              if (n('fee_gst_paise') > 0) amountRow('GST on platform fee', n('fee_gst_paise')),
+              if (n('visiting_fee_paise') > 0) amountRow('Visiting fee', n('visiting_fee_paise')),
+              if (n('fee_gst_paise') > 0) amountRow(n('visiting_fee_paise') > 0 ? 'GST on fees' : 'GST on platform fee', n('fee_gst_paise')),
               if (n('urgent_fee_paise') > 0) amountRow('Urgent fee (incl. GST)', n('urgent_fee_paise')),
             ],
             if (n('discount_paise') > 0) amountRow('Referral discount', -n('discount_paise'), color: PdfColors.green800),
@@ -209,6 +229,14 @@ Future<Uint8List> buildBillPdf(J bill) async {
           ],
         ]),
       ),
+      if (direct != null) ...[
+        pw.SizedBox(height: 10),
+        pw.Container(
+          padding: const pw.EdgeInsets.all(10),
+          decoration: pw.BoxDecoration(color: const PdfColor.fromInt(0xFFDBEAFE), borderRadius: pw.BorderRadius.all(pw.Radius.circular(6))),
+          child: t(_directLine(direct), size: 10, bold: true),
+        ),
+      ],
       pw.SizedBox(height: 12),
       t(bill['note'], size: 9, color: _soft),
       pw.SizedBox(height: 14),

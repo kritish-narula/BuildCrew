@@ -10,15 +10,23 @@
 //  * Card payments add 2% "Payment charges"; UPI adds nothing.
 //  * Launch offers: first booking (fee waived up to Rs 50 per booking), second booking (Rs 25 off within 30 days of
 //    the first), contractor trial (7 days of free team fees). Never stacked with a referral: the larger one applies.
+//
+// Payment v3 ("25% advance", single / homeowner jobs; pass advancePct):
+//  * Pay now online = 25% of the worker's price (held for him) + visiting fee Rs 50 + platform fee + 18% GST on both fees
+//    (+ Govt GST on work on the FULL price) + urgent - referral (<= advance) + card charge (2% of the pay-now amount).
+//  * Pay later = the other 75%, paid DIRECTLY to the worker (UPI / cash) after the work. Offers never touch the visiting fee.
+//  * Rs 30 of each visiting fee is the worker's visit bonus, paid monthly (the customer's bill does not change).
+//  Example: P = Rs 100, fee Rs 30: 25 + 50 + 30 + 14.40 = Rs 119.40 now, Rs 75 later.
 
 class CityRow {
   const CityRow(this.key, this.displayName, this.stateCode, this.feePerWorkerPaise, this.feePerDayPaise, this.minUnskilled,
-      this.minSemiSkilled, this.minSkilled, [this.note]);
+      this.minSemiSkilled, this.minSkilled, [this.note, this.visitingFeePaise = 5000, this.visitBonusPaise = 3000]);
   final String key, displayName;
   final String? stateCode;
   final int feePerWorkerPaise, feePerDayPaise;
   final int minUnskilled, minSemiSkilled, minSkilled; // rupees per 8-hour day
   final String? note;
+  final int visitingFeePaise, visitBonusPaise; // payment v3 (single jobs); the bonus is the worker's share, paid monthly
 
   bool get placeholder => (note ?? '').toLowerCase().contains('placeholder');
 
@@ -26,6 +34,8 @@ class CityRow {
         'key': key, 'display_name': displayName, 'state_code': stateCode, 'city': city,
         'fee_per_worker_paise': feePerWorkerPaise, 'fee_per_day_paise': feePerDayPaise,
         'fee_per_worker_inr': MoneyRules.inr(feePerWorkerPaise), 'fee_per_day_inr': MoneyRules.inr(feePerDayPaise),
+        'visiting_fee_paise': visitingFeePaise, 'visiting_fee_inr': MoneyRules.inr(visitingFeePaise),
+        'visit_bonus_paise': visitBonusPaise, 'visit_bonus_inr': MoneyRules.inr(visitBonusPaise), 'advance_pct': MoneyRules.advancePct,
         'min_wage': {'unskilled': minUnskilled, 'semi_skilled': minSemiSkilled, 'skilled': minSkilled},
         'note': note, 'placeholder': placeholder, 'gst_rate_pct': MoneyRules.gstRatePct, 'fee_gst_exclusive': true,
         'card_charge_pct': MoneyRules.cardChargePct, 'trade_gst_on_labour': MoneyRules.tradeGstOnLabour,
@@ -36,23 +46,38 @@ class FeeBreakdown {
   const FeeBreakdown({
     required this.labourPaise, required this.days, required this.baseFeePaise, required this.offerPaise, required this.offerCode,
     required this.feeGstPaise, required this.labourGstPaise, required this.urgentFeePaise, required this.referralPaise,
-    required this.cardChargePaise,
+    required this.cardChargePaise, this.advancePaise = 0, this.visitingFeePaise = 0, this.scheme = 'full',
   });
   final int labourPaise, days, baseFeePaise, offerPaise, feeGstPaise, labourGstPaise, urgentFeePaise, referralPaise, cardChargePaise;
   final String? offerCode;
+  final int advancePaise, visitingFeePaise; // payment v3 (scheme 'advance')
+  final String scheme; // full (team escrow) | advance (single jobs)
 
-  /// The fee BuildCrew earns (GST excluded).
+  bool get isAdvance => scheme == 'advance';
+
+  /// What goes to the worker THROUGH BuildCrew: the whole price (full) or the advance.
+  int get heldPaise => isAdvance ? advancePaise : labourPaise;
+
+  /// Paid by the customer DIRECTLY to the worker after the work (advance scheme).
+  int get balancePaise => isAdvance ? labourPaise - advancePaise : 0;
+
+  /// The platform fee after the offer (GST excluded). The visiting fee is separate.
   int get platformFeePaise => baseFeePaise - offerPaise;
-  int get subtotalPaise => labourPaise + labourGstPaise + platformFeePaise + feeGstPaise + urgentFeePaise - referralPaise;
+
+  /// Everything BuildCrew charges as fees (platform fee after offer + visiting fee), GST excluded.
+  int get feesPaise => platformFeePaise + visitingFeePaise;
+  int get subtotalPaise => heldPaise + labourGstPaise + feesPaise + feeGstPaise + urgentFeePaise - referralPaise;
   int get totalPaise => subtotalPaise + cardChargePaise;
-  int get workerPayoutPaise => labourPaise;
+  int get workerPayoutPaise => heldPaise;
 
   /// The demo's payment-row fields (rupees as num, like the rest of DemoApi).
   Map<String, dynamic> toDemoRow() => {
         'labour': MoneyRules.inr(labourPaise), 'days': days, 'base_fee': MoneyRules.inr(baseFeePaise), 'offer': MoneyRules.inr(offerPaise),
         'offer_code': offerCode, 'fee': MoneyRules.inr(platformFeePaise), 'fee_gst': MoneyRules.inr(feeGstPaise),
         'labour_gst': MoneyRules.inr(labourGstPaise), 'urgent_fee': MoneyRules.inr(urgentFeePaise), 'discount': MoneyRules.inr(referralPaise),
-        'card': MoneyRules.inr(cardChargePaise), 'amount': MoneyRules.inr(totalPaise), 'payout': MoneyRules.inr(labourPaise),
+        'card': MoneyRules.inr(cardChargePaise), 'amount': MoneyRules.inr(totalPaise), 'payout': MoneyRules.inr(heldPaise),
+        'scheme': scheme, 'advance': MoneyRules.inr(advancePaise), 'balance': MoneyRules.inr(balancePaise),
+        'visiting_fee': MoneyRules.inr(visitingFeePaise),
       };
 }
 
@@ -74,6 +99,11 @@ class MoneyRules {
   static const insuranceCoverInr = 200000;
   static const pmsbyPremiumInr = 20;
   static const platformStateCode = '27';
+  // payment v3 (single jobs)
+  static const advancePct = 25;
+  static const balanceAutoReleaseHours = 48;
+  static const balanceReminderHours = 24;
+  static const balanceUnpaidBlockOpen = 2;
 
   /// Admin-editable on the server (trade_settings); the demo uses the seed.
   static const tradeGstOnLabour = <String, bool>{
@@ -123,6 +153,40 @@ class MoneyRules {
   }
 
   static int hireFee(String? cityName) => city(cityName).feePerWorkerPaise;
+  static int visitingFee(String? cityName) => city(cityName).visitingFeePaise;
+
+  /// The worker's share of the visiting fee (never more than the visiting fee), paid monthly.
+  static int visitBonus(String? cityName) {
+    final r = city(cityName);
+    return r.visitBonusPaise > r.visitingFeePaise ? r.visitingFeePaise : r.visitBonusPaise;
+  }
+
+  /// pct% of the worker's price, rounded half up to the RUPEE (so the balance is whole rupees too).
+  static int advanceOf(int pricePaise, [int pct = advancePct]) => (pricePaise * pct + 5000) ~/ 10000 * 100;
+
+  /// UPI ID check, same rule as the server: name@bank.
+  static bool validVpa(String? v) => RegExp(r'^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$').hasMatch((v ?? '').trim());
+
+  /// 12-digit UPI reference (UTR).
+  static bool validUtr(String? v) => RegExp(r'^\d{12}$').hasMatch((v ?? '').replaceAll(' ', ''));
+
+  /// upi://pay deep link for paying the worker directly (any UPI app).
+  static String upiLink({required String vpa, required String name, required int amountPaise, required String note}) {
+    final q = 'pa=${Uri.encodeComponent(vpa)}&pn=${Uri.encodeComponent(name)}&am=${(amountPaise / 100).toStringAsFixed(2)}'
+        '&cu=INR&tn=${Uri.encodeComponent(note)}';
+    return 'upi://pay?$q';
+  }
+
+  /// IST month key ('2026-12') and the 1st of the next month when its visit bonuses are paid.
+  static String monthOf(DateTime t) {
+    final ist = t.toUtc().add(const Duration(hours: 5, minutes: 30));
+    return '${ist.year.toString().padLeft(4, '0')}-${ist.month.toString().padLeft(2, '0')}';
+  }
+
+  static DateTime bonusPayDate(String month) {
+    final y = int.parse(month.substring(0, 4)), m = int.parse(month.substring(5, 7));
+    return m == 12 ? DateTime(y + 1, 1, 1) : DateTime(y, m + 1, 1);
+  }
   static int dayFee(String? cityName) => city(cityName).feePerDayPaise;
 
   /// Fee + 18% GST (wallet debits).
@@ -139,18 +203,24 @@ class MoneyRules {
   static int minWagePerDay(String trade, [String? cityName]) => minWages(cityName)[tradeSkill[trade] ?? 'skilled']!;
 
   static FeeBreakdown compute(int labourPaise, {int days = 1, String? city, bool labourGst = false, int urgentFeePaise = 0,
-      int offerPaise = 0, String? offerCode, int referralPaise = 0, String method = 'upi', int? baseFeePaise}) {
+      int offerPaise = 0, String? offerCode, int referralPaise = 0, String method = 'upi', int? baseFeePaise, int? advancePct,
+      int? visitingFeePaise}) {
     final d = days < 1 ? 1 : days;
     final base = baseFeePaise ?? baseFee(d, city);
     final offer = offerPaise < 0 ? 0 : (offerPaise > base ? base : offerPaise);
     final fee = base - offer;
-    final feeGst = pctOf(fee, gstRatePct);
-    final labGst = labourGst ? pctOf(labourPaise, gstRatePct) : 0;
-    final referral = referralPaise < 0 ? 0 : (referralPaise > labourPaise ? labourPaise : referralPaise);
-    final subtotal = labourPaise + labGst + fee + feeGst + urgentFeePaise - referral;
+    final labGst = labourGst ? pctOf(labourPaise, gstRatePct) : 0; // always on the FULL price
+    final adv = advancePct != null;
+    final visit = adv ? (visitingFeePaise ?? visitingFee(city)) : 0;
+    final pct = advancePct == null ? 100 : (advancePct < 0 ? 0 : (advancePct > 100 ? 100 : advancePct));
+    final held = adv ? advanceOf(labourPaise, pct) : labourPaise;
+    final feeGst = pctOf(fee + visit, gstRatePct);
+    final referral = referralPaise < 0 ? 0 : (referralPaise > held ? held : referralPaise);
+    final subtotal = held + labGst + fee + visit + feeGst + urgentFeePaise - referral;
     final card = method == 'card' ? cardCharge(subtotal) : 0;
     return FeeBreakdown(labourPaise: labourPaise, days: d, baseFeePaise: base, offerPaise: offer, offerCode: offer > 0 ? offerCode : null,
-        feeGstPaise: feeGst, labourGstPaise: labGst, urgentFeePaise: urgentFeePaise, referralPaise: referral, cardChargePaise: card);
+        feeGstPaise: feeGst, labourGstPaise: labGst, urgentFeePaise: urgentFeePaise, referralPaise: referral, cardChargePaise: card,
+        advancePaise: adv ? held : 0, visitingFeePaise: visit, scheme: adv ? 'advance' : 'full');
   }
 
   /// The best launch offer for a fee: contractor trial > first booking > second booking on ties. Each "left" amount is what
@@ -185,6 +255,8 @@ class MoneyRules {
       !alreadyCharged && workedDays.isNotEmpty && !workedDays.contains(day) && workedDays.length < daysPlanned;
 
   static bool cashBlocked(int openUnpaidReports) => openUnpaidReports >= cashUnpaidBlockOpen;
+
+  static bool balanceBlocked(int openBalanceDisputes) => openBalanceDisputes >= balanceUnpaidBlockOpen;
 
   static const offerLabelEn = {
     'first_booking': 'First booking offer', 'second_booking': 'Second booking offer', 'contractor_trial': 'Contractor 7-day trial',

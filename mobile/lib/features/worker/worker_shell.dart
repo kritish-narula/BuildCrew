@@ -17,6 +17,7 @@ import '../../widgets/feat1_widgets.dart';
 import '../../widgets/imp2_widgets.dart';
 import '../../widgets/media.dart';
 import '../../widgets/money_widgets.dart';
+import '../../widgets/pay3_widgets.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
 import '../../widgets/trust_widgets.dart';
@@ -853,6 +854,11 @@ class EarningsTab extends StatelessWidget {
             }),
             const SizedBox(height: 16),
           ],
+          // payment v3: customers pay most of the price straight to his UPI
+          if (e['needs_upi_for_direct'] == true && e['nudge_add_upi'] != true) ...[
+            AddUpiNudge(state: state, onSaved: () => reload()),
+            const SizedBox(height: 16),
+          ],
           if (kyc['nudge_level2'] == true) ...[
             InfoBanner(icon: Icons.verified_user_rounded, color: BC.info, text: l.kycL2Nudge, action: l.addNow, onTap: () async {
               await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => KycLevel2Screen(state: state)));
@@ -865,6 +871,18 @@ class EarningsTab extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(child: _MiniStat(label: l.paidToBank, value: inr(e['paid_out_inr'] as num))),
           ]),
+          if (((e['direct_received_inr'] as num?) ?? 0) > 0) ...[
+            const SizedBox(height: 10),
+            Row(key: const ValueKey('directReceived'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.handshake_rounded, color: BC.money, size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l.p3DirectReceived(inr(e['direct_received_inr'] as num)), style: context.tt.bodyLarge!.copyWith(color: BC.money, fontWeight: FontWeight.w700))),
+            ]),
+          ],
+          if (e['visit_bonus'] is Map) ...[
+            const SizedBox(height: 16),
+            VisitBonusCard(bonus: (e['visit_bonus'] as Map).cast<String, dynamic>()),
+          ],
           const SizedBox(height: 20),
           EarningsInsightsSection(state: state, refresh: refresh),
           const SizedBox(height: 8),
@@ -885,6 +903,11 @@ class EarningsTab extends StatelessWidget {
     if (h['kind'] == 'payout') return '${l.sentToUpi(h['upi'] as String? ?? '')} · $date';
     if (h['kind'] == 'referral') return '${l.f2RewardRow} · $date';
     final where = '${(h['trades'] as List).map((t) => tradeLabel(l, t as String)).join(', ')} · ${h['locality']}';
+    if (h['direct_inr'] is num) {
+      // payment v3: the advance through BuildCrew + the balance straight from the customer
+      final split = l.p3JobRowSplit(inr((h['advance_inr'] as num?) ?? 0), inr(h['direct_inr'] as num));
+      return '$split · $where${date.isEmpty ? '' : ' · $date'}';
+    }
     return '${h['state'] == 'held' ? l.waitingForRating : l.received} · $where${date.isEmpty ? '' : ' · $date'}';
   }
 

@@ -2,16 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../core/api.dart';
 import '../core/theme.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'common.dart';
-import 'fair_price.dart' show inrRange;
 import 'media.dart' show inr;
 
-/// Widgets of the "instant price estimate", "urgent jobs" and "customer reliability" features.
+/// Widgets of the "urgent jobs" and "customer reliability" features. (The customer-facing "expected cost" estimate was removed:
+/// it was not always right. `/customer/price-estimate` still powers the wage floor and the "Fair price" verdict on quotes.)
 /// JSON they read (backend + DemoApi):
-///  * `/customer/price-estimate`: `items[{trade, low_inr, high_inr}]`, `total_low_inr`, `total_high_inr`, `city`, `urgent_fee_inr`
 ///  * job card: `urgent`, `urgent_until`, `urgent_lapsed`, `urgent_fee_inr`; quote: `expires_at`, `expired`
 ///  * worker feed / job detail: `customer_summary` {name, rating, rating_count, jobs_completed, cancelled_recent, recent_total,
 ///    pay (on_time|late|null), disputes, is_new, risk (cancelled|disputes|late_pay|null)}
@@ -61,153 +59,6 @@ class _TickState extends State<_Tick> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, DateTime.now());
-}
-
-// ------------------------------------------------------------------ 1. expected cost
-/// Live "Expected cost ₹1,100 – ₹1,450" card with one row per work item. Re-asks the estimate (debounced) whenever the
-/// trades, the texts or the city change. The ⓘ explains where the number comes from.
-class ExpectedCostCard extends StatefulWidget {
-  const ExpectedCostCard({super.key, required this.api, required this.trades, required this.texts, this.city, this.locality, this.urgentFee = 0, this.debounce = const Duration(milliseconds: 600), this.onEstimate});
-  final Api api;
-  final List<String> trades;
-
-  /// One per trade (already combined with the template hints, see [estimateText]).
-  final List<String?> texts;
-  final String? city, locality;
-
-  /// Shown as an extra line when the job is urgent.
-  final int urgentFee;
-  final Duration debounce;
-
-  /// Called with every estimate that arrives (the parent reads the server's urgent fee from it).
-  final ValueChanged<Json>? onEstimate;
-  @override
-  State<ExpectedCostCard> createState() => _ExpectedCostCardState();
-}
-
-class _ExpectedCostCardState extends State<ExpectedCostCard> {
-  Json? _est;
-  Timer? _timer;
-  String _sig = '';
-  int _seq = 0;
-
-  String _signature() => '${widget.trades.join(',')}|${widget.texts.join('¦')}|${widget.city ?? ''}|${widget.locality ?? ''}';
-
-  @override
-  void initState() {
-    super.initState();
-    _sig = _signature();
-    _fetch();
-  }
-
-  @override
-  void didUpdateWidget(ExpectedCostCard old) {
-    super.didUpdateWidget(old);
-    final s = _signature();
-    if (s == _sig) return;
-    _sig = s;
-    _timer?.cancel();
-    _timer = Timer(widget.debounce, _fetch);
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _fetch() async {
-    final seq = ++_seq;
-    if (widget.trades.isEmpty) return;
-    try {
-      final e = await widget.api.priceEstimate(widget.trades, widget.locality, texts: widget.texts, city: (widget.city ?? '').isEmpty ? null : widget.city);
-      if (!mounted || seq != _seq) return;
-      setState(() => _est = e);
-      widget.onEstimate?.call(e);
-    } catch (_) {
-      // the card simply stays as it was: an estimate must never block posting
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final e = _est;
-    final items = ((e?['items'] as List?) ?? const []).cast<Json>();
-    final city = '${e?['city'] ?? widget.city ?? ''}'.trim();
-    final noQuantity = widget.texts.any((t) => !RegExp(r'\d').hasMatch(t ?? ''));
-    return AppCard(
-      key: const ValueKey('expectedCost'),
-      color: BC.moneySoft,
-      borderColor: BC.moneySoft,
-      padding: const EdgeInsets.fromLTRB(16, 8, 4, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text(l.f1ExpectedCost, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, color: BC.money, fontSize: 16))),
-          InfoTip(title: l.f1ExpectedCost, text: city.isEmpty ? l.f1ExpectedExplainGeneric : l.f1ExpectedExplain(city)),
-        ]),
-        if (e == null)
-          Padding(padding: const EdgeInsets.only(right: 12, bottom: 4), child: Text(l.f1ExpectedWorking, style: const TextStyle(color: BC.inkSoft, fontSize: 15)))
-        else
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              MoneyText.range(e['total_low_inr'] as num, e['total_high_inr'] as num, size: MoneySize.xl, color: BC.money),
-              if (items.length > 1) ...[
-                const SizedBox(height: 8),
-                for (final (i, it) in items.indexed)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Row(children: [
-                      Expanded(child: Text('${l.workN(i + 1)} · ${tradeLabel(l, it['trade'] as String)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontSize: 14))),
-                      const SizedBox(width: 8),
-                      Flexible(child: MoneyText.range(it['low_inr'] as num, it['high_inr'] as num, size: MoneySize.s, alignment: AlignmentDirectional.centerEnd)),
-                    ]),
-                  ),
-              ],
-              if (widget.urgentFee > 0) ...[
-                const SizedBox(height: 6),
-                Text(l.f1UrgentFeeLine(inr(widget.urgentFee)), style: const TextStyle(color: BC.pendingInk, fontWeight: FontWeight.w700, fontSize: 14)),
-              ],
-              if (noQuantity) ...[
-                const SizedBox(height: 6),
-                Text(l.f1ExpectedTip, key: const ValueKey('expectedTip'), style: const TextStyle(color: BC.inkSoft, fontSize: 13, height: 1.35)),
-              ],
-            ]),
-          ),
-      ]),
-    );
-  }
-}
-
-/// One line for the Finding-your-worker screen: "Expected ₹1,100–1,450 · quotes so far ₹1,300–1,500", with the ⓘ.
-class ExpectedRangeLine extends StatelessWidget {
-  const ExpectedRangeLine({super.key, required this.low, required this.high, this.quotes = const [], this.city});
-  final num low, high;
-
-  /// Prices of the quotes received so far.
-  final List<num> quotes;
-  final String? city;
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final expected = inrRange(low, high);
-    final text = quotes.isEmpty
-        ? l.f1ExpectedOnly(expected)
-        : l.f1ExpectedQuotes(expected, inrRange(quotes.reduce((a, b) => a < b ? a : b), quotes.reduce((a, b) => a > b ? a : b)));
-    final c = (city ?? '').trim();
-    return Container(
-      key: const ValueKey('expectedLine'),
-      padding: const EdgeInsets.fromLTRB(14, 2, 2, 2),
-      decoration: BoxDecoration(color: BC.moneySoft, borderRadius: BorderRadius.circular(BC.r)),
-      child: Row(children: [
-        const Icon(Icons.payments_rounded, size: 20, color: BC.money),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, color: BC.money, fontSize: 14.5, height: 1.3))),
-        InfoTip(title: l.f1ExpectedCost, text: c.isEmpty ? l.f1ExpectedExplainGeneric : l.f1ExpectedExplain(c)),
-      ]),
-    );
-  }
 }
 
 // ------------------------------------------------------------------ 2. urgent

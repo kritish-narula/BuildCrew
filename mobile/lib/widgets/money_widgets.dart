@@ -171,6 +171,20 @@ List<Widget> feeLines(L l, Json p, {required bool card, Color color = BC.ink}) {
   final labour = (p['labour_inr'] as num?) ?? n('worker_payout_inr');
   final base = (p['base_fee_inr'] as num?) ?? n('platform_fee_inr');
   final cardCharge = card ? (n('card_charge_inr') > 0 ? n('card_charge_inr') : n('card_charge_if_card_inr')) : 0;
+  if (p['scheme'] == 'advance') {
+    // payment v3 (homeowner job): only the advance goes through BuildCrew; the balance is paid directly (PayLaterBox)
+    return [
+      FeeLine(l.p3AdvanceLine('${(p['advance_pct'] as num?)?.toInt() ?? 25}'), n('advance_inr'), color: color),
+      if (n('labour_gst_inr') > 0) FeeLine(l.mGovtGstOnWork, n('labour_gst_inr'), color: color),
+      FeeLine(l.p3VisitingFee, n('visiting_fee_inr'), color: color),
+      FeeLine(l.mPlatformFee, base, color: color),
+      if (n('offer_discount_inr') > 0) FeeLine(offerLabel(l, p['offer_code'] as String?), n('offer_discount_inr'), negative: true, color: color),
+      if (n('fee_gst_inr') > 0) FeeLine(l.p3FeesGst, n('fee_gst_inr'), color: color),
+      if (n('urgent_fee_inr') > 0) FeeLine(l.f1UrgentFeeLabel, n('urgent_fee_inr'), color: color),
+      if (n('referral_discount_inr') > 0) FeeLine(l.f2ReferralDiscount, n('referral_discount_inr'), negative: true, color: color),
+      if (cardCharge > 0) FeeLine(l.mPaymentCharges, cardCharge, color: color),
+    ];
+  }
   return [
     FeeLine(l.mWorkerPrice, labour, color: color),
     if (n('labour_gst_inr') > 0) FeeLine(l.mGovtGstOnWork, n('labour_gst_inr'), color: color),

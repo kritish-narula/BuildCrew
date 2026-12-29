@@ -109,6 +109,7 @@ extension _DemoMoney on DemoApi {
   String? _mWorkerGstin(Json d, String workerId) => _mMap(_mm(d), 'gstin')[workerId] as String?;
 
   (int, int, bool) _mTerms(Json d, Json a, Json bid) {
+    // (labour paise, days, Govt GST on work?)
     final job = _row(d, 'jobs', a['job_id'] as String);
     final price = MoneyRules.paise(bid['price'] as num);
     final hasGstin = validGstin(_mWorkerGstin(d, a['worker_id'] as String));
@@ -127,12 +128,14 @@ extension _DemoMoney on DemoApi {
     final (labour, days, labGst) = _mTerms(d, a, bid);
     final base = MoneyRules.baseFee(days, _mJobCity(d, job));
     var (code, offer) = _mBestOffer(d, cust, job, base);
+    final pct = _p3Pct(job, a); // v3: single jobs pay 25% + fees upfront; team escrow keeps the full price
+    final held = pct == null ? labour : MoneyRules.advanceOf(labour, pct);
     Map? credit;
     var referral = 0;
     if (withReferral) {
       final cs = _f2FreeCredits(d, cust['id'] as String);
       if (cs.isNotEmpty) {
-        final r = min(MoneyRules.paise(cs.first['amount'] as num), labour);
+        final r = min(MoneyRules.paise(cs.first['amount'] as num), held);
         if (MoneyRules.useReferral(r, offer)) {
           credit = cs.first;
           referral = r;
@@ -142,11 +145,12 @@ extension _DemoMoney on DemoApi {
       }
     }
     final f = MoneyRules.compute(labour, days: days, city: _mJobCity(d, job), labourGst: labGst, urgentFeePaise: urgentPaise,
-        offerPaise: offer, offerCode: code, referralPaise: referral);
+        offerPaise: offer, offerCode: code, referralPaise: referral, advancePct: pct);
     final pid = _id('p');
     final row = <String, dynamic>{'id': pid, 'assignment_id': a['id'], ...f.toDemoRow(), 'state': paid ? 'held' : 'created', 'created_at': _now(),
       if (paid) 'method': 'upi', if (paid) 'paid_at': _now()};
     _t(d, 'payments')[pid] = row;
+    if (paid) _p3BonusCreate(d, a, row);
     if (credit != null) credit['payment_id'] = pid;
     return row;
   }
@@ -163,7 +167,8 @@ extension _DemoMoney on DemoApi {
     final (String?, int) o = referral > 0 ? (null, 0) : _mBestOffer(d, cust, job, base, exclude: p['id'] as String);
     final f = MoneyRules.compute(labour, days: days, city: _mJobCity(d, job), labourGst: labGst,
         urgentFeePaise: MoneyRules.paise((p['urgent_fee'] as num?) ?? 0), offerPaise: o.$2, offerCode: o.$1, referralPaise: referral,
-        method: method == 'card' ? 'card' : 'upi');
+        method: method == 'card' ? 'card' : 'upi', advancePct: _p3Pct(job, a),
+        visitingFeePaise: _p3Adv(p) ? MoneyRules.paise((p['visiting_fee'] as num?) ?? 0) : null);
     p.addAll(f.toDemoRow());
     p['method'] = method;
   }
@@ -176,6 +181,11 @@ extension _DemoMoney on DemoApi {
       'offer_discount_inr': p['offer'] ?? 0, 'fee_gst_inr': p['fee_gst'] ?? 0, 'labour_gst_inr': p['labour_gst'] ?? 0, 'card_charge_inr': p['card'] ?? 0,
       'upi_total_inr': MoneyRules.inr(amount - card), 'card_charge_if_card_inr': MoneyRules.inr(MoneyRules.cardCharge(amount - card)),
       'card_charge_pct': MoneyRules.cardChargePct, 'gst_rate_pct': MoneyRules.gstRatePct,
+      // payment v3: platform_fee_inr = platform fee after offer + visiting fee (BuildCrew's fees, GST excluded), like the server
+      'scheme': p['scheme'] ?? 'full', 'advance_inr': p['advance'] ?? 0, 'balance_inr': p['balance'] ?? 0, 'visiting_fee_inr': p['visiting_fee'] ?? 0,
+      'platform_fee_only_inr': p['fee'] ?? 0,
+      'platform_fee_inr': MoneyRules.inr(MoneyRules.paise((p['fee'] as num?) ?? 0) + MoneyRules.paise((p['visiting_fee'] as num?) ?? 0)),
+      'advance_pct': p['scheme'] == 'advance' ? MoneyRules.advancePct : null, 'advance_outcome': p['advance_outcome'],
     };
   }
 

@@ -15,6 +15,7 @@ import '../../widgets/feat1_widgets.dart';
 import '../../widgets/feat2_widgets.dart';
 import '../../widgets/job_progress.dart';
 import '../../widgets/money_widgets.dart';
+import '../../widgets/pay3_widgets.dart';
 import '../../core/money.dart';
 import 'customer_home.dart' show customerRoute;
 import 'customer_job_parts/warranty_card.dart';
@@ -140,25 +141,42 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
     // Preview of fee model v2 (the payment screen then shows the server's exact figures): BuildCrew fee minus a launch
     // offer, 18% GST on top; Govt GST on work for flagged trades.
     final offer = (job['offer_preview'] as Map?)?['amount_inr'] as num? ?? 0;
+    // payment v3 (homeowner job): 25% now + visiting fee + BuildCrew fee + GST; the rest directly to the worker later
+    final pct = (job['advance_pct'] as num?)?.toInt();
     final f = MoneyRules.compute(MoneyRules.paise(price), baseFeePaise: MoneyRules.paise(fee), offerPaise: MoneyRules.paise(offer),
         offerCode: (job['offer_preview'] as Map?)?['code'] as String?, urgentFeePaise: MoneyRules.paise(uf),
-        labourGst: MoneyRules.gstOnLabour([for (final t in (job['trades'] as List? ?? const [])) '$t']));
+        labourGst: MoneyRules.gstOnLabour([for (final t in (job['trades'] as List? ?? const [])) '$t']), advancePct: pct,
+        visitingFeePaise: pct == null ? null : MoneyRules.paise((job['visiting_fee_inr'] as num?) ?? 50));
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l.hireName(w['name'] as String)),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _line(l.mWorkerPrice, price),
-          if (f.labourGstPaise > 0) _line(l.mGovtGstOnWork, MoneyRules.inr(f.labourGstPaise)),
-          _line(l.mPlatformFee, fee),
-          if (f.offerPaise > 0) _line(offerLabel(l, f.offerCode), MoneyRules.inr(f.offerPaise), minus: true),
-          if (f.feeGstPaise > 0) _line(l.mFeeGst, MoneyRules.inr(f.feeGstPaise)),
-          if (uf > 0) _line(l.f1UrgentFeeLabel, uf),
-          const Divider(height: 24),
-          _line(l.youPay, MoneyRules.inr(f.totalPaise), bold: true),
-          const SizedBox(height: 14),
-          InfoBanner(icon: Icons.lock_rounded, color: BC.money, text: l.escrowExplain),
-        ]),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (f.isAdvance) ...[
+              Text(l.p3FullPrice(inr(price)), style: const TextStyle(fontSize: 15, color: BC.inkSoft, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              _line(l.p3AdvanceLine('$pct'), MoneyRules.inr(f.advancePaise)),
+              if (f.labourGstPaise > 0) _line(l.mGovtGstOnWork, MoneyRules.inr(f.labourGstPaise)),
+              _line(l.p3VisitingFee, MoneyRules.inr(f.visitingFeePaise)),
+            ] else ...[
+              _line(l.mWorkerPrice, price),
+              if (f.labourGstPaise > 0) _line(l.mGovtGstOnWork, MoneyRules.inr(f.labourGstPaise)),
+            ],
+            _line(l.mPlatformFee, fee),
+            if (f.offerPaise > 0) _line(offerLabel(l, f.offerCode), MoneyRules.inr(f.offerPaise), minus: true),
+            if (f.feeGstPaise > 0) _line(f.isAdvance ? l.p3FeesGst : l.mFeeGst, MoneyRules.inr(f.feeGstPaise)),
+            if (uf > 0) _line(l.f1UrgentFeeLabel, uf),
+            const Divider(height: 24),
+            _line(l.youPay, MoneyRules.inr(f.totalPaise), bold: true),
+            if (f.isAdvance) ...[
+              const SizedBox(height: 12),
+              PayLaterBox(workerName: w['name'] as String, amount: MoneyRules.inr(f.balancePaise)),
+            ],
+            const SizedBox(height: 14),
+            InfoBanner(icon: Icons.lock_rounded, color: BC.money, text: f.isAdvance ? l.p3EscrowExplain : l.escrowExplain),
+          ]),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.cancel)),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l.continueToPay)),
@@ -487,6 +505,11 @@ class _NextStep extends StatelessWidget {
     final warranty = (a['warranty'] as Map?)?.cast<String, dynamic>();
     final codeView = (a['start_code'] as Map?)?.cast<String, dynamic>();
     final att = (a['attendance'] as List).cast<Json>();
+    // payment v3: the balance paid directly to the worker after the work (null for team / older payments)
+    final bal = (a['balance'] as Map?)?.cast<String, dynamic>();
+    final adv = isAdvancePay(pay);
+    final balOpen = status == 'completed' && bal != null && const ['due', 'marked', 'not_paid'].contains(bal['state']);
+    final directCard = bal == null ? null : DirectPayCard(balance: bal, busy: acting, onPaid: (m, u) => _markPaid(context, m, u, name));
 
     // The progress header above already says WHAT is happening (title + what comes next); this card holds the
     // worker, the facts and the one action. Re-fix visits have no header, so they keep their own title.
@@ -617,7 +640,15 @@ class _NextStep extends StatelessWidget {
           ),
         );
       }
-    } else if (status == 'completed' && !rated && escrow == 'held') {
+    } else if (balOpen && directCard != null) {
+      main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        directCard,
+        if (!rated) ...[
+          const SizedBox(height: 10),
+          SecondaryButton(icon: Icons.star_rounded, label: l.rateNow, onPressed: () => _rate(context)),
+        ],
+      ]);
+    } else if (status == 'completed' && !rated && escrow == 'held' && !adv) {
       main = hero(
         icon: Icons.star_rounded,
         color: BC.brand,
@@ -633,11 +664,17 @@ class _NextStep extends StatelessWidget {
         icon: Icons.verified_rounded,
         color: BC.money,
         title: l.allDone,
-        sub: pay == null ? null : l.escrowReleased(inr(pay['worker_payout_inr'] as num)),
-        child: a['auto_confirmed'] == true && escrow == 'released'
-            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [workerRow, const SizedBox(height: 10), InfoBanner(icon: Icons.timer_rounded, color: BC.money, text: l.autoReleasedCustomer)])
-            : workerRow,
+        sub: pay == null || adv ? null : l.escrowReleased(inr(pay['worker_payout_inr'] as num)),
+        child: adv && directCard != null
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [workerRow, const SizedBox(height: 10), directCard])
+            : a['auto_confirmed'] == true && escrow == 'released'
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [workerRow, const SizedBox(height: 10), InfoBanner(icon: Icons.timer_rounded, color: BC.money, text: l.autoReleasedCustomer)])
+                : workerRow,
         action: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (adv && !rated && status == 'completed') ...[
+            SecondaryButton(icon: Icons.star_rounded, label: l.rateNow, onPressed: () => _rate(context)),
+            const SizedBox(height: 10),
+          ],
           // The end of a job is never a dead end: hire the same worker again, or go back to Home.
           PrimaryButton(icon: Icons.replay_circle_filled_rounded, label: l.hireAgain, onPressed: () => _hireAgain(context)),
           if (pay != null) ...[
@@ -655,7 +692,7 @@ class _NextStep extends StatelessWidget {
         const SizedBox(height: 12),
         StartCodeCard(view: codeView, workerName: name),
       ],
-      if (warranty != null && ((warranty['days'] as num?) ?? 0) > 0 && (escrow == 'released' || escrow == 'split')) ...[
+      if (warranty != null && ((warranty['days'] as num?) ?? 0) > 0 && (escrow == 'released' || escrow == 'split' || (adv && status == 'completed'))) ...[
         const SizedBox(height: 12),
         WarrantyCard(state: state, job: job, a: a, warranty: warranty, workerName: name, reload: reload),
       ],
@@ -665,7 +702,11 @@ class _NextStep extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BC.rMd), border: Border.all(color: BC.line)),
           child: Row(children: [
-            Expanded(child: EscrowLine(state: escrow, amount: escrow == 'held' ? pay['amount_inr'] as num : pay['worker_payout_inr'] as num)),
+            Expanded(
+                child: EscrowLine(
+                    state: escrow,
+                    advance: adv,
+                    amount: adv ? (escrow == 'held' ? (pay['advance_inr'] as num?) ?? 0 : pay['worker_payout_inr'] as num) : (escrow == 'held' ? pay['amount_inr'] as num : pay['worker_payout_inr'] as num))),
             TextButton(onPressed: () => _openReceipt(context, pay, name, warranty), child: Text(l.receipt)),
           ]),
         ),
@@ -682,6 +723,16 @@ class _NextStep extends StatelessWidget {
           onPressed: acting ? null : () => _dispute(context),
           icon: const Icon(Icons.report_gmailerrorred_rounded, color: BC.danger),
           label: Text(l.reportProblem, style: const TextStyle(color: BC.danger)),
+        ),
+      ],
+      // ---- payment v3: the worker came (start code) but has not finished: cancel = advance back, fees kept
+      if (adv && status == 'in_progress' && a['started_at'] != null && a['worker_done_at'] == null) ...[
+        const SizedBox(height: 4),
+        TextButton.icon(
+          key: const ValueKey('cancelAfterArrival'),
+          onPressed: acting ? null : () => _cancelAfterArrival(context),
+          icon: const Icon(Icons.cancel_outlined, color: BC.danger),
+          label: Text(l.cancelJob, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.danger)),
         ),
       ],
       // ---- before work starts: the customer can always walk away (money back in full) or pick someone else
@@ -740,7 +791,8 @@ class _NextStep extends StatelessWidget {
         builder: (_) => _ReceiptWithNext(
               state: state,
               jobId: job['id'] as String,
-              child: ReceiptScreen(payment: pay, workerName: name, trades: (job['trades'] as List).cast<String>(), warrantyDays: (warranty?['days'] as num?)?.toInt() ?? 0, state: state, jobId: job['id'] as String),
+              child: ReceiptScreen(payment: pay, workerName: name, trades: (job['trades'] as List).cast<String>(), warrantyDays: (warranty?['days'] as num?)?.toInt() ?? 0, state: state, jobId: job['id'] as String,
+                  balance: (a['balance'] as Map?)?.cast<String, dynamic>()),
             )));
   }
 
@@ -805,6 +857,26 @@ class _NextStep extends StatelessWidget {
     });
   }
 
+  /// Payment v3: "I've paid ₹75" (UPI with an optional reference, or cash). The worker then confirms.
+  Future<void> _markPaid(BuildContext context, String method, String? utr, String name) async {
+    final l = L.of(context);
+    await _guard(context, () async {
+      await state.api.markBalancePaid(job['id'] as String, method: method, utr: utr);
+      await reload();
+      _snack(context, l.p3MarkedSnack(name.split(' ').first), color: BC.money);
+    });
+  }
+
+  Future<void> _cancelAfterArrival(BuildContext context) async {
+    final l = L.of(context);
+    if (!await _ask(context, l.cancelJob, l.p3CancelAfterArrivalBody, l.cancelJob, danger: true) || !context.mounted) return;
+    await _guard(context, () async {
+      final out = await state.api.cancelJob(job['id'] as String);
+      await reload();
+      _snack(context, l.p3CancelledKept(inr((out['refunded_inr'] as num?) ?? 0)));
+    });
+  }
+
   Future<void> _cancelHire(BuildContext context) async {
     final l = L.of(context);
     if (!await _ask(context, l.cancelJob, l.cancelHireBody, l.cancelJob, danger: true) || !context.mounted) return;
@@ -820,7 +892,8 @@ class _NextStep extends StatelessWidget {
   /// tapped by mistake). When the worker finished, "Yes, work is done" is already the explicit answer.
   Future<void> _confirmDone(BuildContext context, {bool ask = true}) async {
     final l = L.of(context);
-    if (ask && (!await _ask(context, l.workDoneQ, l.workDoneSub, l.yesDone) || !context.mounted)) return;
+    final sub = isAdvancePay(a['payment'] as Json?) ? l.p3WorkDoneSub : l.workDoneSub;
+    if (ask && (!await _ask(context, l.workDoneQ, sub, l.yesDone) || !context.mounted)) return;
     await _guard(context, () async {
       await state.api.completeJob(job['id'] as String);
       await reload();
@@ -945,6 +1018,10 @@ class _BidCard extends StatelessWidget {
             if (bid['fair'] is Map) ...[
               const SizedBox(height: 10),
               FairBidBadge(fair: (bid['fair'] as Map).cast<String, dynamic>()),
+            ],
+            if (bid['split'] is Map && bid['status'] == 'pending') ...[
+              const SizedBox(height: 8),
+              QuoteSplitLine(split: (bid['split'] as Map).cast<String, dynamic>()),
             ],
             if (bid['expires_at'] != null && bid['status'] == 'pending') ...[
               const SizedBox(height: 8),
@@ -1079,7 +1156,10 @@ class _RateWorkerScreenState extends State<RateWorkerScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l.rateName(w['name'] as String))),
       body: ListView(padding: const EdgeInsets.all(20), children: [
-        InfoBanner(icon: Icons.lock_clock_rounded, color: const Color(0xFF92400E), text: l.ratingRequiredExplain(inr(pay?['worker_payout_inr'] as num?))),
+        if (isAdvancePay(pay))
+          InfoBanner(icon: Icons.star_rounded, color: BC.money, text: l.p3RateHelp)
+        else
+          InfoBanner(icon: Icons.lock_clock_rounded, color: const Color(0xFF92400E), text: l.ratingRequiredExplain(inr(pay?['worker_payout_inr'] as num?))),
         const SizedBox(height: 16),
         for (final e in labels.entries)
           Padding(
@@ -1124,6 +1204,12 @@ class _RateWorkerScreenState extends State<RateWorkerScreen> {
                     final r = await widget.state.api.rateWorker(widget.job['id'] as String, {..._v, 'comment': _comment.text.trim().isEmpty ? null : _comment.text.trim()});
                     if (!context.mounted) return;
                     HapticFeedback.heavyImpact();
+                    if (isAdvancePay(pay)) {
+                      // v3: the rating moves no money (the advance follows the direct balance)
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.p3ThanksRating), backgroundColor: BC.money));
+                      Navigator.pop(context, true);
+                      return;
+                    }
                     await showDialog<void>(
                       context: context,
                       builder: (c) => AlertDialog(
@@ -1145,8 +1231,8 @@ class _RateWorkerScreenState extends State<RateWorkerScreen> {
                     if (mounted) setState(() => _busy = false);
                   }
                 },
-          icon: const Icon(Icons.lock_open_rounded),
-          label: BtnLabel(l.submitAndRelease),
+          icon: Icon(isAdvancePay(pay) ? Icons.send_rounded : Icons.lock_open_rounded),
+          label: BtnLabel(isAdvancePay(pay) ? l.p3SubmitRating : l.submitAndRelease),
         ),
       ]),
     );

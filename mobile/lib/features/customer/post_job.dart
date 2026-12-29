@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../core/api.dart';
 import '../../core/location.dart';
+import '../../core/money.dart';
 import '../../core/app_state.dart';
 import '../../core/demo_api.dart' show DemoApi, DemoPricing;
 import '../../core/theme.dart';
@@ -16,6 +17,7 @@ import '../../widgets/fair_price.dart';
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
+import '../../widgets/pay3_widgets.dart';
 import '../../widgets/schedule.dart';
 import 'customer_home.dart' show customerRoute;
 import 'finding_worker.dart';
@@ -49,8 +51,6 @@ class WorkDraft {
   String? aiOverride; // the customer's own wording of the "Workers will see" summary (posted as ai_summary_text)
   String tplId = otherJobId; // the job option picked on step 1 (a job_templates id, or [otherJobId])
   String? starter, starterLang; // text (and its language) put in by a job template, while the customer has not changed it
-  /// What the instant price estimate reads for this work: the text plus the picked job's usual size (e.g. 350 sq ft).
-  String get estimateInput => estimateText(text.text, hint: templateEstimateHint(tplId));
   bool get isUntouchedStarter => starter != null && text.text == starter && photos.isEmpty && audio == null;
   bool uploading = false, transcribing = false, uploadFailed = false;
   /// "Post again": photos that are already on the server, shown by URL -> their storage key (sent as is, never uploaded again).
@@ -96,9 +96,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
   TimeOfDay? _time; // for an exact time
   Json? _estimate;
   bool _posting = false, _locating = false;
-  String _guessedCity = ''; // where the phone is, for the estimate before the pin is placed (step 3 sets the real city)
   bool _urgent = false; // "Urgent - within 2 hours": starts now, +urgent fee, only nearby available workers
-  int _urgentFee = 49; // from the estimate response (server config); 49 until it is known
+  static const int _urgentFee = DemoApi.urgentFee; // server config URGENT_FEE (the payment screen shows the server's figure)
 
   String get _lang => widget.state.language ?? 'hi';
 
@@ -369,37 +368,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
       await _loadWages();
       return;
     }
-    if (_step == 2) {
-      setState(() => _step = 3);
-      try {
-        final e = await widget.state.api.priceEstimate(
-          _works.map((w) => w.trade).toList(),
-          _area.text.trim(),
-          texts: _works.map<String?>((w) => w.estimateInput).toList(),
-          city: _city.isEmpty ? null : _city,
-        );
-        if (mounted) setState(() => _estimate = e);
-      } catch (_) {}
-      return;
-    }
+    // Single jobs: no price guess any more (it was not always right) - workers send their own price.
     if (_step < 3) setState(() => _step++);
-    if (_step == 1) _guessCity();
     if (_step == 2 && !_askedGps) {
       _askedGps = true;
       final p = LocationService.last ?? await LocationService.quiet();
       if (p != null && mounted && _point == null) _setPoint(LatLng(p.latitude, p.longitude), move: true);
     }
-  }
-
-  /// The estimate needs a city before the customer has placed the pin: use the phone's position when it is already allowed.
-  Future<void> _guessCity() async {
-    if (_city.isNotEmpty || _guessedCity.isNotEmpty) return;
-    try {
-      final p = LocationService.last ?? await LocationService.quiet();
-      if (p == null || !mounted) return;
-      final a = await LocationService.address(p.latitude, p.longitude);
-      if (a != null && a.city.isNotEmpty && mounted) setState(() => _guessedCity = a.city);
-    } catch (_) {}
   }
 
   // ---------------------------------------------------------------- audio
@@ -526,7 +501,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         // Straight to the live "Finding your worker" screen; the old route completes with `true` (posted).
         await Navigator.of(context).pushReplacement<void, bool>(
           customerRoute<void>(
-              builder: (_) => FindingWorkerScreen(state: widget.state, jobId: created['id'] as String, notified: (created['notified_workers'] as num?)?.toInt(), expected: _estimate)),
+              builder: (_) => FindingWorkerScreen(state: widget.state, jobId: created['id'] as String, notified: (created['notified_workers'] as num?)?.toInt())),
           result: true,
         );
         return;
@@ -551,7 +526,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final titles = [widget.team ? l.teamStepTrades : l.stepWhatWork, l.stepDescribe, l.stepWhereWhen, widget.team ? l.teamStepWages : l.stepFairPrice];
+    final titles = [widget.team ? l.teamStepTrades : l.stepWhatWork, l.stepDescribe, l.stepWhereWhen, widget.team ? l.teamStepWages : l.p3StepReview];
     final reason = _blockReason(l);
     return PopScope(
       canPop: _step == 0 && !_dirty && !_posting,
@@ -710,26 +685,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
     ]);
   }
 
-  /// Live "Expected cost" while describing: re-asked (debounced) as the text changes; never blocks posting.
-  Widget _expectedCost() => ExpectedCostCard(
-        api: widget.state.api,
-        trades: [for (final w in _works) w.trade],
-        texts: [for (final w in _works) w.estimateInput],
-        city: _city.isNotEmpty ? _city : _guessedCity,
-        locality: _area.text.trim(),
-        urgentFee: _urgent ? _urgentFee : 0,
-        onEstimate: (e) {
-          final f = (e['urgent_fee_inr'] as num?)?.toInt();
-          if (f != null && f != _urgentFee && mounted) setState(() => _urgentFee = f);
-        },
-      );
-
   // ---------------------------------------------------------------- step 2
   Widget _describeStep(L l) => ListView(padding: const EdgeInsets.all(16), children: [
-        if (!widget.team && _works.isNotEmpty) ...[
-          _expectedCost(),
-          const SizedBox(height: 14),
-        ],
         if (_directName != null) ...[
           InfoBanner(icon: Icons.replay_circle_filled_rounded, color: BC.brandDark, text: l.hireAgainPrefilled(_directName!)),
           const SizedBox(height: 14),
@@ -853,24 +810,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
       ]);
 
   // ---------------------------------------------------------------- step 4
+  /// Step 4 (single job): review + how paying works. No price guess: the workers send their own price.
   Widget _priceStep(L l) {
-    final e = _estimate;
-    if (e == null) return const SkeletonList(count: 3, itemHeight: 90);
-    final items = (e['items'] as List).cast<Json>();
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(color: BC.moneySoft, borderRadius: BorderRadius.circular(BC.rLg)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text(l.fairPriceTitle, style: const TextStyle(fontWeight: FontWeight.w700, color: BC.money, fontSize: 16))),
-            InfoTip(title: l.f1ExpectedCost, text: _city.isEmpty ? l.f1ExpectedExplainGeneric : l.f1ExpectedExplain(_city)),
-          ]),
-          MoneyText.range(e['total_low_inr'] as num, e['total_high_inr'] as num, size: MoneySize.xl, color: BC.money),
-          const SizedBox(height: 4),
-          Text(l.fairPriceSub(_area.text.trim()), style: const TextStyle(color: BC.inkSoft)),
-        ]),
-      ),
+      HowYouPayCard(visitingFee: MoneyRules.inr(MoneyRules.visitingFee(_city.isEmpty ? null : _city))),
       if (_urgent) ...[
         const SizedBox(height: 12),
         InfoBanner(icon: Icons.bolt_rounded, color: BC.danger, text: l.f1UrgentOnReview(inr(_urgentFee))),
@@ -898,24 +841,12 @@ class _PostJobScreenState extends State<PostJobScreen> {
           const SizedBox(height: 12),
         ],
       ],
-      const SizedBox(height: 16),
-      for (final it in items)
-        Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            minTileHeight: 72,
-            leading: Icon(TradeStyle.of(it['trade'] as String).icon, color: TradeStyle.of(it['trade'] as String).color, size: 32),
-            title: Text(tradeLabel(l, it['trade'] as String), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-            subtitle: Text(l.basedOnJobs(it['samples'] as int)),
-            trailing: MoneyText.range(it['low_inr'] as num, it['high_inr'] as num, size: MoneySize.s, alignment: AlignmentDirectional.centerEnd),
-          ),
-        ),
       const SizedBox(height: 8),
       Row(children: [
         const Icon(Icons.lock_rounded, color: BC.info, size: 20),
         const SizedBox(width: 8),
         Expanded(child: Text(l.cxPayIsSafe, style: context.tt.titleSmall!.copyWith(color: BC.info))),
-        InfoTip(title: l.cxPayIsSafe, text: l.howPaymentWorks(inr(e['platform_fee_inr'] as num))),
+        InfoTip(title: l.cxPayIsSafe, text: l.p3EscrowExplain),
       ]),
       const SizedBox(height: 8),
       Text(l.summary, style: Theme.of(context).textTheme.titleMedium),

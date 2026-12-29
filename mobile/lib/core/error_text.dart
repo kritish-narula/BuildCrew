@@ -43,6 +43,10 @@ String? errorMessageFor(L l, String code, [String param = '']) => switch (code) 
       'err.cash_job_no_escrow' => l.mErrCashNoEscrow,
       'err.wallet_topup_range' => l.mErrTopupRange,
       'err.gstin_invalid' => l.mErrGstinInvalid,
+      'err.balance_unpaid_block' => l.p3ErrBlocked(param.isEmpty ? '2' : param),
+      'err.balance_not_due' => l.p3ErrNotDue,
+      'err.utr_invalid' => l.p3UtrInvalid,
+      'err.upi_vpa_invalid' => l.p3UpiInvalid,
       _ => null,
     };
 

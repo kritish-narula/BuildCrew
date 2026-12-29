@@ -308,8 +308,13 @@ extension _DemoFeat2 on DemoApi {
       if (only['job_id'] != jobId) _err('err.not_found');
       if (!isTeam) only = null;
     }
-    final asgs = only != null ? [only] : (isTeam ? _asgOf(d, jobId) : [if (_assignmentFor(d, jobId) != null) _assignmentFor(d, jobId)!]);
+    // v3: a job cancelled after the worker arrived still gets a bill for the fees BuildCrew kept
+    final single = _assignmentFor(d, jobId) ??
+        _all(d, 'assignments').where((a) => a['job_id'] == jobId && a['release_reason'] == 'cancelled_after_arrival').firstOrNull;
+    final asgs = only != null ? [only] : (isTeam ? _asgOf(d, jobId) : [if (single != null) single]);
     final labourLines = <Json>[];
+    var visit = 0, price = 0;
+    Json? direct;
     var labour = 0, labGst = 0, labGstBase = 0, base = 0, offer = 0, feeSum = 0, feeGst = 0, urgent = 0, card = 0, discount = 0, total = 0, n = 0;
     final offerCodes = <String>{};
     Json? first;
@@ -319,13 +324,31 @@ extension _DemoFeat2 on DemoApi {
       final paid = _f2P((p['amount'] as num) - ((p['refund'] as num?) ?? 0));
       if (paid <= 0) continue;
       final bid = _row(d, 'bids', a['bid_id'] as String);
-      final price = _f2P(bid['price'] as num);
-      final lab = _f2P((p['labour'] as num?) ?? (p['payout'] as num));
+      final bidPrice = _f2P(bid['price'] as num);
+      var lab = _f2P((p['labour'] as num?) ?? (p['payout'] as num));
+      final adv = _p3Adv(p);
       int qty, rate;
       String unit;
-      if (a['item_id'] != null) {
+      if (adv) {
+        // only what went through BuildCrew: the advance (less any refund) - derived so the bill always adds up
+        final v = _f2P((p['visiting_fee'] as num?) ?? 0);
+        final rest = _f2P((p['labour_gst'] as num?) ?? 0) + _f2P((p['base_fee'] as num?) ?? 0) - _f2P((p['offer'] as num?) ?? 0) + v +
+            _f2P((p['fee_gst'] as num?) ?? 0) + _f2P((p['urgent_fee'] as num?) ?? 0) - _f2P((p['discount'] as num?) ?? 0) + _f2P((p['card'] as num?) ?? 0);
+        price += lab;
+        visit += v;
+        final bal = _f2P((p['balance'] as num?) ?? 0);
+        if (bal > 0 && a['released_at'] == null) {
+          direct = {'amount_paise': bal, 'worker': _user(d, a['worker_id'] as String)['name'] ?? 'Worker', 'state': _p3State(p),
+            'method': p['bal_method'], 'utr': p['bal_utr'], 'marked_at': p['bal_marked_at'],
+            'note': 'Paid directly to worker: Rs ${MoneyRules.inr(bal)} (outside BuildCrew, not part of this bill)'};
+        }
+        lab = paid - rest;
+        unit = 'advance';
+        qty = 1;
+        rate = lab;
+      } else if (a['item_id'] != null) {
         unit = 'day';
-        rate = price;
+        rate = bidPrice;
         qty = rate > 0 ? max(1, lab ~/ rate) : ((a['days'] as int?) ?? 1);
       } else {
         unit = 'job';
@@ -334,12 +357,15 @@ extension _DemoFeat2 on DemoApi {
       }
       final item = a['item_id'] == null ? null : (job['items'] as List).cast<Map>().firstWhere((x) => x['id'] == a['item_id']);
       final trades = item != null ? [item['trade'] as String] : ({for (final it in (job['items'] as List).cast<Map>()) it['trade'] as String}.toList()..sort());
-      labourLines.add({'kind': 'labour', 'worker': _user(d, a['worker_id'] as String)['name'] ?? 'Worker', 'trade': trades.join(', '), 'qty': qty,
-        'unit': unit, 'rate_paise': rate, 'amount_paise': lab});
+      final wname = _user(d, a['worker_id'] as String)['name'] ?? 'Worker';
+      labourLines.add({'kind': adv ? 'advance' : 'labour', 'worker': wname, 'trade': trades.join(', '), 'qty': qty,
+        'unit': unit, 'rate_paise': rate, 'amount_paise': lab,
+        if (adv) ...{'price_paise': _f2P((p['labour'] as num?) ?? 0), 'advance_pct': MoneyRules.advancePct,
+          'description': 'Advance held for $wname (${MoneyRules.advancePct}% of Rs ${p['labour']}), passed on to the worker'}});
       final lg = _f2P((p['labour_gst'] as num?) ?? 0);
       labour += lab;
       labGst += lg;
-      if (lg > 0) labGstBase += lab;
+      if (lg > 0) labGstBase += adv ? _f2P((p['labour'] as num?) ?? 0) : lab;
       base += _f2P((p['base_fee'] as num?) ?? (p['fee'] as num));
       offer += _f2P((p['offer'] as num?) ?? 0);
       if (p['offer_code'] != null) offerCodes.add(p['offer_code'] as String);
@@ -362,9 +388,9 @@ extension _DemoFeat2 on DemoApi {
     final feeLines = MoneyRules.gstLines(feeGst, igst: igst);
     final gst = <String, dynamic>{
       'rate_pct': kGstRatePct, 'type': igst ? 'igst' : 'cgst_sgst', 'inclusive': false,
-      'taxable_paise': feeSum + (urgentSplit['taxable_paise'] as int), 'fee_taxable_paise': feeSum, 'fee_gst_paise': feeGst,
+      'taxable_paise': feeSum + visit + (urgentSplit['taxable_paise'] as int), 'fee_taxable_paise': feeSum + visit, 'fee_gst_paise': feeGst,
       'cgst_paise': feeLines['cgst_paise']! + (urgentSplit['cgst_paise'] as int), 'sgst_paise': feeLines['sgst_paise']! + (urgentSplit['sgst_paise'] as int),
-      'igst_paise': feeLines['igst_paise']! + (urgentSplit['igst_paise'] as int), 'base_paise': feeSum + urgent, 'place_of_supply': supply,
+      'igst_paise': feeLines['igst_paise']! + (urgentSplit['igst_paise'] as int), 'base_paise': feeSum + visit + urgent, 'place_of_supply': supply,
       'labour_gst_paise': labGst,
       'labour_gst': labGst == 0 ? null : {...MoneyRules.gstLines(labGst, igst: igst), 'rate_pct': kGstRatePct, 'taxable_paise': labGstBase},
     };
@@ -396,13 +422,15 @@ extension _DemoFeat2 on DemoApi {
         if (labGst > 0) {'kind': 'labour_gst', 'description': 'Govt GST on work (18%)', 'amount_paise': labGst},
         {'kind': 'platform_fee', 'description': 'BuildCrew platform fee', 'sac': '998599', 'amount_paise': base},
         if (offer > 0) {'kind': 'offer', 'code': offerCode, 'description': MoneyRules.offerLabelEn[offerCode] ?? 'Offer', 'amount_paise': -offer},
-        if (feeGst > 0) {'kind': 'fee_gst', 'description': 'GST $kGstRatePct% on platform fee', 'amount_paise': feeGst},
+        if (visit > 0) {'kind': 'visiting_fee', 'description': 'Visiting fee', 'sac': '998599', 'amount_paise': visit},
+        if (feeGst > 0) {'kind': 'fee_gst', 'description': 'GST $kGstRatePct% on ${visit > 0 ? 'fees' : 'platform fee'}', 'amount_paise': feeGst},
         if (urgent > 0) {'kind': 'urgent_fee', 'description': 'Urgent booking fee (incl. GST)', 'amount_paise': urgent},
         if (discount > 0) {'kind': 'discount', 'description': 'Referral discount', 'amount_paise': -discount},
         if (card > 0) {'kind': 'card_charge', 'description': 'Payment charges (card)', 'amount_paise': card},
       ],
       'labour_paise': labour, 'labour_gst_paise': labGst, 'platform_fee_paise': feeSum, 'base_fee_paise': base, 'offer_paise': offer,
       'fee_gst_paise': feeGst, 'card_charge_paise': card, 'urgent_fee_paise': urgent, 'discount_paise': discount, 'gst': gst, 'total_paise': total,
+      'visiting_fee_paise': visit, 'direct_payment': direct, 'price_paise': price > 0 ? price : labour,
       'payment': {'ref': n == 1 && first != null ? 'BC-${(first['id'] as String).toUpperCase()}' : 'BC-TEAM-${jobId.toUpperCase()}', 'method': first?['method'], 'paid_at': paidAt},
       'note': 'Labour charges are paid in full to the worker. \'Govt GST on work\' is charged only for trades notified for it when the '
           'worker is not GST-registered; BuildCrew collects and pays it to the government. BuildCrew\'s platform fee is shown '

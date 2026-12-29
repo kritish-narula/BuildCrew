@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../core/speech.dart';
 import '../../core/api.dart';
 import '../../core/location.dart';
+import '../../core/money.dart';
 import '../../core/app_state.dart';
 import '../../core/outbox.dart';
 import '../../core/poller.dart';
@@ -16,6 +17,7 @@ import '../../widgets/common.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
 import '../../widgets/money_widgets.dart';
+import '../../widgets/pay3_widgets.dart';
 import '../../widgets/trust_widgets.dart';
 import '../common/chat.dart';
 import '../common/completion_ui.dart';
@@ -215,6 +217,17 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     }
   }
 
+  /// Payment v3: "Paisa mila" (the held advance is released to him) / "Nahi mila" (complaint, the advance stays held).
+  Future<void> _answerBalance(bool paid) async {
+    final l = L.of(context);
+    await _run(() => state.api.confirmBalance(widget.assignmentId, paid));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: paid ? BC.money : BC.ink,
+          content: Text(paid ? l.mPaisaSaved : l.mNahiMilaSent, style: const TextStyle(fontSize: 15, height: 1.4, color: Colors.white))));
+    }
+  }
+
   Future<void> _startJourney() => _run(() async {
         final p = await LocationService.get(context, precise: false);
         await state.api.startJourney(widget.assignmentId, p?.latitude, p?.longitude);
@@ -339,6 +352,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     final cash = a['cash_payment'] == true; // cash site: the contractor pays wages himself, nothing waits for a payment
     final escrow = pay?['escrow_state'] as String? ?? (refix ? 'free' : (cash ? 'cash' : 'created'));
     final confirms = ((a['wage_confirms'] as List?) ?? const []).cast<Map>().map((e) => e.cast<String, dynamic>()).toList();
+    final bal = (a['balance'] as Map?)?.cast<String, dynamic>(); // payment v3: the balance the customer pays him directly
     final codeState = a['start_code_state'] as String?;
     final att = (a['attendance'] as List).cast<Json>();
     final open = att.where((x) => x['out'] == null).isNotEmpty;
@@ -484,11 +498,21 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         const SizedBox(height: 12),
         PaisaMilaPrompt(confirm: c, busy: _busy, onAnswer: (paid) => _answerWage(c['day'] as String, paid)),
       ],
+      // Homeowner job, after the work: "Did you get ₹75 from Priya?"
+      if (bal != null && bal['due'] == true) ...[
+        const SizedBox(height: 12),
+        WorkerBalancePrompt(balance: bal, busy: _busy, onAnswer: _answerBalance),
+      ],
       if (!refix) ...[
         const SizedBox(height: 12),
         const PriceLockedLine(),
         const SizedBox(height: 8),
-        YouGet100Banner(amount: a['price_inr'] as num),
+        if (bal != null)
+          WorkerSplitBanner(
+              price: a['price_inr'] as num, advancePct: ((bal['advance_pct'] as num?) ?? MoneyRules.advancePct).toInt(),
+              visitBonus: ((bal['visit_bonus'] as Map?)?['status'] == 'forfeited' ? 0 : ((bal['visit_bonus'] as Map?)?['amount_inr'] as num?) ?? 0))
+        else
+          YouGet100Banner(amount: a['price_inr'] as num),
         if (cash || job['insured'] == true) ...[const SizedBox(height: 8), MoneyTags(cash: cash, insured: job['insured'] == true)],
       ],
       if (a['rework_open'] == true && a['rework'] is Map) ...[const SizedBox(height: 12), _ReworkCard(rework: (a['rework'] as Map).cast<String, dynamic>(), round: (a['rework_count'] as num?)?.toInt() ?? 1, total: (((a['rework_count'] as num?) ?? 0) + ((a['rework_left'] as num?) ?? 0)).toInt())],
@@ -535,7 +559,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
               Expanded(child: Text(a['customer_name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.bodyLarge)),
             ]),
           ],
-          if (pay != null) EscrowLine(state: escrow, amount: pay['worker_payout_inr'] as num),
+          if (pay != null) EscrowLine(state: escrow, amount: pay['worker_payout_inr'] as num, advance: isAdvancePay(pay)),
         ]),
       ),
       if (att.isNotEmpty) ...[
@@ -739,13 +763,18 @@ class _RateCustomerState extends State<_RateCustomer> {
 
 /// "₹1,800 held safely until work is done and rated" — shared by worker + customer screens.
 class EscrowLine extends StatelessWidget {
-  const EscrowLine({super.key, required this.state, required this.amount});
+  const EscrowLine({super.key, required this.state, required this.amount, this.advance = false});
   final String state;
   final num amount;
+
+  /// Payment v3 (homeowner job): [amount] is the 25% advance held for / paid to the worker.
+  final bool advance;
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final (text, color, icon) = switch (state) {
+      'held' when advance => (l.p3AdvanceHeldLine(inr(amount)), BC.pendingInk, Icons.lock_rounded),
+      'released' when advance => (l.p3AdvancePaidLine(inr(amount)), BC.money, Icons.check_circle_rounded),
       'held' => (l.escrowHeld(inr(amount)), BC.pendingInk, Icons.lock_rounded),
       'released' => (l.escrowReleased(inr(amount)), BC.money, Icons.check_circle_rounded),
       'refunded' => (l.escrowRefunded, BC.closed, Icons.undo_rounded),

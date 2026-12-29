@@ -199,9 +199,9 @@
     "hi": "काम का पैसा कब मिलेगा?"
   },
   "wkFaqW1A": {
-    "en": "The customer pays BuildCrew before you start, so the money is safe. When the customer confirms the work and rates you, it goes to your UPI the same day. If the customer says nothing for 48 hours, it is released automatically.",
-    "hi": "काम शुरू होने से पहले ग्राहक BuildCrew को पैसे देता है, इसलिए पैसा सुरक्षित रहता है। ग्राहक के काम मानने और रेटिंग देने पर उसी दिन आपके UPI में आ जाता है। 48 घंटे तक ग्राहक कुछ न बोले तो पैसा अपने आप मिल जाता है।",
-    "hinglish": "Kaam shuru hone se pehle customer BuildCrew ko pay karta hai, isliye paisa safe rehta hai. Customer kaam confirm karke rating de to usi din aapke UPI mein aa jata hai. Customer 48 ghante kuch na bole to apne aap release ho jata hai."
+    "en": "Home jobs: the customer pays BuildCrew 25% of your price before you start. When the work is done, the customer pays you the other 75% directly by UPI or cash. Tap Paisa mila when you get it and BuildCrew sends you the 25% the same day. You also earn a visit bonus, paid on the 1st of every month.",
+    "hi": "घर के काम: काम शुरू होने से पहले ग्राहक आपके दाम का 25% BuildCrew को देता है। काम पूरा होने पर बाकी 75% ग्राहक सीधे आपको UPI या नकद देता है। पैसा मिलने पर 'पैसा मिला' दबाएँ, BuildCrew उसी दिन 25% भेज देगा। आने का बोनस भी हर महीने की 1 तारीख को मिलता है।",
+    "hinglish": "Ghar ke kaam: kaam shuru hone se pehle customer aapke daam ka 25% BuildCrew ko deta hai. Kaam poora hone par baaki 75% customer seedhe aapko UPI ya cash deta hai. Paisa milne par 'Paisa mila' dabao, BuildCrew usi din 25% bhej dega. Visit bonus bhi har mahine ki 1 tareekh ko milta hai."
   },
   "wkFaqW2Q": {
     "en": "What if the customer does not pay?",
@@ -267,18 +267,18 @@
     "hi": "क्या मुझे कोई फ़ीस देनी होगी?"
   },
   "wkFaqW8A": {
-    "en": "No. Quoting is free. The customer pays a small fixed fee of Rs 30. You receive the full price you quoted.",
-    "hi": "नहीं। दाम बताना मुफ़्त है। ग्राहक ₹30 की छोटी फ़ीस देता है। आपको पूरा बताया हुआ दाम मिलता है।",
-    "hinglish": "Nahi. Quote dena free hai. Customer ek chhoti fixed fee Rs 30 deta hai. Aapko apna poora quoted rate milta hai."
+    "en": "No. Quoting is free and you get 100% of your price. The customer pays the visiting fee and BuildCrew fee. Add your UPI ID in Profile so customers can pay you directly.",
+    "hi": "नहीं। दाम बताना मुफ़्त है और आपको पूरा दाम मिलता है। आने की फ़ीस और BuildCrew फ़ीस ग्राहक देता है। प्रोफ़ाइल में अपनी UPI ID डालें ताकि ग्राहक सीधे पैसे दे सकें।",
+    "hinglish": "Nahi. Quote dena free hai aur aapko poora daam milta hai. Visiting fee aur BuildCrew fee customer deta hai. Profile mein apni UPI ID daalo taaki customer seedhe paise de sake."
   },
   "wkFaqW9Q": {
     "en": "How do I stay safe?",
     "hi": "मैं सुरक्षित कैसे रहूँ?"
   },
   "wkFaqW9A": {
-    "en": "Share your trip with someone you trust, never take or give money outside the app, and leave any site that feels unsafe. Call support if you need help.",
-    "hi": "अपनी यात्रा किसी भरोसेमंद को शेयर करें, ऐप के बाहर पैसे न लें न दें, और असुरक्षित जगह से निकल जाएं। मदद चाहिए तो सहायता को कॉल करें।",
-    "hinglish": "Apni trip kisi bharosemand ko share karo, app ke bahar paisa mat lo-do, aur jo site safe na lage wahan se nikal jao. Madad chahiye to support ko call karo."
+    "en": "Share your trip with someone you trust, take only the agreed balance from the customer after the work (never extra cash), and leave any site that feels unsafe. Call support if you need help.",
+    "hi": "भरोसेमंद व्यक्ति के साथ अपनी यात्रा शेयर करें, काम के बाद ग्राहक से सिर्फ़ तय बाकी पैसा लें (कभी ज़्यादा नकद नहीं), और असुरक्षित लगे तो साइट छोड़ दें। ज़रूरत हो तो सहायता को फ़ोन करें।",
+    "hinglish": "Bharosemand vyakti ke saath apni trip share karo, kaam ke baad customer se sirf tay baaki paisa lo (kabhi zyada cash nahi), aur unsafe lage to site chhod do. Zaroorat ho to support ko call karo."
   },
   "wkFaqW10Q": {
     "en": "How do ratings work?",
@@ -294,18 +294,18 @@
     "hi": "भुगतान कैसे होता है?"
   },
   "wkFaqC1A": {
-    "en": "When you accept a quote you pay the price plus a Rs 30 fee. BuildCrew holds the money safely. The worker gets it only after you confirm and rate the work.",
-    "hi": "दाम चुनने पर आप वही दाम और ₹30 फ़ीस देते हैं। BuildCrew पैसा सुरक्षित रखता है। आपके काम मानने और रेटिंग देने के बाद ही कारीगर को मिलता है।",
-    "hinglish": "Quote accept karne par aap rate aur Rs 30 fee dete ho. BuildCrew paisa safe rakhta hai. Aap kaam confirm karke rating do tabhi worker ko milta hai."
+    "en": "Home jobs: when you choose a worker you pay 25% of his price now, plus a Rs 50 visiting fee, the BuildCrew fee and GST. BuildCrew keeps the 25% safe and gives it to the worker after the work. The other 75% you pay the worker directly (UPI or cash) when the work is done. Contractor team jobs work as before.",
+    "hi": "घर के काम: कारीगर चुनने पर उसके दाम का 25% अभी, साथ में ₹50 आने की फ़ीस, BuildCrew फ़ीस और GST देते हैं। BuildCrew 25% सुरक्षित रखता है और काम के बाद कारीगर को देता है। बाकी 75% काम पूरा होने पर आप सीधे कारीगर को देते हैं (UPI या नकद)। ठेकेदार के टीम वाले काम पहले जैसे ही हैं।",
+    "hinglish": "Ghar ke kaam: worker chunne par uske daam ka 25% abhi, saath mein Rs 50 visiting fee, BuildCrew fee aur GST dete ho. BuildCrew 25% safe rakhta hai aur kaam ke baad worker ko deta hai. Baaki 75% kaam poora hone par aap seedhe worker ko dete ho (UPI ya cash). Contractor team jobs pehle jaise hi hain."
   },
   "wkFaqC2Q": {
     "en": "When is the worker paid?",
     "hi": "कारीगर को पैसे कब मिलते हैं?"
   },
   "wkFaqC2A": {
-    "en": "After you confirm the work and rate it. If you do nothing for 48 hours after the worker marks it done, payment is released automatically.",
-    "hi": "जब आप काम मान लें और रेटिंग दें। कारीगर के काम पूरा बताने के 48 घंटे बाद तक आप कुछ न करें तो पैसा अपने आप चला जाता है।",
-    "hinglish": "Jab aap kaam confirm karke rating do. Worker ke kaam done karne ke baad 48 ghante tak aap kuch na karo to payment apne aap release ho jata hai."
+    "en": "The worker gets 75% from you directly when the work is done. He gets the 25% advance from BuildCrew as soon as he confirms you paid him (Paisa mila), or 48 hours after you tap I've paid if he does not answer.",
+    "hi": "काम पूरा होने पर 75% आप सीधे कारीगर को देते हैं। आपके पैसे देने की पुष्टि (पैसा मिला) करते ही उसे BuildCrew से 25% एडवांस मिल जाता है, या आपके 'मैंने दे दिए' दबाने के 48 घंटे बाद अगर वह जवाब न दे।",
+    "hinglish": "Kaam poora hone par 75% aap seedhe worker ko dete ho. Aapke paise dene ki pushti (Paisa mila) karte hi use BuildCrew se 25% advance mil jata hai, ya aapke 'Maine de diye' dabane ke 48 ghante baad agar woh jawab na de."
   },
   "wkFaqC3Q": {
     "en": "What is the start code?",
@@ -322,9 +322,9 @@
     "hinglish": "Kya main cancel karke refund le sakta hoon?"
   },
   "wkFaqC4A": {
-    "en": "Yes. Before work starts you get a full refund of price and fee. After work starts, tap Report a problem so our team can decide fairly.",
-    "hi": "हाँ। काम शुरू होने से पहले दाम और फ़ीस पूरी लौट जाती है। काम शुरू होने के बाद 'समस्या बताएं' दबाएं, हमारी टीम निष्पक्ष फ़ैसला करेगी।",
-    "hinglish": "Haan. Kaam shuru hone se pehle rate aur fee ka poora refund milta hai. Kaam shuru hone ke baad Problem report karo taaki hamari team sahi faisla kar sake."
+    "en": "Before the worker arrives: full refund of everything you paid. After he arrives but before the work: the advance comes back, the visiting fee and BuildCrew fee do not. After the work starts, tap Report a problem and our team decides; only the advance can be refunded.",
+    "hi": "कारीगर के आने से पहले: जो दिया सब वापस। आने के बाद पर काम से पहले: एडवांस वापस, आने की फ़ीस और BuildCrew फ़ीस नहीं। काम शुरू होने के बाद 'समस्या बताएं' दबाएं, हमारी टीम फ़ैसला करेगी; सिर्फ़ एडवांस वापस हो सकता है।",
+    "hinglish": "Worker ke aane se pehle: jo diya sab wapas. Aane ke baad par kaam se pehle: advance wapas, visiting fee aur BuildCrew fee nahi. Kaam shuru hone ke baad Problem report karo, hamari team faisla karegi; sirf advance wapas ho sakta hai."
   },
   "wkFaqC5Q": {
     "en": "What if the work has a problem later?",
@@ -359,18 +359,18 @@
     "hi": "फ़ीस कितनी है?"
   },
   "wkFaqC8A": {
-    "en": "A fixed fee of Rs 30 is added to the worker's price. There are no other hidden charges.",
-    "hi": "कारीगर के दाम में ₹30 की तय फ़ीस जुड़ती है। कोई और छिपा खर्च नहीं।",
-    "hinglish": "Worker ke rate mein Rs 30 ki fixed fee judti hai. Aur koi chhupe charges nahi hain."
+    "en": "Home jobs: a Rs 50 visiting fee and a small BuildCrew fee (Rs 30 in most cities), with 18% GST on these fees. Some trades also have Govt GST on the work. The worker's price itself has no BuildCrew charge. No hidden charges.",
+    "hi": "घर के काम: ₹50 आने की फ़ीस और छोटी BuildCrew फ़ीस (ज़्यादातर शहरों में ₹30), इन फ़ीस पर 18% GST। कुछ कामों पर सरकारी GST भी। कारीगर के दाम पर BuildCrew का कोई चार्ज नहीं। कोई छिपा खर्च नहीं।",
+    "hinglish": "Ghar ke kaam: Rs 50 visiting fee aur chhoti BuildCrew fee (zyada shehron mein Rs 30), in fees par 18% GST. Kuch kaamon par sarkari GST bhi. Worker ke daam par BuildCrew ka koi charge nahi. Koi chhupe charges nahi."
   },
   "wkFaqC9Q": {
     "en": "How can I stay safe?",
     "hi": "मैं सुरक्षित कैसे रहूँ?"
   },
   "wkFaqC9A": {
-    "en": "Check the worker's rating and badges, share the live trip with family, keep valuables safe, and pay only in the app. Call support if something feels wrong.",
-    "hi": "कारीगर की रेटिंग और बैज देखें, लाइव यात्रा परिवार को शेयर करें, कीमती सामान सुरक्षित रखें और पैसे सिर्फ़ ऐप में दें। कुछ गलत लगे तो सहायता को कॉल करें।",
-    "hinglish": "Worker ki rating aur badges dekho, live trip family ko share karo, keemti saman safe rakho aur paisa sirf app mein do. Kuch galat lage to support ko call karo."
+    "en": "Check the worker's rating and badges, share the live trip with family, keep valuables safe, pay the advance only in the app and the balance only after the work. Call support if something feels wrong.",
+    "hi": "कारीगर की रेटिंग और बैज देखें, लाइव यात्रा परिवार से शेयर करें, क़ीमती सामान सुरक्षित रखें, एडवांस सिर्फ़ ऐप में और बाकी पैसा काम के बाद ही दें। कुछ गलत लगे तो सहायता को फ़ोन करें।",
+    "hinglish": "Worker ki rating aur badges dekho, live trip parivaar se share karo, keemti saamaan safe rakho, advance sirf app mein aur baaki paisa kaam ke baad hi do. Kuch galat lage to support ko call karo."
   },
   "wkFaqC10Q": {
     "en": "What if the worker does not come?",

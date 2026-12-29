@@ -1,49 +1,4 @@
 {
-  "f1ExpectedCost": {
-    "en": "Expected cost",
-    "hi": "अनुमानित खर्च",
-    "hinglish": "Anumaanit kharch"
-  },
-  "f1ExpectedWorking": {
-    "en": "Working out the cost…",
-    "hi": "खर्च निकाल रहे हैं…",
-    "hinglish": "Kharch nikaal rahe hain…"
-  },
-  "f1ExpectedExplain": {
-    "en": "Based on typical rates in {city} for this work. The final price is what the worker quotes.",
-    "hi": "{city} में इस काम के आम दाम पर आधारित। असली दाम वही है जो कारीगर बताएगा।",
-    "hinglish": "{city} mein is kaam ke aam rate par aadharit. Asli daam wahi hai jo worker quote karega.",
-    "placeholders": {
-      "city": "String"
-    }
-  },
-  "f1ExpectedExplainGeneric": {
-    "en": "Based on typical rates for this work. The final price is what the worker quotes.",
-    "hi": "इस काम के आम दाम पर आधारित। असली दाम वही है जो कारीगर बताएगा।",
-    "hinglish": "Is kaam ke aam rate par aadharit. Asli daam wahi hai jo worker quote karega."
-  },
-  "f1ExpectedTip": {
-    "en": "Add the size or number (like 350 sq ft or 4 points) to make this more exact.",
-    "hi": "साइज़ या गिनती (जैसे 350 वर्ग फ़ुट या 4 पॉइंट) लिखें, अनुमान और सही होगा।",
-    "hinglish": "Size ya ginti (jaise 350 sq ft ya 4 points) likhein, anumaan aur sahi hoga."
-  },
-  "f1ExpectedOnly": {
-    "en": "Expected {expected}",
-    "hi": "अनुमानित {expected}",
-    "hinglish": "Anumaanit {expected}",
-    "placeholders": {
-      "expected": "String"
-    }
-  },
-  "f1ExpectedQuotes": {
-    "en": "Expected {expected} · quotes so far {quotes}",
-    "hi": "अनुमानित {expected} · अब तक के दाम {quotes}",
-    "hinglish": "Anumaanit {expected} · ab tak ke quote {quotes}",
-    "placeholders": {
-      "expected": "String",
-      "quotes": "String"
-    }
-  },
   "f1UrgentTitle": {
     "en": "Urgent — within 2 hours",
     "hi": "अर्जेंट — 2 घंटे में",
@@ -53,14 +8,6 @@
     "en": "Nearby available workers are alerted now. Extra urgent fee {fee}.",
     "hi": "आस-पास के उपलब्ध कारीगरों को अभी बताया जाएगा। अर्जेंट फीस अलग से {fee}।",
     "hinglish": "Aas-paas ke available workers ko abhi bataya jayega. Urgent fee alag se {fee}.",
-    "placeholders": {
-      "fee": "String"
-    }
-  },
-  "f1UrgentFeeLine": {
-    "en": "+ {fee} urgent fee",
-    "hi": "+ {fee} अर्जेंट फीस",
-    "hinglish": "+ {fee} urgent fee",
     "placeholders": {
       "fee": "String"
     }
@@ -194,8 +141,8 @@
     "hinglish": "Workers ki rating, poore hue kaam, hire karne ke baad cancel kiye kaam, payment ki raftaar aur vivaadon par aadharit. Yeh sirf faisle mein madad ke liye hai."
   },
   "f1CustNewInfo": {
-    "en": "This customer has no history on BuildCrew yet. Payment is still held safely until the work is done.",
-    "hi": "इस ग्राहक का BuildCrew पर अभी कोई इतिहास नहीं है। पेमेंट फिर भी काम पूरा होने तक सुरक्षित रहता है।",
-    "hinglish": "Is customer ka BuildCrew par abhi koi itihaas nahi hai. Payment phir bhi kaam poora hone tak surakshit rehta hai."
+    "en": "This customer has no history on BuildCrew yet. BuildCrew still holds the payment made through the app until the work is done.",
+    "hi": "इस ग्राहक का BuildCrew पर अभी कोई रिकॉर्ड नहीं है। ऐप से दिया पैसा काम पूरा होने तक BuildCrew के पास सुरक्षित रहता है।",
+    "hinglish": "Is customer ka BuildCrew par abhi koi record nahi hai. App se diya paisa kaam poora hone tak BuildCrew ke paas safe rehta hai."
   }
 }
