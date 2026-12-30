@@ -1432,5 +1432,15 @@
   "feedMinPrice": "Kam se kam {amount}",
   "feedBelowMin": "Yeh is kaam ki minimum wage se kam hai. Yahan se bhejne ke liye rate badhayein, ya poori jaankari kholein.",
   "feedVoiceNote": "Awaaz {time}",
-  "feedJobSpeech": "{what}. {where}. {ago} daala gaya."
+  "feedJobSpeech": "{what}. {where}. {ago} daala gaya.",
+  "dsOnline": "Online",
+  "dsOffline": "Offline",
+  "dsJobsForYou": "{n, plural, =0{Abhi koi kaam nahi} =1{Aapke liye 1 kaam} other{Aapke liye {n} kaam}}",
+  "dsBonusTile": "Is mahine bonus",
+  "dsFair": "Sahi rate {range}",
+  "dsMoreOptions": "Aur options",
+  "dsEmptyTitle": "Abhi koi naya kaam nahi",
+  "dsEmptyBody": "Paas mein naya kaam aate hi hum aapko batayenge.",
+  "dsCheckAgain": "Phir se dekhein",
+  "dsSaved": "Saved"
 }

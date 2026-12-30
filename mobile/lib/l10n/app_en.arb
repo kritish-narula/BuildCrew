@@ -4623,5 +4623,37 @@
         "type": "String"
       }
     }
-  }
+  },
+  "dsOnline": "Online",
+  "@dsOnline": {},
+  "dsOffline": "Offline",
+  "@dsOffline": {},
+  "dsJobsForYou": "{n, plural, =0{No jobs right now} =1{1 job for you} other{{n} jobs for you}}",
+  "@dsJobsForYou": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dsBonusTile": "Bonus this month",
+  "@dsBonusTile": {},
+  "dsFair": "Fair {range}",
+  "@dsFair": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "dsMoreOptions": "More options",
+  "@dsMoreOptions": {},
+  "dsEmptyTitle": "No new jobs right now",
+  "@dsEmptyTitle": {},
+  "dsEmptyBody": "We'll notify you as soon as new work comes up near you.",
+  "@dsEmptyBody": {},
+  "dsCheckAgain": "Check again",
+  "@dsCheckAgain": {},
+  "dsSaved": "Saved",
+  "@dsSaved": {}
 }

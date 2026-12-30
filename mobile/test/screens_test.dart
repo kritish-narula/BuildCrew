@@ -912,6 +912,9 @@ Future<void> _feedPrepare() async {
   await SeenJobs.clear(); // every recent job shows its NEW badge
 }
 
+/// The first job card's ⋮ menu (Save for later / Not interested).
+Finder _jobMenu() => find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('jobMore-')).first;
+
 /// The orange "Send price" on jn1 (seed: the newest demo job, one work card -> the quick sheet).
 Finder _quickQuoteJn1() => find.byKey(const ValueKey('quickQuote-jn1'));
 
@@ -949,28 +952,30 @@ List<_Screen> _imp2Screens() => [
       }, cleanup: () => const FeedFilters().save()),
       // ---- "Not interested": the why-sheet, then the Undo snackbar
       _Screen('i2_hide_reason_sheet', _ramesh, () => WorkerShell(state: state), prepare: _i2PickTarget, act: (t) async {
-        final hide = find.byKey(const ValueKey('markHide')).first;
-        // cards build lazily: scroll down until a "Not interested" button exists, then bring it on screen
+        // cards build lazily: scroll down until a card's ⋮ menu exists, then open it and pick "Not interested"
+        final more = _jobMenu();
         try {
-          await t.scrollUntilVisible(hide, 300, maxScrolls: 30,
+          await t.scrollUntilVisible(more, 300, maxScrolls: 30,
               scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
         } catch (_) {
-          return; // every job already has a quote: nothing to hide on this phone size
+          return; // nothing to hide on this phone size
         }
         await t.pump(const Duration(milliseconds: 100));
-        await _tap(t, hide);
+        await _tap(t, more);
+        await _tap(t, find.byKey(const ValueKey('markHide')));
       }),
       _Screen('i2_hidden_undo', _ramesh, () => WorkerShell(state: state), prepare: _i2PickTarget, act: (t) async {
-        final hide = find.byKey(const ValueKey('markHide')).first;
-        // cards build lazily: scroll down until a "Not interested" button exists, then bring it on screen
+        // cards build lazily: scroll down until a card's ⋮ menu exists, then open it and pick "Not interested"
+        final more = _jobMenu();
         try {
-          await t.scrollUntilVisible(hide, 300, maxScrolls: 30,
+          await t.scrollUntilVisible(more, 300, maxScrolls: 30,
               scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
         } catch (_) {
-          return; // every job already has a quote: nothing to hide on this phone size
+          return; // nothing to hide on this phone size
         }
         await t.pump(const Duration(milliseconds: 100));
-        await _tap(t, hide);
+        await _tap(t, more);
+        await _tap(t, find.byKey(const ValueKey('markHide')));
         await _tap(t, find.byIcon(Icons.money_off_rounded)); // "Low pay"
       }, cleanup: () {
         state.api.unhideJob(_i2Target!); // put the job back for the screens after this one

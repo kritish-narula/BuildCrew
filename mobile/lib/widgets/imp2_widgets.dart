@@ -13,12 +13,13 @@ import 'schedule.dart';
 
 // ================================================================== worker feed: filter chips
 /// One big (>= 48 dp) rounded chip: icon + short label. [selected] = a filter that is on.
+/// [compact]: a 38 dp chip (smaller icon and text) that still has a 48 dp tap area around it (worker home filter row).
 class BigChip extends StatelessWidget {
-  const BigChip({super.key, required this.label, required this.icon, required this.onTap, this.selected = false, this.semantics});
+  const BigChip({super.key, required this.label, required this.icon, required this.onTap, this.selected = false, this.semantics, this.compact = false});
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final bool selected;
+  final bool selected, compact;
 
   /// Screen-reader text when it should say more than the visible label.
   final String? semantics;
@@ -26,34 +27,44 @@ class BigChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = selected ? BC.brandDark : BC.ink;
+    void tap() {
+      tapFeedback();
+      onTap();
+    }
+
+    final chip = Material(
+      color: selected ? BC.brandSoft : Colors.white,
+      shape: StadiumBorder(side: BorderSide(color: selected ? BC.brand : BC.line, width: selected ? 2 : 1.2)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: tap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: compact ? 38 : 48, minWidth: 48),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 14),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: compact ? 18 : 20, color: fg),
+              SizedBox(width: compact ? 5 : 6),
+              Text(label, maxLines: 1, style: (compact ? context.tt.labelLarge! : context.tt.titleSmall!).copyWith(color: fg)),
+            ]),
+          ),
+        ),
+      ),
+    );
     return Semantics(
       button: true,
       selected: selected,
       label: semantics ?? label,
       excludeSemantics: true,
       onTap: onTap,
-      child: Material(
-        color: selected ? BC.brandSoft : Colors.white,
-        shape: StadiumBorder(side: BorderSide(color: selected ? BC.brand : BC.line, width: selected ? 2 : 1.2)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            tapFeedback();
-            onTap();
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 20, color: fg),
-                const SizedBox(width: 6),
-                Text(label, maxLines: 1, style: context.tt.titleSmall!.copyWith(color: fg)),
-              ]),
+      child: !compact
+          ? chip
+          // the visible chip is 38 dp; the transparent band around it keeps the tap area at 48 dp
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: tap,
+              child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Center(widthFactor: 1, child: chip)),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -137,8 +148,12 @@ class _ChoiceTile extends StatelessWidget {
 
 /// The row of chips under the jobs header: Near me · Urgent only · When · (trade) · Sort · (Clear).
 class FeedFilterBar extends StatelessWidget {
-  const FeedFilterBar({super.key, required this.filters, required this.onChanged, required this.trades, this.lang = 'hi'});
+  const FeedFilterBar({super.key, required this.filters, required this.onChanged, required this.trades, this.lang = 'hi', this.compact = false});
   final FeedFilters filters;
+
+  /// Worker home: 38 dp chips (48 dp tap areas) and a soft fade on the right edge, so a chip cut by the screen edge
+  /// reads as "scroll for more", not as a broken label.
+  final bool compact;
   final ValueChanged<FeedFilters> onChanged;
 
   /// The worker's own skills; the trade chip only appears with two or more.
@@ -151,12 +166,13 @@ class FeedFilterBar extends StatelessWidget {
     final f = filters;
     final km = f.maxKm;
     // not a lazy ListView: every chip exists (tests, screen readers) and the row grows with large fonts
-    return SingleChildScrollView(
+    final row = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: EdgeInsets.fromLTRB(2, 0, compact ? 28 : 2, 0),
       child: Row(
         children: [
           BigChip(
+            compact: compact,
             key: const ValueKey('chipNear'),
             label: km == null ? l.i2NearMe : l.i2WithinKm(km.round()),
             icon: Icons.near_me_rounded,
@@ -172,6 +188,7 @@ class FeedFilterBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           BigChip(
+            compact: compact,
             key: const ValueKey('chipUrgent'),
             label: l.i2UrgentOnly,
             icon: Icons.bolt_rounded,
@@ -180,6 +197,7 @@ class FeedFilterBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           BigChip(
+            compact: compact,
             key: const ValueKey('chipWhen'),
             label: f.when == FeedWhen.any ? l.i2WhenChip : whenLabel(l, f.when),
             icon: Icons.event_rounded,
@@ -196,6 +214,7 @@ class FeedFilterBar extends StatelessWidget {
           if (trades.length > 1) ...[
             const SizedBox(width: 8),
             BigChip(
+              compact: compact,
               key: const ValueKey('chipTrade'),
               label: f.trade == null ? l.i2AllTrades : tradeLabel(l, f.trade!),
               icon: f.trade == null ? Icons.handyman_rounded : TradeStyle.of(f.trade!).icon,
@@ -212,6 +231,7 @@ class FeedFilterBar extends StatelessWidget {
           ],
           const SizedBox(width: 8),
           BigChip(
+            compact: compact,
             key: const ValueKey('chipSort'),
             label: sortLabel(l, f.sort),
             icon: sortIcon(f.sort),
@@ -224,10 +244,21 @@ class FeedFilterBar extends StatelessWidget {
           ),
           if (f.active) ...[
             const SizedBox(width: 8),
-            BigChip(key: const ValueKey('chipClear'), label: l.i2ClearFilters, icon: Icons.filter_alt_off_rounded, onTap: () => onChanged(f.cleared())),
+            BigChip(compact: compact, key: const ValueKey('chipClear'), label: l.i2ClearFilters, icon: Icons.filter_alt_off_rounded, onTap: () => onChanged(f.cleared())),
           ],
         ],
       ),
+    );
+    if (!compact) return row;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [Colors.white, Colors.white, Colors.transparent],
+        stops: [0, 0.9, 1],
+      ).createShader(r),
+      child: row,
     );
   }
 }

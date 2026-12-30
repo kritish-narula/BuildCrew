@@ -344,21 +344,23 @@ class _CountUpState extends State<_CountUp> {
   }
 }
 
-/// Bright green "+ up to ₹20 bonus" pill for homeowner (single) jobs on feed cards.
+/// Bright green "+ up to ₹20 bonus" pill for homeowner (single) jobs on feed cards. [compact]: the smaller pill on the
+/// job card's money line (same green, same text).
 class BonusPill extends StatelessWidget {
-  const BonusPill({super.key, required this.amount});
+  const BonusPill({super.key, required this.amount, this.compact = false});
   final num amount;
+  final bool compact;
   @override
   Widget build(BuildContext context) => Container(
         key: const ValueKey('bonusPill'),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: compact ? const EdgeInsets.symmetric(horizontal: 8, vertical: 2) : const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(color: BC.money, borderRadius: BorderRadius.circular(999)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 16),
-          const SizedBox(width: 5),
+          Icon(Icons.card_giftcard_rounded, color: Colors.white, size: compact ? 14 : 16),
+          SizedBox(width: compact ? 4 : 5),
           Flexible(
-            child: Text(L.of(context).wk5BonusPill(inr(amount)), maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, height: 1.2)),
+            child: Text(L.of(context).wk5BonusPill(inr(amount)), maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white, fontSize: compact ? 13 : 14, fontWeight: FontWeight.w800, height: compact ? 1.35 : 1.2)),
           ),
         ]),
       );

@@ -458,10 +458,14 @@ void main() {
       expect(find.byKey(const ValueKey('chipNear')), findsOneWidget);
       expect(find.byKey(const ValueKey('chipSort')), findsOneWidget);
 
-      final hide = find.byKey(const ValueKey('markHide')).first;
-      await t.ensureVisible(hide);
-        await t.pump(const Duration(milliseconds: 100)); // ensureVisible jumps; lay out before tapping
-      await t.tap(hide);
+      // "Not interested" lives in the card's ⋮ menu (design pass)
+      final more = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('jobMore-')).first;
+      await t.ensureVisible(more);
+      await t.pump(const Duration(milliseconds: 100)); // ensureVisible jumps; lay out before tapping
+      await t.tap(more);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.byKey(const ValueKey('markHide')));
       await t.pumpAndSettle();
       expect(find.text('Too far'), findsOneWidget);
       await t.tap(find.text('Low pay'));

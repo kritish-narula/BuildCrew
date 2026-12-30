@@ -8,11 +8,13 @@ import 'package:buildcrew/core/imp2_logic.dart';
 import 'package:buildcrew/core/outbox.dart';
 import 'package:buildcrew/core/sync.dart';
 import 'package:buildcrew/core/theme.dart';
+import 'package:buildcrew/features/common/notifications.dart';
 import 'package:buildcrew/features/worker/job_detail.dart';
 import 'package:buildcrew/features/worker/quote_submit.dart';
 import 'package:buildcrew/features/worker/worker_shell.dart';
 import 'package:buildcrew/l10n/gen/app_localizations.dart';
 import 'package:buildcrew/widgets/common.dart';
+import 'package:buildcrew/widgets/design_widgets.dart';
 import 'package:buildcrew/widgets/media.dart';
 import 'package:buildcrew/widgets/wk5_widgets.dart';
 import 'package:flutter/material.dart';
@@ -146,6 +148,14 @@ void main() {
       expect((f.maxKm, f.sort), (3.0, FeedSort.newest), reason: 'his chips are kept, the order becomes Newest');
     });
 
+    test('feed fair range: low/high from the feed (or a fair_range map); nothing when missing or broken', () {
+      expect(feedFairRange({'fair_low_inr': 1100, 'fair_high_inr': 1750}), (1100, 1750));
+      expect(feedFairRange({'fair_range': {'low': 900, 'high': 1200}}), (900, 1200));
+      expect(feedFairRange(const {}), isNull);
+      expect(feedFairRange({'fair_low_inr': null, 'fair_high_inr': 1750}), isNull);
+      expect(feedFairRange({'fair_low_inr': 2000, 'fair_high_inr': 1000}), isNull);
+    });
+
     test('suggested price: his earlier quote, else the fair median to ₹50, never below the minimum wage', () {
       expect(suggestedQuote({'my_bid': {'price_inr': 1234}, 'fair_range': {'median': 900}}), 1234);
       expect(suggestedQuote({'fair_range': {'median': 1234, 'min_wage_total': 700}}), 1250);
@@ -197,7 +207,7 @@ void main() {
     });
 
     for (final lang in const ['en', 'hi']) {
-      testWidgets('320 dp at 1.5x text: bonus line and compact cards do not overflow ($lang)', (t) async {
+      testWidgets('320 dp at 1.5x text: bonus line, summary strip, cards v3 and the empty feed do not overflow ($lang)', (t) async {
         t.view.physicalSize = const Size(960, 3600);
         t.view.devicePixelRatio = 3;
         addTearDown(t.view.resetPhysicalSize);
@@ -213,6 +223,15 @@ void main() {
                   onTap: () {}, onSave: () {}, onHide: () {}, lang: lang),
               const SizedBox(height: 12),
               JobCard(job: _card('d1', direct: {'customer_name': 'Priya Sharma'}), workerName: 'Ramesh', onTap: () {}, onDecline: () {}, lang: lang),
+              const SizedBox(height: 12),
+              HomeSummaryStrip(bonus: const {'this_month_inr': 12345, 'this_month_jobs': 9}, onBonus: () {}, todoCount: 14, onTodo: () {}),
+              const SizedBox(height: 12),
+              JobCard(
+                  job: {..._card('f1', works: 3), 'trades': [{'code': 'electrician'}, {'code': 'carpenter'}, {'code': 'painter'}], 'urgent': true,
+                    'fair_low_inr': 11000, 'fair_high_inr': 17500, 'scheduled_for': DateTime.now().toIso8601String(), 'time_slot': 'morning', 'saved': true},
+                  isNew: true, saved: true, onTap: () {}, onQuote: () {}, onSave: () {}, onHide: () {}, lang: lang),
+              const SizedBox(height: 12),
+              FeedEmptyState(onCheckAgain: () {}, onClearFilters: () {}),
             ]),
           ),
           lang: lang,
@@ -242,9 +261,88 @@ void main() {
       expect(find.byKey(const ValueKey('quickQuote-q1')), findsNothing);
       expect(find.byKey(const ValueKey('priceSent-q1')), findsOneWidget);
       expect(find.text(l.feedPriceSent(inr(1450))), findsOneWidget);
-      // save / hide stay as 48 dp icon buttons with labels
-      expect(find.byTooltip(l.i2SaveLater), findsNWidgets(2));
-      expect(find.byTooltip(l.i2NotInterested), findsNWidgets(2));
+      // save / hide moved into a labelled 48 dp ⋮ menu on every card
+      expect(find.byTooltip(l.dsMoreOptions), findsNWidgets(2));
+      await t.tap(find.byKey(const ValueKey('jobMore-n1')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('markSave')), findsOneWidget);
+      expect(find.byKey(const ValueKey('markHide')), findsOneWidget);
+      expect(find.text(l.i2SaveLater), findsOneWidget);
+      expect(find.text(l.i2NotInterested), findsOneWidget);
+      expect(opened, 1, reason: 'opening the menu does not open the job');
+    });
+
+    testWidgets('card v3: fair range + bonus on the money line, trades on line 1, menu picks call save / hide', (t) async {
+      var saves = 0, hides = 0;
+      await t.pumpWidget(_app(Scaffold(
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+        JobCard(
+            job: {..._card('f1', works: 2), 'trades': [{'code': 'plumber'}, {'code': 'mason'}], 'fair_low_inr': 1100, 'fair_high_inr': 1750},
+            isNew: true, onTap: () {}, onQuote: () {}, onSave: () => saves++, onHide: () => hides++, lang: 'en'),
+        JobCard(job: {..._card('t1', kind: 'team'), 'fair_low_inr': 900, 'fair_high_inr': 1200}, onTap: () {}, lang: 'en'),
+      ]))));
+      await t.pump(const Duration(milliseconds: 300));
+      final l = L.of(t.element(find.byType(JobCard).first));
+      expect(find.byKey(const ValueKey('jobFair-f1')), findsOneWidget);
+      expect(find.text(l.dsFair('₹1,100 – ₹1,750')), findsOneWidget);
+      expect(find.byKey(const ValueKey('jobFair-t1')), findsNothing, reason: 'team jobs are priced per day on the job screen');
+      expect(find.text('${l.tradePlumber} · ${l.tradeMason}'), findsOneWidget);
+      expect(find.textContaining(l.workCount(2)), findsOneWidget, reason: '"2 tasks" sits on the time line');
+      await t.tap(find.byKey(const ValueKey('jobMore-f1')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.byKey(const ValueKey('markSave')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(saves, 1);
+      await t.tap(find.byKey(const ValueKey('jobMore-f1')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.byKey(const ValueKey('markHide')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(hides, 1);
+    });
+
+    testWidgets('summary strip: bonus + To do side by side; no to-do -> the bonus tile alone; taps open', (t) async {
+      var bonus = 0, todo = 0;
+      await t.pumpWidget(_app(Scaffold(
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+        HomeSummaryStrip(bonus: const {'this_month_inr': 16, 'this_month_jobs': 1}, onBonus: () => bonus++, todoCount: 4, todoDetail: '⭐ 4 to rate', onTodo: () => todo++),
+        const SizedBox(height: 12),
+        HomeSummaryStrip(key: const ValueKey('stripNoTodo'), bonus: null, onBonus: () {}, todoCount: 0, onTodo: () {}),
+      ]))));
+      await t.pump();
+      final l = L.of(t.element(find.byType(HomeSummaryStrip).first));
+      expect(find.text('+₹16'), findsOneWidget);
+      expect(find.text(l.feedPerJob(inr(20))), findsOneWidget, reason: 'not loaded / ₹0: "+₹20/job"');
+      expect(find.byKey(const ValueKey('todoTile')), findsOneWidget, reason: 'only the strip with something to do');
+      expect(find.byKey(const ValueKey('todoTileCount')), findsOneWidget);
+      final tile = t.getRect(find.byKey(const ValueKey('bonusTile')).first);
+      final td = t.getRect(find.byKey(const ValueKey('todoTile')));
+      expect(td.top, moreOrLessEquals(tile.top, epsilon: 1), reason: 'one row');
+      expect(tile.height, inInclusiveRange(56, 84));
+      final alone = t.getRect(find.descendant(of: find.byKey(const ValueKey('stripNoTodo')), matching: find.byKey(const ValueKey('bonusTile'))));
+      expect(alone.width, greaterThan(tile.width), reason: 'without a to-do the bonus takes the full width');
+      await t.tap(find.byKey(const ValueKey('bonusTile')).first);
+      await t.tap(find.byKey(const ValueKey('todoTile')));
+      expect((bonus, todo), (1, 1));
+    });
+
+    testWidgets('empty feed: friendly message, "Check again", and "Clear filters" while a chip is on', (t) async {
+      var again = 0, cleared = 0;
+      await t.pumpWidget(_app(Scaffold(
+          body: ListView(children: [
+        FeedEmptyState(onCheckAgain: () => again++, onClearFilters: () => cleared++),
+      ]))));
+      await t.pump();
+      final l = L.of(t.element(find.byType(FeedEmptyState)));
+      expect(find.text(l.dsEmptyTitle), findsOneWidget);
+      expect(find.text(l.dsEmptyBody), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('feedEmptyRetry')));
+      await t.tap(find.byKey(const ValueKey('feedEmptyClear')));
+      expect((again, cleared), (1, 1));
     });
   });
 
@@ -295,14 +393,22 @@ void main() {
 
     double top(WidgetTester t, String key) => t.getTopLeft(find.byKey(ValueKey(key))).dy;
 
-    testWidgets('compact bonus line under "Paisa mila?" (no big card on home); tap -> Earnings with the big card', (t) async {
+    testWidgets('greeting top bar, then "Paisa mila?", then the bonus + To do strip (no big card on home); bonus tap -> Earnings', (t) async {
       tallScreen(t);
       await fresh(t);
       await shell(t);
-      expect(find.byKey(const ValueKey('bonusLine')), findsOneWidget);
+      final l = L.of(t.element(find.byType(JobsTab)));
+      expect(find.text(l.hello('Ramesh')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('homeTopBar')), matching: find.byType(NotificationBell)), findsOneWidget);
+      expect(find.byKey(const ValueKey('bonusTile')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bonusLine')), findsNothing, reason: 'the strip replaces the separate bonus line on home');
+      expect(find.byKey(const ValueKey('todoTile')), findsOneWidget, reason: 'Ramesh has older jobs to rate');
       expect(find.byKey(const ValueKey('bonusHero')), findsNothing, reason: 'the big card lives on the Earnings tab only');
-      expect(top(t, 'balanceConfirm-ap'), lessThan(top(t, 'bonusLine')), reason: 'payment confirmation stays above it');
-      await t.tap(find.byKey(const ValueKey('bonusLine')));
+      expect(top(t, 'homeTopBar'), lessThan(top(t, 'balanceConfirm-ap')));
+      expect(top(t, 'balanceConfirm-ap'), lessThan(top(t, 'bonusTile')), reason: 'payment confirmation stays above it');
+      expect(top(t, 'bonusTile'), moreOrLessEquals(top(t, 'todoTile'), epsilon: 1), reason: 'bonus and To do share one row');
+      expect(top(t, 'bonusTile'), lessThan(top(t, 'chipNear')));
+      await t.tap(find.byKey(const ValueKey('bonusTile')));
       await _settle(t, 2500);
       expect(find.byKey(const ValueKey('bonusHero')), findsOneWidget);
       await done(t);

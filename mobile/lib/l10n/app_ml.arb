@@ -1432,5 +1432,15 @@
   "feedMinPrice": "Minimum {amount}",
   "feedBelowMin": "This is below the minimum wage for this work. Raise your price to send it here, or open the full details.",
   "feedVoiceNote": "Voice note {time}",
-  "feedJobSpeech": "{what}. {where}. Posted {ago}."
+  "feedJobSpeech": "{what}. {where}. Posted {ago}.",
+  "dsOnline": "Online",
+  "dsOffline": "Offline",
+  "dsJobsForYou": "{n, plural, =0{No jobs right now} =1{1 job for you} other{{n} jobs for you}}",
+  "dsBonusTile": "Bonus this month",
+  "dsFair": "Fair {range}",
+  "dsMoreOptions": "More options",
+  "dsEmptyTitle": "No new jobs right now",
+  "dsEmptyBody": "We'll notify you as soon as new work comes up near you.",
+  "dsCheckAgain": "Check again",
+  "dsSaved": "Saved"
 }

@@ -1432,5 +1432,15 @@
   "feedMinPrice": "कम से कम {amount}",
   "feedBelowMin": "यह इस काम की न्यूनतम मज़दूरी से कम है। यहाँ से भेजने के लिए दाम बढ़ाएँ, या पूरी जानकारी खोलें।",
   "feedVoiceNote": "आवाज़ {time}",
-  "feedJobSpeech": "{what}। {where}। {ago} डाला गया।"
+  "feedJobSpeech": "{what}। {where}। {ago} डाला गया।",
+  "dsOnline": "ऑनलाइन",
+  "dsOffline": "ऑफ़लाइन",
+  "dsJobsForYou": "{n, plural, =0{अभी कोई काम नहीं} =1{आपके लिए 1 काम} other{आपके लिए {n} काम}}",
+  "dsBonusTile": "इस महीने बोनस",
+  "dsFair": "सही दाम {range}",
+  "dsMoreOptions": "और विकल्प",
+  "dsEmptyTitle": "अभी कोई नया काम नहीं",
+  "dsEmptyBody": "पास में नया काम आते ही हम आपको बताएँगे।",
+  "dsCheckAgain": "फिर से देखें",
+  "dsSaved": "सेव किया"
 }

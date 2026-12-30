@@ -76,11 +76,15 @@ class PrimaryButton extends StatefulWidget {
     this.big = false,
     this.color,
     this.expand = true,
+    this.compact = false,
   });
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool busy, big, expand;
+
+  /// A 46 dp button (48 dp tap area) with tighter padding, for a row inside a card (feed "Send price").
+  final bool compact;
   final Color? color;
 
   @override
@@ -104,13 +108,15 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   Widget build(BuildContext context) {
     final busy = widget.busy; // spinner only for an explicit busy flag; a running handler just ignores extra taps
     final locked = busy || _running;
-    final h = widget.big ? BC.tap : BC.btn;
+    final compact = widget.compact;
+    final h = compact ? 46.0 : (widget.big ? BC.tap : BC.btn);
     final bg = widget.color ?? BC.brand;
     return FilledButton(
       onPressed: (locked || widget.onPressed == null) ? null : _tap,
       style: FilledButton.styleFrom(
         backgroundColor: widget.color,
         minimumSize: Size(widget.expand ? double.infinity : 0, h),
+        padding: compact ? const EdgeInsets.symmetric(horizontal: 14) : null,
         disabledBackgroundColor: locked ? bg : null,
         disabledForegroundColor: locked ? Colors.white : null,
       ),
@@ -118,8 +124,8 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         if (busy)
           const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
         else if (widget.icon != null)
-          Icon(widget.icon, size: 22),
-        if (busy || widget.icon != null) const SizedBox(width: 8),
+          Icon(widget.icon, size: compact ? 20 : 22),
+        if (busy || widget.icon != null) SizedBox(width: compact ? 6 : 8),
         Flexible(child: BtnLabel(widget.label)),
       ]),
     );

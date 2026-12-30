@@ -15,6 +15,8 @@ import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/design_widgets.dart';
+import '../../widgets/fair_price.dart' show inrRange;
 import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/imp2_widgets.dart';
@@ -263,6 +265,7 @@ class _JobsTabState extends State<JobsTab> {
   AppState get state => widget.state;
   FeedFilters _filters = const FeedFilters();
   List<String> _myTrades = const []; // the trade chip only shows for a worker with two or more skills
+  bool? _online; // "Online" / "Offline" under the greeting (null until the profile has loaded)
   Json? _bonus; // the month's visit bonus (big green banner), loaded with the feed
   String? _busyAid; // "Paisa mila" being sent for this hire
   int _lastPay = -1;
@@ -318,7 +321,12 @@ class _JobsTabState extends State<JobsTab> {
       if (mounted) setState(() {}); // the "NEW" badges now know what was already opened
     });
     state.api.workerProfile().then((p) {
-      if (mounted) setState(() => _myTrades = ((p['trades'] as List?) ?? const []).cast<String>());
+      if (mounted) {
+        setState(() {
+          _myTrades = ((p['trades'] as List?) ?? const []).cast<String>();
+          _online = p['is_online'] is bool ? p['is_online'] as bool : null;
+        });
+      }
     }).catchError((Object _) {});
   }
 
@@ -380,7 +388,19 @@ class _JobsTabState extends State<JobsTab> {
           await reload();
         }
 
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+        final name = (state.user?.name ?? '').trim().split(RegExp(r'\s+')).first;
+        final jobsLine = l.dsJobsForYou(jobs.length);
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+          // top bar: "Namaste, Ramesh" + online status, read-aloud, notifications, messages
+          _HomeTopBar(
+            state: state,
+            title: name.isEmpty ? l.jobsNear : l.hello(name),
+            online: _online,
+            sub: jobsLine,
+            speech: '${name.isEmpty ? l.jobsNear : l.hello(name)}. $jobsLine${fresh > 0 ? '. ${l.feedNewCount(fresh)}' : ''}',
+            lang: lang,
+          ),
+          const SizedBox(height: 4),
           const PendingChip(),
           // 0) "Paisa mila?" for every finished homeowner job - above everything else, answerable right here
           for (final a in sp.payDue) ...[
@@ -392,8 +412,14 @@ class _JobsTabState extends State<JobsTab> {
             ),
             const SizedBox(height: 12),
           ],
-          // 0b) the month's visit bonus: one compact green line (the big card is on the Earnings tab)
-          BonusLine(bonus: _bonus, onTap: _openBonus),
+          // 0b) one row: the month's bonus (green, tap = Earnings with the big card) + "To do 4" (amber, tap = the list)
+          HomeSummaryStrip(
+            bonus: _bonus,
+            onBonus: _openBonus,
+            todoCount: sp.todoCount,
+            todoDetail: _todoParts(l, sp).join(' · '),
+            onTodo: openTodo,
+          ),
           const SizedBox(height: 12),
           if (LocationService.last == null) ...[
             InfoBanner(
@@ -424,45 +450,29 @@ class _JobsTabState extends State<JobsTab> {
                 await reload();
               },
             ),
-            const SizedBox(height: 10),
-          ],
-          // 2) ONE compact "To do" strip for everything else that needs action
-          if (sp.todoCount > 0) ...[
-            _TodoStrip(sp: sp, onTap: openTodo),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
           ],
           if (state.user != null && state.user!.kycLevel < 1 && work.isNotEmpty) ...[
             KycNudge(state: state, onDone: reload),
             const SizedBox(height: 12),
           ],
-          // 3) new jobs immediately
+          // 2) new jobs: section title + "4 new jobs" pill, then the compact chip row
           Padding(
-            padding: const EdgeInsets.fromLTRB(2, 0, 0, 6),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(l.jobsNear, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleLarge),
-                  Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(l.jobsNearSub(jobs.length), maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.subtle),
-                    if (fresh > 0)
-                      Container(
-                        key: const ValueKey('newJobsCount'),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: BC.info, borderRadius: BorderRadius.circular(999)),
-                        child: Text(l.feedNewCount(fresh), maxLines: 1,
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, height: 1.3)),
-                      ),
-                  ]),
-                ]),
-              ),
-              const SizedBox(width: 4),
-              NotificationBell(state: state),
-              ChatInboxButton(state: state),
-              ReadButton(text: '${l.jobsNear}. ${l.jobsNearSub(jobs.length)}${fresh > 0 ? '. ${l.feedNewCount(fresh)}' : ''}', lang: lang),
+            padding: const EdgeInsets.fromLTRB(2, 4, 0, 0),
+            child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(l.jobsNear, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleLarge!.copyWith(fontWeight: FontWeight.w700)),
+              if (fresh > 0)
+                Container(
+                  key: const ValueKey('newJobsCount'),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: BC.info, borderRadius: BorderRadius.circular(999)),
+                  child: Text(l.feedNewCount(fresh), maxLines: 1,
+                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, height: 1.3)),
+                ),
             ]),
           ),
-          FeedFilterBar(filters: _filters, onChanged: _setFilters, trades: _myTrades, lang: lang),
-          const SizedBox(height: 8),
+          FeedFilterBar(filters: _filters, onChanged: _setFilters, trades: _myTrades, lang: lang, compact: true),
+          const SizedBox(height: 4),
           if (jobs.isEmpty && sp.jobs.isNotEmpty && _filters.active)
             // The chips hid everything: say so and offer the way out.
             EmptyState(
@@ -472,7 +482,10 @@ class _JobsTabState extends State<JobsTab> {
               actions: [PrimaryButton(key: const ValueKey('clearFilters'), icon: Icons.filter_alt_off_rounded, label: l.i2ClearFilters, onPressed: () => _setFilters(_filters.cleared()))],
             )
           else if (jobs.isEmpty)
-            EmptyState(icon: Icons.search_off_rounded, text: l.noJobsNear)
+            FeedEmptyState(
+              onCheckAgain: reload,
+              onClearFilters: _filters.active ? () => _setFilters(_filters.cleared()) : null,
+            )
           else
             for (final j in jobs) ...[
               JobCard(
@@ -492,7 +505,7 @@ class _JobsTabState extends State<JobsTab> {
                   if (await hideJobWithUndo(context, state, j['id'] as String)) await reload();
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
             ],
         ]);
       },
@@ -500,44 +513,49 @@ class _JobsTabState extends State<JobsTab> {
   }
 }
 
-/// "⭐ 4 to rate · 1 re-fix" — one slim row that opens the full to-do list.
-class _TodoStrip extends StatelessWidget {
-  const _TodoStrip({required this.sp, required this.onTap});
-  final _Split sp;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final parts = [
+/// "⭐ 4 to rate", "🔧 1 re-fix"...: what the To-do tile holds (read aloud / by screen readers).
+List<String> _todoParts(L l, _Split sp) => [
       if (sp.direct.isNotEmpty) '❤ ${l.wkTodoDirect(sp.direct.length)}',
       if (sp.toRate.isNotEmpty) '⭐ ${l.wkTodoRate(sp.toRate.length)}',
       if (sp.refix.isNotEmpty) '🔧 ${l.wkTodoRefix(sp.refix.length)}',
       if (sp.others.isNotEmpty) '+${l.wkTodoMore(sp.others.length)}',
       if (sp.saved.isNotEmpty) '🔖 ${l.i2TodoSaved(sp.saved.length)}',
     ];
-    return AppCard(
-      color: BC.brandSoft,
-      borderColor: BC.brand,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      onTap: () {
-        tapFeedback();
-        onTap();
-      },
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
-        child: Row(children: [
-          const Icon(Icons.checklist_rounded, color: BC.brandDark),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.wkTodoTitle, style: context.tt.titleSmall!.copyWith(color: BC.brandDark)),
-              Text(parts.join(' · '), maxLines: 3, overflow: TextOverflow.ellipsis, style: context.tt.titleMedium),
-            ]),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: BC.brandDark),
+
+/// Worker home top bar: "Namaste, Ramesh" (bold 20) over "● Online · 5 jobs for you", then the read-aloud, notification
+/// (unread badge) and messages buttons, each a 48 dp target.
+class _HomeTopBar extends StatelessWidget {
+  const _HomeTopBar({required this.state, required this.title, required this.sub, required this.speech, required this.lang, this.online});
+  final AppState state;
+  final String title, sub, speech, lang;
+  final bool? online;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final big = bigText(context, 1.25);
+    return Row(key: const ValueKey('homeTopBar'), children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, key: const ValueKey('homeGreeting'), maxLines: big ? 2 : 1, overflow: TextOverflow.ellipsis,
+              style: context.tt.headlineSmall!.copyWith(fontSize: 20, fontWeight: FontWeight.w800, height: 1.25)),
+          Row(children: [
+            if (online != null) ...[
+              Icon(Icons.circle, size: 10, color: online! ? BC.money : kInkMuted),
+              const SizedBox(width: 4),
+            ],
+            Flexible(
+              child: Text(online == null ? sub : '${online! ? l.dsOnline : l.dsOffline} · $sub', maxLines: big ? 2 : 1, overflow: TextOverflow.ellipsis,
+                  style: BC.caption.copyWith(color: kInkMuted, fontSize: 13)),
+            ),
+          ]),
         ]),
       ),
-    );
+      const SizedBox(width: 4),
+      ReadButton(text: speech, lang: lang, size: 36),
+      NotificationBell(state: state),
+      ChatInboxButton(state: state),
+    ]);
   }
 }
 
@@ -692,10 +710,12 @@ class ActiveWorkCard extends StatelessWidget {
   }
 }
 
-/// Compact feed card (owner request "feed": 3-4 jobs on a 360x800 phone, new jobs easy to spot, quote fast).
-/// Left: one small photo (tap = all photos full screen). Right: NEW / Urgent / trade / bonus chips, the one-line job
-/// summary, "Kothrud · 1.2 km · 12 min ago" and the time wanted. Bottom row: a big orange "Send price" (or "Price sent
-/// ₹X"), the voice note (or read-aloud) and Save / Not interested as 48 dp icon buttons.
+/// Feed card v3 (owner request "design": 3+ jobs on a 360x800 phone, new jobs easy to spot, quote fast).
+/// Left: a 56 dp photo (tap = all photos full screen) or the trade's coloured icon. Right: "Plumber · Mason" with the
+/// NEW / Urgent pill, the AI summary (bold, 2 lines), "📍 Kothrud · 1.2 km · 12 min ago", "📅 Today, 9:30 AM · 2 tasks".
+/// Bottom row: the money ("Fair ₹1,100 – ₹1,750" + the green bonus pill) on the left, the orange "Send price" (or
+/// "Price sent ₹X"), the voice note (or read-aloud) and a ⋮ menu (Save for later / Not interested) on the right.
+/// With large system text the money sits on its own line above the buttons.
 class JobCard extends StatelessWidget {
   const JobCard({
     super.key,
@@ -713,7 +733,7 @@ class JobCard extends StatelessWidget {
   });
   final Json job;
 
-  /// "Save for later" / "Not interested" icon buttons (not shown on direct requests: those are declined instead).
+  /// "Save for later" / "Not interested" in the card's ⋮ menu (not shown on direct requests: those are declined instead).
   final VoidCallback? onSave, onHide;
   final bool saved;
   final String lang;
@@ -752,21 +772,28 @@ class JobCard extends StatelessWidget {
     final ai = job['ai'] is Map ? (job['ai'] as Map).cast<String, dynamic>() : null;
     final aiText = ai == null ? '' : AiSummary.textFor(ai, lang).trim();
     final count = (job['work_count'] as num?)?.toInt();
-    final title = aiText.isNotEmpty ? aiText : trades.map((t) => tradeLabel(l, t)).join(', ');
+    final tradeNames = trades.toSet().map((t) => tradeLabel(l, t)).join(' · ');
+    final title = aiText.isNotEmpty ? aiText : trades.toSet().map((t) => tradeLabel(l, t)).join(', ');
     final bonus = team ? 0 : ((job['visit_bonus_inr'] as num?) ?? maxBonusInr());
+    final fair = team ? null : feedFairRange(job);
     final speech = l.feedJobSpeech(title, where, ago);
     final audioUrl = (audio?['url'] as String?) ?? '';
     final audioSecs = ((audio?['duration_sec'] ?? audio?['total_seconds']) as num?)?.toInt() ?? 0;
     final hasVoice = audio != null && (audioUrl.isNotEmpty || voiceUrl != null);
+    final style = TradeStyle.of(trades.isEmpty ? '' : trades.first);
+    final tradeInk = Color.lerp(style.color, BC.ink, 0.3)!; // trade colour, darkened so small text stays readable
+    final when = scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?);
+    final whenLine = [if (when != null) when, if (count != null && count > 1) l.workCount(count)].join(' · ');
+    const meta = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.35, color: kInkMuted);
 
     final thumb = ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
-        width: 64,
-        height: 64,
+        width: 56,
+        height: 56,
         child: thumbs.isEmpty
-            ? Container(color: BC.closedSoft, alignment: Alignment.center, child: Icon(TradeStyle.of(trades.isEmpty ? '' : trades.first).icon, size: 30, color: kInkMuted))
-            : AppImage(thumbs.first, width: 64, height: 64),
+            ? Container(color: style.color.withValues(alpha: 0.12), alignment: Alignment.center, child: Icon(style.icon, size: 28, color: tradeInk))
+            : AppImage(thumbs.first, width: 56, height: 56),
       ),
     );
 
@@ -774,62 +801,74 @@ class JobCard extends StatelessWidget {
       listenable: Outbox.instance,
       builder: (ctx, _) {
         if (Outbox.instance.hasPendingFor('bid', id)) {
-          return Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: StatusPill(label: l.bidSavedOffline, color: BC.pendingInk, bg: BC.pendingSoft, icon: Icons.cloud_upload_outlined));
+          return StatusPill(label: l.bidSavedOffline, color: BC.pendingInk, bg: BC.pendingSoft, icon: Icons.cloud_upload_outlined);
         }
         if (job['already_bid'] == true) {
-          return Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: StatusPill(
-                key: ValueKey('priceSent-$id'),
-                label: l.feedPriceSent(inr(job['my_price_inr'] as num?)),
-                color: BC.pendingInk,
-                bg: BC.pendingSoft,
-                icon: Icons.check_circle_outline_rounded),
-          );
+          return StatusPill(
+              key: ValueKey('priceSent-$id'),
+              label: l.feedPriceSent(inr(job['my_price_inr'] as num?)),
+              color: BC.money,
+              bg: BC.moneySoft,
+              icon: Icons.check_circle_rounded);
         }
         return PrimaryButton(
           key: ValueKey('quickQuote-$id'),
+          compact: true,
           onPressed: onQuote ?? onTap,
           icon: team ? Icons.group_add_rounded : Icons.currency_rupee_rounded,
           label: team ? l.teamSeeAndJoin : l.quotePrice,
         );
       },
     );
-    final icons = <Widget>[
-      // the customer's voice note (tap to play, never auto-plays); without one, the card is read aloud
-      if (hasVoice)
-        AudioPlayerCard(key: ValueKey('jobVoice-$id'), url: audioUrl, durationSec: audioSecs, compact: true, resolveUrl: voiceUrl)
-      else
-        ReadButton(text: speech, lang: lang, size: 40),
-      if (direct == null && onSave != null)
-        IconButton(
-          key: const ValueKey('markSave'),
-          tooltip: saved ? l.i2RemoveSaved : l.i2SaveLater,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          onPressed: () {
-            tapFeedback();
-            onSave!();
-          },
-          icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: saved ? BC.brandDark : kInkMuted),
-        ),
-      if (direct == null && onHide != null)
-        IconButton(
-          key: const ValueKey('markHide'),
-          tooltip: l.i2NotInterested,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          onPressed: () {
-            tapFeedback();
-            onHide!();
-          },
-          icon: const Icon(Icons.visibility_off_outlined, color: kInkMuted),
-        ),
-    ];
+
+    // the customer's voice note (tap to play, never auto-plays); without one, the card is read aloud
+    final Widget voice = hasVoice
+        ? AudioPlayerCard(key: ValueKey('jobVoice-$id'), url: audioUrl, durationSec: audioSecs, compact: true, resolveUrl: voiceUrl)
+        : ReadButton(text: speech, lang: lang, size: 40);
+
+    final hasMenu = direct == null && (onSave != null || onHide != null);
+    final Widget? menu = !hasMenu
+        ? null
+        : PopupMenuButton<String>(
+            key: ValueKey('jobMore-$id'),
+            tooltip: l.dsMoreOptions,
+            icon: const Icon(Icons.more_vert_rounded, color: kInkMuted),
+            onSelected: (v) {
+              tapFeedback();
+              if (v == 'save') onSave?.call();
+              if (v == 'hide') onHide?.call();
+            },
+            itemBuilder: (c) => [
+              if (onSave != null)
+                PopupMenuItem<String>(
+                  key: const ValueKey('markSave'),
+                  value: 'save',
+                  child: _MenuRow(icon: saved ? Icons.bookmark_remove_rounded : Icons.bookmark_add_outlined, label: saved ? l.i2RemoveSaved : l.i2SaveLater),
+                ),
+              if (onHide != null)
+                PopupMenuItem<String>(
+                  key: const ValueKey('markHide'),
+                  value: 'hide',
+                  child: _MenuRow(icon: Icons.visibility_off_outlined, label: l.i2NotInterested),
+                ),
+            ],
+          );
+
+    final money = (fair == null && bonus <= 0)
+        ? null
+        : Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (fair != null)
+              Text(l.dsFair(inrRange(fair.$1, fair.$2)), key: ValueKey('jobFair-$id'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.35, color: BC.money, fontFeatures: BC.tabular)),
+            // homeowner (single) job: the visit bonus, before he even quotes
+            if (bonus > 0) BonusPill(amount: bonus, compact: true),
+          ]);
+
+    final buttons = <Widget>[voice, if (menu != null) menu];
 
     return AppCard(
       key: ValueKey('jobCard-$id'),
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 6, 8),
       shadow: true,
       color: direct != null ? BC.brandSoft : BC.card,
       borderColor: direct != null ? BC.brand : (urgent ? BC.danger : (isNew ? BC.info : BC.line)),
@@ -842,56 +881,74 @@ class JobCard extends StatelessWidget {
           if (_directLeft(l, direct['until'] as String?).isNotEmpty) Text(_directLeft(l, direct['until'] as String?), style: BC.caption),
           const SizedBox(height: 8),
         ],
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (thumbs.isEmpty)
-            ExcludeSemantics(child: thumb)
-          else
-            Semantics(
-              button: true,
-              label: l.i2OpenPhoto(1, thumbs.length),
-              excludeSemantics: true,
-              onTap: () => _openPhotos(context, thumbs),
-              child: GestureDetector(key: ValueKey('jobThumb-$id'), onTap: () => _openPhotos(context, thumbs), child: thumb),
-            ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                if (isNew) NewBadge(key: ValueKey('newBadge-$id')),
-                if (urgent) const UrgentBadge(),
-                for (final t in trades) TradeChip(t),
-                // homeowner (single) job: the visit bonus, before he even quotes
-                if (bonus > 0) BonusPill(amount: bonus),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (thumbs.isEmpty)
+              ExcludeSemantics(child: thumb)
+            else
+              Semantics(
+                button: true,
+                label: l.i2OpenPhoto(1, thumbs.length),
+                excludeSemantics: true,
+                onTap: () => _openPhotos(context, thumbs),
+                child: GestureDetector(key: ValueKey('jobThumb-$id'), onTap: () => _openPhotos(context, thumbs), child: thumb),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                // line 1: "🔧 Plumber · Mason" ............ [Saved] [NEW] [Urgent]
+                Row(children: [
+                  Icon(style.icon, size: 16, color: tradeInk),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(tradeNames, key: ValueKey('jobTrades-$id'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.35, color: tradeInk)),
+                  ),
+                  if (saved && direct == null) ...[
+                    const SizedBox(width: 4),
+                    Icon(Icons.bookmark_rounded, size: 18, color: BC.brandDark, semanticLabel: l.dsSaved),
+                  ],
+                  if (isNew) ...[const SizedBox(width: 6), NewBadge(key: ValueKey('newBadge-$id'))],
+                  if (urgent) ...[const SizedBox(width: 6), const Flexible(child: UrgentBadge())],
+                ]),
+                const SizedBox(height: 4),
+                // line 2: the AI summary
+                Text(title, key: ValueKey('jobTitle-$id'), maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: context.tt.titleMedium!.copyWith(fontWeight: FontWeight.w700, height: 1.3)),
+                const SizedBox(height: 4),
+                // line 3: where, how far, how long ago
+                _MetaLine(icon: Icons.place_outlined, text: [where, if (ago.isNotEmpty) ago].join(' · '), style: meta),
+                // line 4: when the work is wanted (+ "2 tasks")
+                if (whenLine.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  _MetaLine(icon: Icons.event_outlined, text: whenLine, style: meta),
+                ],
               ]),
-              const SizedBox(height: 4),
-              Text(title, key: ValueKey('jobTitle-$id'), maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: context.tt.titleSmall!.copyWith(fontWeight: FontWeight.w700, height: 1.3)),
-              const SizedBox(height: 2),
-              Text([where, if (ago.isNotEmpty) ago, if (count != null && count > 1) l.workCount(count)].join(' · '),
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.caption.copyWith(color: kInkMuted)),
-              if (job['scheduled_for'] != null) ...[
-                const SizedBox(height: 2),
-                ScheduleLine(iso: job['scheduled_for'] as String?, slot: job['time_slot'] as String?),
-              ],
-            ]),
-          ),
-        ]),
+            ),
+          ]),
+        ),
         if (team) ...[
           const SizedBox(height: 8),
           TeamNeedsBanner(team: job['team'] as Map?, max: 2),
         ],
         // "Cash payment" (contractor pays wages himself) / "Pays digitally ✓" / "Insured job 🛡"
         if (MoneyTags.any(job)) ...[const SizedBox(height: 6), MoneyTags.of(job)],
-        const SizedBox(height: 8),
-        if (bigText(context, 1.2)) ...[
-          // large system font: the action gets the full width, the small buttons sit on their own row
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: icons),
-          action,
-        ] else
-          Row(children: [Expanded(child: action), const SizedBox(width: 4), ...icons]),
+        // the money on one line ("Fair ₹1,100 – ₹1,750  🎁 + up to ₹20 bonus"; wraps with large text), then the wide
+        // orange button with the voice note and the ⋮ menu beside it
+        if (money != null) ...[const SizedBox(height: 8), Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: money)],
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: action)),
+          const SizedBox(width: 4),
+          ...buttons,
+        ]),
         if (direct != null && onDecline != null && job['already_bid'] != true) ...[
           const SizedBox(height: 8),
-          SecondaryButton(label: l.directDecline, icon: Icons.close_rounded, onPressed: onDecline),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: SecondaryButton(label: l.directDecline, icon: Icons.close_rounded, onPressed: onDecline),
+          ),
         ],
       ]),
     );
@@ -907,6 +964,33 @@ class JobCard extends StatelessWidget {
       ),
     ));
   }
+}
+
+/// One meta line on a job card: a small icon and a single line of text that ends in "…" when it does not fit.
+class _MetaLine extends StatelessWidget {
+  const _MetaLine({required this.icon, required this.text, required this.style});
+  final IconData icon;
+  final String text;
+  final TextStyle style;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Icon(icon, size: 15, color: kInkMuted),
+        const SizedBox(width: 4),
+        Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+      ]);
+}
+
+/// A row in the job card's ⋮ menu: icon + label.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 22, color: BC.inkSoft),
+        const SizedBox(width: 12),
+        Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall)),
+      ]);
 }
 
 /// Bright blue "NEW" badge on jobs posted in the last 24 h that the worker has not opened yet.

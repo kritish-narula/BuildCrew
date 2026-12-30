@@ -1,0 +1,58 @@
+{
+  "dsOnline": {
+    "en": "Online",
+    "hi": "ऑनलाइन",
+    "hinglish": "Online"
+  },
+  "dsOffline": {
+    "en": "Offline",
+    "hi": "ऑफ़लाइन",
+    "hinglish": "Offline"
+  },
+  "dsJobsForYou": {
+    "en": "{n, plural, =0{No jobs right now} =1{1 job for you} other{{n} jobs for you}}",
+    "hi": "{n, plural, =0{अभी कोई काम नहीं} =1{आपके लिए 1 काम} other{आपके लिए {n} काम}}",
+    "hinglish": "{n, plural, =0{Abhi koi kaam nahi} =1{Aapke liye 1 kaam} other{Aapke liye {n} kaam}}",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "dsBonusTile": {
+    "en": "Bonus this month",
+    "hi": "इस महीने बोनस",
+    "hinglish": "Is mahine bonus"
+  },
+  "dsFair": {
+    "en": "Fair {range}",
+    "hi": "सही दाम {range}",
+    "hinglish": "Sahi rate {range}",
+    "placeholders": {
+      "range": "String"
+    }
+  },
+  "dsMoreOptions": {
+    "en": "More options",
+    "hi": "और विकल्प",
+    "hinglish": "Aur options"
+  },
+  "dsEmptyTitle": {
+    "en": "No new jobs right now",
+    "hi": "अभी कोई नया काम नहीं",
+    "hinglish": "Abhi koi naya kaam nahi"
+  },
+  "dsEmptyBody": {
+    "en": "We'll notify you as soon as new work comes up near you.",
+    "hi": "पास में नया काम आते ही हम आपको बताएँगे।",
+    "hinglish": "Paas mein naya kaam aate hi hum aapko batayenge."
+  },
+  "dsCheckAgain": {
+    "en": "Check again",
+    "hi": "फिर से देखें",
+    "hinglish": "Phir se dekhein"
+  },
+  "dsSaved": {
+    "en": "Saved",
+    "hi": "सेव किया",
+    "hinglish": "Saved"
+  }
+}

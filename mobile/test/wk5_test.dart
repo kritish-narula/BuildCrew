@@ -293,14 +293,16 @@ void main() {
       expect(find.text(l.wk5PayCardMarked('Priya', inr(900), l.p3MethodUpi)), findsOneWidget);
       expect(find.byKey(const ValueKey('paisaMila-ap')), findsOneWidget);
       expect(find.byKey(const ValueKey('nahiMila-ap')), findsOneWidget);
-      // feed request: one compact green line on the home (the big bonus card is on the Earnings tab)
-      final hero = find.byKey(const ValueKey('bonusLine'));
+      // design request: the bonus is a green tile in one row with the "To do" tile (the big bonus card is on the Earnings tab)
+      final hero = find.byKey(const ValueKey('bonusTile'));
       expect(hero, findsOneWidget);
       expect(find.byKey(const ValueKey('bonusHero')), findsNothing);
-      final todo = find.text(l.wkTodoTitle);
+      final todo = find.byKey(const ValueKey('todoTile'));
       expect(todo, findsOneWidget, reason: 'Ramesh has older jobs to rate');
+      expect(find.text(l.wkTodoTitle), findsOneWidget);
       expect(t.getTopLeft(card).dy, lessThan(t.getTopLeft(hero).dy));
-      expect(t.getTopLeft(hero).dy, lessThan(t.getTopLeft(todo).dy), reason: 'payment confirmation and bonus come before the rating to-do');
+      expect(t.getTopLeft(hero).dy, moreOrLessEquals(t.getTopLeft(todo).dy, epsilon: 1), reason: 'bonus and the rating to-do share one row');
+      expect(t.getTopLeft(hero).dx, lessThan(t.getTopLeft(todo).dx), reason: 'the bonus comes first');
       expect(_jobsBadge(t).isLabelVisible, isTrue);
       await done(t);
     });
