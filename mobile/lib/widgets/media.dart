@@ -134,12 +134,19 @@ class AudioHub {
 
 /// Big thumb-friendly player: play/pause, progress, duration, optional "Listen in <language>".
 class AudioPlayerCard extends StatefulWidget {
-  const AudioPlayerCard({super.key, required this.url, required this.durationSec, this.label, this.sizeKb, this.dark = false});
+  const AudioPlayerCard({super.key, required this.url, required this.durationSec, this.label, this.sizeKb, this.dark = false, this.compact = false, this.resolveUrl});
+
+  /// Where the voice note is. Empty with [resolveUrl]: asked for on the first tap (feed cards carry no audio URL - the
+  /// job detail hands out a signed one only when the access policy allows).
   final String url;
+  final Future<String?> Function()? resolveUrl;
   final int durationSec;
   final String? label;
   final int? sizeKb;
   final bool dark;
+
+  /// Feed cards: just a 48 dp round play / pause button (same tap-to-play, never auto-plays; the duration is in its label).
+  final bool compact;
   @override
   State<AudioPlayerCard> createState() => _AudioPlayerCardState();
 }
@@ -165,7 +172,12 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
           _failed = false;
         });
         // Fetched only on tap — never auto-plays, never wastes data in the feed.
-        final u = widget.url;
+        var u = widget.url;
+        if (u.isEmpty && widget.resolveUrl != null) {
+          u = (await widget.resolveUrl!()) ?? '';
+          if (!mounted) return;
+        }
+        if (u.isEmpty) throw StateError('no voice note');
         if (u.startsWith('asset:')) {
           await _p.setAsset(u.substring(6));
         } else if (u.startsWith('http')) {
@@ -207,8 +219,41 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
     super.dispose();
   }
 
+  Widget _compact(BuildContext context) => StreamBuilder<PlayerState>(
+        stream: _player?.playerStateStream,
+        builder: (ctx, st) {
+          final ps = st.data?.processingState;
+          final playing = st.data?.playing == true && ps != ProcessingState.completed;
+          final buffering = playing && (ps == ProcessingState.buffering || ps == ProcessingState.loading);
+          final l = L.of(ctx);
+          return Semantics(
+            button: true,
+            label: '${playing ? l.i2Pause : l.i2Play} · ${mmss(widget.durationSec)}',
+            excludeSemantics: true,
+            onTap: _toggle,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Material(
+                color: playing ? BC.brand : BC.brandSoft,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _toggle,
+                  child: (_loading || buffering)
+                      ? const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 2.5, color: BC.brandDark))
+                      : Icon(_failed ? Icons.refresh_rounded : (playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                          color: playing ? Colors.white : BC.brandDark, size: 26),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) return _compact(context);
     final dark = widget.dark;
     final fg = dark ? Colors.white : BC.ink;
     final sub = dark ? Colors.white70 : BC.inkSoft;

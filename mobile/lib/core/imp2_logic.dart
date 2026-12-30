@@ -14,14 +14,15 @@ const hideReasons = ['too_far', 'low_pay', 'not_my_work'];
 
 enum FeedWhen { any, today, tomorrow, week }
 
-enum FeedSort { best, nearest, pay, newest }
+/// Newest first is the default (and first in the sort sheet).
+enum FeedSort { newest, best, nearest, pay }
 
 /// The worker's job-feed chips: how far, urgent only, when, which trade, and the sort order.
 /// The server sends every job near the worker with `distance_km`, `urgent`, `scheduled_for`/`start_date`, `est_pay_inr` and
 /// `match_score` ("Best for you": nearness + urgency + fair pay + customer score); filtering and sorting happen here so the chips respond instantly
 /// (also offline, on the cached list) and the choice is remembered between launches.
 class FeedFilters {
-  const FeedFilters({this.maxKm, this.urgentOnly = false, this.when = FeedWhen.any, this.trade, this.sort = FeedSort.best});
+  const FeedFilters({this.maxKm, this.urgentOnly = false, this.when = FeedWhen.any, this.trade, this.sort = FeedSort.newest});
 
   /// null = any distance; the chips offer 3 and 10.
   final double? maxKm;
@@ -32,7 +33,10 @@ class FeedFilters {
   final String? trade;
   final FeedSort sort;
 
-  static const prefsKey = 'feed_filters_v1';
+  /// v2: the default order became "Newest" (owner request "feed"); a v1 choice is read once, its chips kept and its
+  /// order reset to Newest.
+  static const prefsKey = 'feed_filters_v2';
+  static const legacyPrefsKey = 'feed_filters_v1';
   static const distances = <double>[3, 10];
 
   /// True when at least one chip hides jobs (the sort order alone is not a filter).
@@ -54,14 +58,17 @@ class FeedFilters {
         urgentOnly: j['urgent'] == true,
         when: FeedWhen.values.firstWhere((e) => e.name == j['when'], orElse: () => FeedWhen.any),
         trade: j['trade'] as String?,
-        sort: FeedSort.values.firstWhere((e) => e.name == j['sort'], orElse: () => FeedSort.best),
+        sort: FeedSort.values.firstWhere((e) => e.name == j['sort'], orElse: () => FeedSort.newest),
       );
 
   static Future<FeedFilters> load() async {
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(prefsKey);
-      if (raw == null) return const FeedFilters();
-      return fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(prefsKey);
+      if (raw != null) return fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
+      final old = p.getString(legacyPrefsKey);
+      if (old == null) return const FeedFilters();
+      return fromJson((jsonDecode(old) as Map).cast<String, dynamic>()).withSort(FeedSort.newest);
     } catch (_) {
       return const FeedFilters();
     }

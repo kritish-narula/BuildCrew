@@ -3010,6 +3010,19 @@ class DemoApi implements Api {
       item('j8w1', 'helper', {'en': 'Two helpers needed for one day to shift furniture and clear old tiles and debris from the flat.',
         'hi': 'एक दिन के लिए दो हेल्पर चाहिए — फ़र्नीचर शिफ़्ट करना और पुरानी टाइलें व मलबा हटाना है।'}, 'en', photos: 2),
     ], schedDay: 2, schedHour: 16, slot: 'evening');
+    // Fresh mason jobs at different ages so the worker feed shows "NEW", newest first and "posted 5 min ago" (owner request "feed").
+    job('jn1', 'c1', 'Kothrud', 'open', const Duration(minutes: 5), [
+      item('jn1w1', 'mason', {'en': 'Bathroom wall tiles are cracked near the shower. Remove 12 tiles and fix new ones, about 20 sq ft.',
+        'hi': 'शावर के पास बाथरूम की दीवार की टाइलें टूटी हैं। 12 टाइलें निकालकर नई लगानी हैं, लगभग 20 वर्ग फ़ुट।'}, 'hi', withAudio: true, secs: 19, scene: 'tiles'),
+    ], schedDay: 0, schedHour: 17);
+    job('jn2', 'c3', 'Aundh', 'open', const Duration(hours: 3), [
+      item('jn2w1', 'mason', {'en': 'Build a small brick platform for the water tank on the terrace, 4 ft x 4 ft, 2 ft high.',
+        'hi': 'छत पर पानी की टंकी के लिए ईंटों का छोटा चबूतरा बनाना है, 4 x 4 फ़ुट, 2 फ़ुट ऊँचा।'}, 'en', scene: 'mason'),
+    ], schedDay: 1, schedHour: 9);
+    job('jn3', 'c1', 'Baner', 'open', const Duration(hours: 26), [
+      item('jn3w1', 'mason', {'en': 'Plaster patch work on two bedroom walls where old wiring was removed, about 30 sq ft.',
+        'hi': 'पुरानी वायरिंग हटाने के बाद दो बेडरूम की दीवारों पर प्लास्टर की मरम्मत, लगभग 30 वर्ग फ़ुट।'}, 'en', scene: 'damp_wall', photos: 1),
+    ], schedDay: 2, schedHour: 10);
     // Priya's finished plumber job with Imran (3 days ago, paid, rated): inside the 30-day warranty -> "Problem came back" + "Hire again".
     job('jw', 'c1', 'Kothrud', 'completed', const Duration(days: 5), [
       item('jww1', 'plumber', {'en': 'Kitchen sink tap leaking and the waste pipe under the sink drips. Replace the tap and fix the pipe joint.',

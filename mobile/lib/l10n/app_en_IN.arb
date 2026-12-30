@@ -28,7 +28,6 @@
   "quotePrice": "Rate bhejo",
   "kmAway": "{km} km door",
   "workCount": "{count, plural, =1{1 kaam} other{{count} kaam}}",
-  "alreadyQuoted": "Rate bhej diya",
   "audioBadgeHint": "Voice note · {kb} KB",
   "comingSoon": "Agle update mein aa raha hai",
   "comingSoonSub": "Ye screen Phase 2 mein aayegi. App apne aap update ho jayega.",
@@ -1424,5 +1423,14 @@
   "wk5BonusZero": "BuildCrew se har ghar ke kaam par {max} tak bonus kamayein",
   "wk5BonusPill": "+ {amount} tak bonus",
   "wk5BonusStrip": "Yeh kaam BuildCrew se karein: mahine ke ant mein {max} tak bonus",
-  "wk5PayBadge": "{n} paise pakke karne hain"
+  "wk5PayBadge": "{n} paise pakke karne hain",
+  "feedPerJob": "+{amount}/kaam",
+  "feedNewBadge": "NAYA",
+  "feedNewCount": "{n, plural, =1{1 naya kaam} other{{n} naye kaam}}",
+  "feedPriceSent": "Rate bheja {amount}",
+  "feedSeeFull": "Poori jaankari dekhein",
+  "feedMinPrice": "Kam se kam {amount}",
+  "feedBelowMin": "Yeh is kaam ki minimum wage se kam hai. Yahan se bhejne ke liye rate badhayein, ya poori jaankari kholein.",
+  "feedVoiceNote": "Awaaz {time}",
+  "feedJobSpeech": "{what}. {where}. {ago} daala gaya."
 }

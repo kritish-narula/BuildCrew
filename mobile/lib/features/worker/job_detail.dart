@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,7 +7,7 @@ import '../../core/speech.dart';
 import '../../core/api.dart';
 import '../../core/location.dart';
 import '../../core/app_state.dart';
-import '../../core/outbox.dart';
+import '../../core/feed_logic.dart';
 import '../../core/imp2_logic.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -24,6 +26,7 @@ import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
 import '../common/chat.dart';
 import '../onboarding/onboarding.dart' show nativeName;
+import 'quote_submit.dart';
 
 /// S5 — Work 1, Work 2… each with photos, translated text, a big audio player and a
 /// "Show text" toggle. Below: price with huge numerals + voice input. One action: send price.
@@ -43,7 +46,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   bool _prefilled = false; // pre-fill once (old quote or fair median), never again (or the field can't be cleared)
   bool _spoken = false; // auto-read the job summary once per open
 
-  static const _step = 50;
+  static const _step = quoteStep;
 
   @override
   void initState() {
@@ -64,16 +67,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     try {
       final j = await widget.state.api.workerJob(widget.jobId);
       if (!mounted) return;
-      final myBid = j['my_bid'] as Json?;
+      unawaited(SeenJobs.mark(widget.jobId)); // opened: the feed's "NEW" badge goes away
       if (!_prefilled && _price.text.isEmpty) {
         _prefilled = true;
-        if (myBid != null) {
-          _price.text = '${(myBid['price_inr'] as num).round()}';
-        } else if (j['kind'] != 'team' && j['fair_range'] is Map && (j['fair_range'] as Map)['median'] is num) {
-          // Start from the fair median (rounded to ₹50) so the worker only nudges it up or down.
-          final m = ((j['fair_range'] as Map)['median'] as num).toDouble();
-          _price.text = '${(m / _step).round() * _step}';
-        }
+        // His earlier quote, else the fair median rounded to ₹50, so the worker only nudges it up or down.
+        final start = suggestedQuote(j);
+        if (start != null) _price.text = '$start';
       }
       setState(() {
         _job = j;
@@ -126,26 +125,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   }
 
   Future<void> _send() async {
-    final l = L.of(context);
     final amt = _amount;
-    if (_sending || amt == null || amt < 100) return;
+    if (_sending || amt == null || amt < minQuoteInr) return;
     setState(() => _sending = true);
     try {
-      final sent = await Outbox.instance.bid(widget.jobId, amt);
-      if (!mounted) return;
-      HapticFeedback.mediumImpact();
-      await showDialog<void>(
-        context: context,
-        builder: (c) => AlertDialog(
-          icon: Icon(sent ? Icons.check_circle_rounded : Icons.cloud_upload_rounded, color: sent ? BC.money : BC.pending, size: 64),
-          title: Text(sent ? l.bidSent(inr(amt)) : l.bidSavedOffline, textAlign: TextAlign.center),
-          content: Text(sent ? l.bidSentSub : l.bidSavedOfflineSub, textAlign: TextAlign.center),
-          actions: [PrimaryButton(onPressed: () => Navigator.pop(c), label: l.ok)],
-        ),
-      );
-      if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      if (mounted) showError(context, e);
+      // the same path as the feed's quick "Send price" sheet (validation, offline queue, confirmation, errors)
+      final ok = await submitQuote(context, widget.jobId, amt);
+      if (ok && mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _sending = false);
     }

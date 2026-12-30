@@ -110,8 +110,13 @@ void main() {
     ];
     List<String> ids(FeedFilters f) => f.apply(jobs, now: now).map((j) => j['id'] as String).toList();
 
-    test('no chips: everything, "Best for you" (urgent first, then score)', () {
+    test('no chips: everything, newest first (urgent stays first)', () {
+      expect(const FeedFilters().sort, FeedSort.newest);
       expect(ids(const FeedFilters()), ['hot', 'mid', 'near', 'far', 'nolocation']);
+    });
+
+    test('"Best for you": urgent first, then score', () {
+      expect(ids(const FeedFilters(sort: FeedSort.best)), ['hot', 'mid', 'near', 'far', 'nolocation']);
     });
 
     test('Near me: within 3 km / within 10 km / any; a job with no distance is kept', () {

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../common/notifications.dart';
+import '../../core/ai_summary.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
+import '../../core/feed_logic.dart';
 import '../../core/imp2_logic.dart';
 import '../../core/location.dart';
 import '../../core/outbox.dart';
@@ -10,7 +14,6 @@ import '../../core/poller.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
-import '../../widgets/ai_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/feat1_widgets.dart';
@@ -30,6 +33,7 @@ import 'balance_flow.dart';
 import 'growth_ui.dart';
 import 'job_detail.dart';
 import 'kyc_screens.dart';
+import 'quick_quote.dart';
 
 /// Worker home — exactly four tabs, no hamburger, no nesting (design rule #2).
 /// Every screen answers: "what do I do next to earn money?"
@@ -310,6 +314,9 @@ class _JobsTabState extends State<JobsTab> {
     FeedFilters.load().then((f) {
       if (mounted) setState(() => _filters = f);
     });
+    SeenJobs.load().then((_) {
+      if (mounted) setState(() {}); // the "NEW" badges now know what was already opened
+    });
     state.api.workerProfile().then((p) {
       if (mounted) setState(() => _myTrades = ((p['trades'] as List?) ?? const []).cast<String>());
     }).catchError((Object _) {});
@@ -318,6 +325,39 @@ class _JobsTabState extends State<JobsTab> {
   void _setFilters(FeedFilters f) {
     setState(() => _filters = f);
     f.save();
+  }
+
+  Future<void> _openJob(Json j, Future<void> Function() reload) async {
+    tapFeedback();
+    final id = j['id'] as String;
+    unawaited(SeenJobs.mark(id)); // in memory at once, saved in the background
+    setState(() {}); // the NEW badge goes as soon as the job is opened
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JobDetailScreen(state: state, jobId: id)));
+    await reload();
+  }
+
+  /// The first voice note of a job, from the job detail (signed URL, only when the media policy allows it).
+  Future<String?> _voiceUrl(String id) async {
+    try {
+      final d = await state.api.workerJob(id);
+      for (final it in ((d['work_items'] as List?) ?? const []).whereType<Map>()) {
+        final a = it['audio'];
+        if (a is Map && a['url'] is String && (a['url'] as String).isNotEmpty) return a['url'] as String;
+      }
+    } catch (_) {/* offline: the button shows retry */}
+    return null;
+  }
+
+  /// Orange "Send price" on a card: the quick sheet for a single-card homeowner job, the full job screen otherwise.
+  Future<void> _quickQuote(Json j, Future<void> Function() reload) async {
+    if (needsFullDetail(j)) return _openJob(j, reload);
+    tapFeedback();
+    unawaited(SeenJobs.mark(j['id'] as String));
+    setState(() {});
+    final r = await showQuickQuoteSheet(context, state, j);
+    if (!mounted) return;
+    if (r == QuickQuoteResult.openFull) return _openJob(j, reload);
+    await reload();
   }
 
   @override
@@ -330,7 +370,9 @@ class _JobsTabState extends State<JobsTab> {
       builder: (ctx, data, reload) {
         final (feed, work, saved) = data;
         final sp = _Split(feed, work, saved);
-        final jobs = _filters.apply(sp.jobs);
+        // the chips' order (newest first by default), then the jobs he already quoted sink to the bottom
+        final jobs = quotedLast(_filters.apply(sp.jobs));
+        final fresh = jobs.where((j) => isNewJob(j)).length;
         _reportPay(sp.payDue.length);
 
         Future<void> openTodo() async {
@@ -350,8 +392,8 @@ class _JobsTabState extends State<JobsTab> {
             ),
             const SizedBox(height: 12),
           ],
-          // 0b) the month's visit bonus: big and green, so working through BuildCrew pays visibly
-          BonusHero(bonus: _bonus, onTap: _openBonus),
+          // 0b) the month's visit bonus: one compact green line (the big card is on the Earnings tab)
+          BonusLine(bonus: _bonus, onTap: _openBonus),
           const SizedBox(height: 12),
           if (LocationService.last == null) ...[
             InfoBanner(
@@ -395,22 +437,32 @@ class _JobsTabState extends State<JobsTab> {
           ],
           // 3) new jobs immediately
           Padding(
-            padding: const EdgeInsets.fromLTRB(2, 4, 0, 10),
+            padding: const EdgeInsets.fromLTRB(2, 0, 0, 6),
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(l.jobsNear, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.headlineSmall),
-                  Text(l.jobsNearSub(jobs.length), maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.subtle),
+                  Text(l.jobsNear, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleLarge),
+                  Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text(l.jobsNearSub(jobs.length), maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.subtle),
+                    if (fresh > 0)
+                      Container(
+                        key: const ValueKey('newJobsCount'),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: BC.info, borderRadius: BorderRadius.circular(999)),
+                        child: Text(l.feedNewCount(fresh), maxLines: 1,
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, height: 1.3)),
+                      ),
+                  ]),
                 ]),
               ),
               const SizedBox(width: 4),
               NotificationBell(state: state),
               ChatInboxButton(state: state),
-              ReadButton(text: '${l.jobsNear}. ${l.jobsNearSub(jobs.length)}', lang: lang),
+              ReadButton(text: '${l.jobsNear}. ${l.jobsNearSub(jobs.length)}${fresh > 0 ? '. ${l.feedNewCount(fresh)}' : ''}', lang: lang),
             ]),
           ),
           FeedFilterBar(filters: _filters, onChanged: _setFilters, trades: _myTrades, lang: lang),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           if (jobs.isEmpty && sp.jobs.isNotEmpty && _filters.active)
             // The chips hid everything: say so and offer the way out.
             EmptyState(
@@ -427,11 +479,10 @@ class _JobsTabState extends State<JobsTab> {
                 key: ValueKey('job-${j['id']}'),
                 job: j,
                 lang: lang,
-                onTap: () async {
-                  tapFeedback();
-                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JobDetailScreen(state: state, jobId: j['id'] as String)));
-                  await reload();
-                },
+                isNew: isNewJob(j),
+                onTap: () => _openJob(j, reload),
+                onQuote: () => _quickQuote(j, reload),
+                voiceUrl: j['audio'] == null ? null : () => _voiceUrl(j['id'] as String),
                 saved: j['saved'] == true,
                 onSave: () async {
                   await toggleSaveJob(context, state, j['id'] as String, saved: j['saved'] == true);
@@ -441,7 +492,7 @@ class _JobsTabState extends State<JobsTab> {
                   if (await hideJobWithUndo(context, state, j['id'] as String)) await reload();
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
             ],
         ]);
       },
@@ -641,15 +692,44 @@ class ActiveWorkCard extends StatelessWidget {
   }
 }
 
+/// Compact feed card (owner request "feed": 3-4 jobs on a 360x800 phone, new jobs easy to spot, quote fast).
+/// Left: one small photo (tap = all photos full screen). Right: NEW / Urgent / trade / bonus chips, the one-line job
+/// summary, "Kothrud · 1.2 km · 12 min ago" and the time wanted. Bottom row: a big orange "Send price" (or "Price sent
+/// ₹X"), the voice note (or read-aloud) and Save / Not interested as 48 dp icon buttons.
 class JobCard extends StatelessWidget {
-  const JobCard({super.key, required this.job, required this.onTap, this.workerName = '', this.onDecline, this.lang = 'hi', this.onSave, this.onHide, this.saved = false});
+  const JobCard({
+    super.key,
+    required this.job,
+    required this.onTap,
+    this.workerName = '',
+    this.onDecline,
+    this.lang = 'hi',
+    this.onSave,
+    this.onHide,
+    this.saved = false,
+    this.isNew = false,
+    this.onQuote,
+    this.voiceUrl,
+  });
   final Json job;
 
-  /// "Save for later" / "Not interested" under the main button (not shown on direct requests: those are declined instead).
+  /// "Save for later" / "Not interested" icon buttons (not shown on direct requests: those are declined instead).
   final VoidCallback? onSave, onHide;
   final bool saved;
   final String lang;
+
+  /// Opens the full job screen.
   final VoidCallback onTap;
+
+  /// The orange "Send price" button (the feed opens the quick sheet); null = it opens [onTap].
+  final VoidCallback? onQuote;
+
+  /// Posted in the last 24 h and not opened yet: bright "NEW" badge.
+  final bool isNew;
+
+  /// Finds the customer's voice note when its play button is first tapped (the feed carries no audio URL: the job
+  /// detail hands out a signed one when the access policy allows). Null = the card offers read-aloud instead.
+  final Future<String?> Function()? voiceUrl;
 
   /// Direct request ("hire again"): the worker's first name for the greeting, and a Decline action.
   final String workerName;
@@ -658,128 +738,187 @@ class JobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final thumbs = (job['thumbnails'] as List).cast<String>();
+    final id = '${job['id']}';
+    final thumbs = ((job['thumbnails'] as List?) ?? const []).cast<String>();
     final audio = job['audio'] as Map?;
-    final trades = [for (final t in job['trades'] as List) (t as Map)['code'] as String];
+    final trades = [for (final t in (job['trades'] as List?) ?? const []) t is Map ? '${t['code']}' : '$t'];
     final dist = job['distance_km'] as num?;
-    final where = '${job['locality']}${dist != null ? ' · ${l.kmAway(dist.toStringAsFixed(1))}' : ''}';
+    final posted = DateTime.tryParse('${job['posted_at'] ?? ''}');
+    final ago = posted == null ? '' : timeAgo(l, posted.toLocal());
+    final where = '${job['locality'] ?? ''}${dist != null ? ' · ${l.kmAway(dist.toStringAsFixed(1))}' : ''}';
     final direct = (job['direct'] as Map?)?.cast<String, dynamic>();
     final urgent = job['urgent'] == true; // pinned at the top of the feed by the server
+    final team = job['kind'] == 'team';
+    final ai = job['ai'] is Map ? (job['ai'] as Map).cast<String, dynamic>() : null;
+    final aiText = ai == null ? '' : AiSummary.textFor(ai, lang).trim();
+    final count = (job['work_count'] as num?)?.toInt();
+    final title = aiText.isNotEmpty ? aiText : trades.map((t) => tradeLabel(l, t)).join(', ');
+    final bonus = team ? 0 : ((job['visit_bonus_inr'] as num?) ?? maxBonusInr());
+    final speech = l.feedJobSpeech(title, where, ago);
+    final audioUrl = (audio?['url'] as String?) ?? '';
+    final audioSecs = ((audio?['duration_sec'] ?? audio?['total_seconds']) as num?)?.toInt() ?? 0;
+    final hasVoice = audio != null && (audioUrl.isNotEmpty || voiceUrl != null);
+
+    final thumb = ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: 64,
+        height: 64,
+        child: thumbs.isEmpty
+            ? Container(color: BC.closedSoft, alignment: Alignment.center, child: Icon(TradeStyle.of(trades.isEmpty ? '' : trades.first).icon, size: 30, color: kInkMuted))
+            : AppImage(thumbs.first, width: 64, height: 64),
+      ),
+    );
+
+    final action = ListenableBuilder(
+      listenable: Outbox.instance,
+      builder: (ctx, _) {
+        if (Outbox.instance.hasPendingFor('bid', id)) {
+          return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StatusPill(label: l.bidSavedOffline, color: BC.pendingInk, bg: BC.pendingSoft, icon: Icons.cloud_upload_outlined));
+        }
+        if (job['already_bid'] == true) {
+          return Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StatusPill(
+                key: ValueKey('priceSent-$id'),
+                label: l.feedPriceSent(inr(job['my_price_inr'] as num?)),
+                color: BC.pendingInk,
+                bg: BC.pendingSoft,
+                icon: Icons.check_circle_outline_rounded),
+          );
+        }
+        return PrimaryButton(
+          key: ValueKey('quickQuote-$id'),
+          onPressed: onQuote ?? onTap,
+          icon: team ? Icons.group_add_rounded : Icons.currency_rupee_rounded,
+          label: team ? l.teamSeeAndJoin : l.quotePrice,
+        );
+      },
+    );
+    final icons = <Widget>[
+      // the customer's voice note (tap to play, never auto-plays); without one, the card is read aloud
+      if (hasVoice)
+        AudioPlayerCard(key: ValueKey('jobVoice-$id'), url: audioUrl, durationSec: audioSecs, compact: true, resolveUrl: voiceUrl)
+      else
+        ReadButton(text: speech, lang: lang, size: 40),
+      if (direct == null && onSave != null)
+        IconButton(
+          key: const ValueKey('markSave'),
+          tooltip: saved ? l.i2RemoveSaved : l.i2SaveLater,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () {
+            tapFeedback();
+            onSave!();
+          },
+          icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: saved ? BC.brandDark : kInkMuted),
+        ),
+      if (direct == null && onHide != null)
+        IconButton(
+          key: const ValueKey('markHide'),
+          tooltip: l.i2NotInterested,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () {
+            tapFeedback();
+            onHide!();
+          },
+          icon: const Icon(Icons.visibility_off_outlined, color: kInkMuted),
+        ),
+    ];
+
     return AppCard(
-      padding: EdgeInsets.zero,
+      key: ValueKey('jobCard-$id'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
       shadow: true,
       color: direct != null ? BC.brandSoft : BC.card,
-      borderColor: direct != null ? BC.brand : (urgent ? BC.danger : BC.line),
+      borderColor: direct != null ? BC.brand : (urgent ? BC.danger : (isNew ? BC.info : BC.line)),
       onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (direct != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(BC.pad, 12, BC.pad, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (direct != null) ...[
+          Align(alignment: AlignmentDirectional.centerStart, child: StatusPill(label: l.directBadge, color: Colors.white, bg: BC.brand, icon: Icons.favorite_rounded)),
+          const SizedBox(height: 6),
+          Text(l.directWantsYou(workerName, '${direct['customer_name'] ?? ''}'), maxLines: 3, overflow: TextOverflow.ellipsis, style: context.tt.titleMedium),
+          if (_directLeft(l, direct['until'] as String?).isNotEmpty) Text(_directLeft(l, direct['until'] as String?), style: BC.caption),
+          const SizedBox(height: 8),
+        ],
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (thumbs.isEmpty)
+            ExcludeSemantics(child: thumb)
+          else
+            Semantics(
+              button: true,
+              label: l.i2OpenPhoto(1, thumbs.length),
+              excludeSemantics: true,
+              onTap: () => _openPhotos(context, thumbs),
+              child: GestureDetector(key: ValueKey('jobThumb-$id'), onTap: () => _openPhotos(context, thumbs), child: thumb),
+            ),
+          const SizedBox(width: 10),
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              StatusPill(label: l.directBadge, color: Colors.white, bg: BC.brand, icon: Icons.favorite_rounded),
-              const SizedBox(height: 8),
-              Text(l.directWantsYou(workerName, '${direct['customer_name'] ?? ''}'), maxLines: 3, overflow: TextOverflow.ellipsis, style: context.tt.titleMedium),
-              Text(_directLeft(l, direct['until'] as String?), style: BC.caption),
+              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (isNew) NewBadge(key: ValueKey('newBadge-$id')),
+                if (urgent) const UrgentBadge(),
+                for (final t in trades) TradeChip(t),
+                // homeowner (single) job: the visit bonus, before he even quotes
+                if (bonus > 0) BonusPill(amount: bonus),
+              ]),
+              const SizedBox(height: 4),
+              Text(title, key: ValueKey('jobTitle-$id'), maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: context.tt.titleSmall!.copyWith(fontWeight: FontWeight.w700, height: 1.3)),
+              const SizedBox(height: 2),
+              Text([where, if (ago.isNotEmpty) ago, if (count != null && count > 1) l.workCount(count)].join(' · '),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.caption.copyWith(color: kInkMuted)),
+              if (job['scheduled_for'] != null) ...[
+                const SizedBox(height: 2),
+                ScheduleLine(iso: job['scheduled_for'] as String?, slot: job['time_slot'] as String?),
+              ],
             ]),
           ),
-        // Photo strip — what the work looks like, before any words.
-        SizedBox(
-          height: 112,
-          child: thumbs.isEmpty
-              ? Container(color: BC.closedSoft, alignment: Alignment.center, child: Icon(TradeStyle.of(trades.isEmpty ? '' : trades.first).icon, size: 40, color: kInkMuted))
-              : Row(children: [
-                  for (final (i, url) in thumbs.take(3).indexed) ...[
-                    if (i > 0) const SizedBox(width: 2),
-                    Expanded(child: AppImage(url, height: 112)),
-                  ],
-                ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(BC.pad, 14, BC.pad, BC.pad),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (urgent) ...[const UrgentBadge(), const SizedBox(height: 10)],
-            Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              for (final t in trades) TradeChip(t),
-              // homeowner (single) job: the visit bonus, before he even quotes
-              if (job['kind'] != 'team' && ((job['visit_bonus_inr'] as num?) ?? maxBonusInr()) > 0)
-                BonusPill(amount: (job['visit_bonus_inr'] as num?) ?? maxBonusInr()),
-              // Audio badge: a voice note exists + its data cost. Never auto-plays in the feed.
-              if (audio != null)
-                StatusPill(
-                    label: '${mmss((audio['total_seconds'] as num).toInt())} · ${audio['total_kb']} KB',
-                    color: BC.brandDark, bg: BC.brandSoft, icon: Icons.volume_up_rounded),
-            ]),
-            if (job['kind'] == 'team') ...[
-              const SizedBox(height: 10),
-              TeamNeedsBanner(team: job['team'] as Map?),
-            ],
-            // "Cash payment" (contractor pays wages himself) / "Pays digitally ✓" / "Insured job 🛡"
-            if (MoneyTags.any(job)) ...[const SizedBox(height: 10), MoneyTags.of(job)],
-            const SizedBox(height: 12),
-            Row(children: [
-              const Icon(Icons.place_rounded, size: 18, color: kInkMuted),
-              const SizedBox(width: 6),
-              Expanded(child: Text(where, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall)),
-              ReadButton(
-                  text: '${trades.map((t) => tradeLabel(l, t)).join(', ')}. $where. ${job['work_count'] == null ? '' : l.workCount(job['work_count'] as int)}',
-                  lang: lang),
-            ]),
-            if (job['ai'] is Map) ...[
-              const SizedBox(height: 10),
-              AiCardSummary(ai: (job['ai'] as Map).cast<String, dynamic>(), uiLang: lang),
-            ],
-            if (job['scheduled_for'] != null) ...[
-              const SizedBox(height: 4),
-              ScheduleLine(iso: job['scheduled_for'] as String?, slot: job['time_slot'] as String?),
-            ],
-            if (job['customer_summary'] is Map) ...[
-              const SizedBox(height: 8),
-              CustomerChip(summary: (job['customer_summary'] as Map).cast<String, dynamic>(), compact: true),
-              const SizedBox(height: 4),
-            ],
-            const SizedBox(height: 4),
-            Row(children: [
-              const Icon(Icons.schedule_rounded, size: 18, color: kInkMuted),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(timeAgo(l, DateTime.parse(job['posted_at'] as String)), maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.subtle),
-              ),
-              const SizedBox(width: 8),
-              Flexible(child: Text(l.workCount(job['work_count'] as int), maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.subtle)),
-            ]),
-            const SizedBox(height: 14),
-            ListenableBuilder(
-              listenable: Outbox.instance,
-              builder: (ctx, _) {
-                if (Outbox.instance.hasPendingFor('bid', job['id'] as String)) {
-                  return StatusPill(label: l.bidSavedOffline, color: BC.pendingInk, bg: BC.pendingSoft, icon: Icons.cloud_upload_outlined);
-                }
-                if (job['already_bid'] == true) {
-                  return StatusPill(label: '${l.alreadyQuoted} · ${inr(job['my_price_inr'] as num?)}', color: BC.pendingInk,
-                      bg: BC.pendingSoft, icon: Icons.hourglass_top_rounded);
-                }
-                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  PrimaryButton(
-                      big: true,
-                      onPressed: onTap,
-                      icon: job['kind'] == 'team' ? Icons.group_add_rounded : Icons.currency_rupee_rounded,
-                      label: job['kind'] == 'team' ? l.teamSeeAndJoin : l.quotePrice),
-                  if (direct != null && onDecline != null) ...[
-                    const SizedBox(height: 8),
-                    SecondaryButton(label: l.directDecline, icon: Icons.close_rounded, onPressed: onDecline),
-                  ],
-                  if (direct == null && onSave != null) ...[
-                    const SizedBox(height: 4),
-                    JobMarkActions(saved: saved, onSave: onSave!, onHide: onHide),
-                  ],
-                ]);
-              },
-            ),
-          ]),
-        ),
+        ]),
+        if (team) ...[
+          const SizedBox(height: 8),
+          TeamNeedsBanner(team: job['team'] as Map?, max: 2),
+        ],
+        // "Cash payment" (contractor pays wages himself) / "Pays digitally ✓" / "Insured job 🛡"
+        if (MoneyTags.any(job)) ...[const SizedBox(height: 6), MoneyTags.of(job)],
+        const SizedBox(height: 8),
+        if (bigText(context, 1.2)) ...[
+          // large system font: the action gets the full width, the small buttons sit on their own row
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: icons),
+          action,
+        ] else
+          Row(children: [Expanded(child: action), const SizedBox(width: 4), ...icons]),
+        if (direct != null && onDecline != null && job['already_bid'] != true) ...[
+          const SizedBox(height: 8),
+          SecondaryButton(label: l.directDecline, icon: Icons.close_rounded, onPressed: onDecline),
+        ],
       ]),
     );
   }
+
+  static void _openPhotos(BuildContext context, List<String> photos) {
+    tapFeedback();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+        body: SafeArea(child: Center(child: PhotoGallery(photos: photos, height: 420))),
+      ),
+    ));
+  }
+}
+
+/// Bright blue "NEW" badge on jobs posted in the last 24 h that the worker has not opened yet.
+class NewBadge extends StatelessWidget {
+  const NewBadge({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: BC.info, borderRadius: BorderRadius.circular(6)),
+        child: Text(L.of(context).feedNewBadge, maxLines: 1,
+            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.6, height: 1.2)),
+      );
 }
 
 String _directLeft(L l, String? until) {

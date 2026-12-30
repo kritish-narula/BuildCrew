@@ -63,7 +63,6 @@
       }
     }
   },
-  "alreadyQuoted": "Quoted",
   "audioBadgeHint": "Voice note · {kb} KB",
   "@audioBadgeHint": {
     "placeholders": {
@@ -4561,6 +4560,66 @@
   "@wk5PayBadge": {
     "placeholders": {
       "n": {
+        "type": "String"
+      }
+    }
+  },
+  "feedPerJob": "+{amount}/job",
+  "@feedPerJob": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "feedNewBadge": "NEW",
+  "@feedNewBadge": {},
+  "feedNewCount": "{n, plural, =1{1 new job} other{{n} new jobs}}",
+  "@feedNewCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "feedPriceSent": "Price sent {amount}",
+  "@feedPriceSent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "feedSeeFull": "See full details",
+  "@feedSeeFull": {},
+  "feedMinPrice": "Minimum {amount}",
+  "@feedMinPrice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "feedBelowMin": "This is below the minimum wage for this work. Raise your price to send it here, or open the full details.",
+  "@feedBelowMin": {},
+  "feedVoiceNote": "Voice note {time}",
+  "@feedVoiceNote": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "feedJobSpeech": "{what}. {where}. Posted {ago}.",
+  "@feedJobSpeech": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "where": {
+        "type": "String"
+      },
+      "ago": {
         "type": "String"
       }
     }

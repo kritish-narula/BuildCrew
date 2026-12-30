@@ -237,6 +237,81 @@ class BonusHero extends StatelessWidget {
   }
 }
 
+/// Worker home (Jobs tab): ONE compact green line — gift icon, "Your bonus this month" and the amount on the right
+/// ("+₹56"; "+₹20/job" while the month is still at ₹0, so it stays motivating). Nothing else; tap = the Earnings tab,
+/// where the big [BonusHero] explains it. [bonus] = earnings `visit_bonus` (null = not loaded yet).
+class BonusLine extends StatelessWidget {
+  const BonusLine({super.key, required this.bonus, this.onTap});
+  final Json? bonus;
+  final VoidCallback? onTap;
+
+  /// The right-hand value: "+₹56", or "+₹20/job" at ₹0.
+  static String valueText(L l, Json? bonus) {
+    final amount = (bonus?['this_month_inr'] as num?) ?? 0;
+    return amount <= 0 ? l.feedPerJob(inr(maxBonusInr(bonus))) : '+${inr(amount)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final value = valueText(l, bonus);
+    const white = Colors.white;
+    return Semantics(
+      key: const ValueKey('bonusLine'),
+      button: onTap != null,
+      label: '${l.wk5BonusHeroTitle}: $value',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(BC.r),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [BC.money, bonusGreenDark]),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 64),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                child: Row(children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+                    child: const Icon(Icons.card_giftcard_rounded, color: white, size: 24),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 3,
+                    child: Text(l.wk5BonusHeroTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: context.tt.titleMedium!.copyWith(color: white, fontWeight: FontWeight.w800, height: 1.2)),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 2,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(value, key: const ValueKey('bonusLineAmount'), maxLines: 1,
+                            style: context.tt.headlineMedium!.copyWith(color: white, fontSize: 28, fontWeight: FontWeight.w900, height: 1.1, fontFeatures: BC.tabular)),
+                      ),
+                    ),
+                  ),
+                  if (onTap != null) const Icon(Icons.chevron_right_rounded, color: white, size: 26),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The amount, counting up once from ₹0 (≈0.9 s, then it stays still). Later changes animate to the new value once.
 class _CountUp extends StatefulWidget {
   const _CountUp({super.key, required this.value, required this.style});

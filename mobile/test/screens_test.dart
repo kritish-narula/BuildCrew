@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:buildcrew/core/demo_api.dart';
 import 'package:buildcrew/core/imp2_logic.dart';
+import 'package:buildcrew/core/feed_logic.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -905,6 +906,21 @@ List<_Screen> _feat2Screens() => [
       _Screen('f2_browse_free_chips', _priya, () => BrowseWorkersScreen(state: state)),
     ];
 
+// ------------------------------------------------------------------ feed: compact bonus line + compact job cards (NEW, newest first) + quick Send price
+Future<void> _feedPrepare() async {
+  await const FeedFilters().save(); // default order (newest first), no chips
+  await SeenJobs.clear(); // every recent job shows its NEW badge
+}
+
+/// The orange "Send price" on jn1 (seed: the newest demo job, one work card -> the quick sheet).
+Finder _quickQuoteJn1() => find.byKey(const ValueKey('quickQuote-jn1'));
+
+List<_Screen> _feedScreens() => [
+      _Screen('feed_worker_home', _ramesh, () => WorkerShell(state: state), prepare: _feedPrepare, scrollBottom: true),
+      _Screen('feed_quick_quote_sheet', _ramesh, () => WorkerShell(state: state), prepare: _feedPrepare,
+          act: (t) => _tapScrolled(t, _quickQuoteJn1()), scrollBottom: true),
+    ];
+
 // ------------------------------------------------------------------ imp2: feed filters, hide / undo, saved jobs, earnings insights, walkthrough
 Future<void> _nextSlides(WidgetTester t, int n) async {
   for (var i = 0; i < n; i++) {
@@ -1061,6 +1077,24 @@ void main() {
   testWidgets('wk5 screens at 1.5x: en 320x640', (t) async {
     await _runScreens(t, _wk5Screens(), 'en', 320, 640, 3, textScale: 1.5);
   }, timeout: const Timeout(Duration(minutes: 6)));
+
+  // ---- feed: worker home with the compact bonus line + compact feed (NEW badges, newest first), quick Send price sheet
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('feed screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _feedScreens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 5)));
+    }
+    testWidgets('feed screens at 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _feedScreens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+  }
+  testWidgets('feed screens at 1.5x: en 360x800', (t) async {
+    await _runScreens(t, _feedScreens(), 'en', 360, 800, 2, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 5)));
+  testWidgets('feed screens at 1.5x: en 320x640', (t) async {
+    await _runScreens(t, _feedScreens(), 'en', 320, 640, 3, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 
   // ---- availability calendar, invite & earn, GST bills
   for (final lang in const ['en', 'hi']) {

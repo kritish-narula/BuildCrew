@@ -283,7 +283,7 @@ void main() {
       await _settle(t, ms);
     }
 
-    testWidgets('the payment card is at the top, above the bonus banner and the rating to-do; the Jobs tab shows a badge', (t) async {
+    testWidgets('the payment card is at the top, above the compact bonus line and the rating to-do; the Jobs tab shows a badge', (t) async {
       bigScreen(t);
       await fresh(t);
       await shell(t);
@@ -293,8 +293,10 @@ void main() {
       expect(find.text(l.wk5PayCardMarked('Priya', inr(900), l.p3MethodUpi)), findsOneWidget);
       expect(find.byKey(const ValueKey('paisaMila-ap')), findsOneWidget);
       expect(find.byKey(const ValueKey('nahiMila-ap')), findsOneWidget);
-      final hero = find.byKey(const ValueKey('bonusHero'));
+      // feed request: one compact green line on the home (the big bonus card is on the Earnings tab)
+      final hero = find.byKey(const ValueKey('bonusLine'));
       expect(hero, findsOneWidget);
+      expect(find.byKey(const ValueKey('bonusHero')), findsNothing);
       final todo = find.text(l.wkTodoTitle);
       expect(todo, findsOneWidget, reason: 'Ramesh has older jobs to rate');
       expect(t.getTopLeft(card).dy, lessThan(t.getTopLeft(hero).dy));

@@ -1,0 +1,67 @@
+{
+  "feedPerJob": {
+    "en": "+{amount}/job",
+    "hi": "+{amount}/काम",
+    "hinglish": "+{amount}/kaam",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "feedNewBadge": {
+    "en": "NEW",
+    "hi": "नया",
+    "hinglish": "NAYA"
+  },
+  "feedNewCount": {
+    "en": "{n, plural, =1{1 new job} other{{n} new jobs}}",
+    "hi": "{n, plural, =1{1 नया काम} other{{n} नए काम}}",
+    "hinglish": "{n, plural, =1{1 naya kaam} other{{n} naye kaam}}",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "feedPriceSent": {
+    "en": "Price sent {amount}",
+    "hi": "दाम भेजा {amount}",
+    "hinglish": "Rate bheja {amount}",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "feedSeeFull": {
+    "en": "See full details",
+    "hi": "पूरी जानकारी देखें",
+    "hinglish": "Poori jaankari dekhein"
+  },
+  "feedMinPrice": {
+    "en": "Minimum {amount}",
+    "hi": "कम से कम {amount}",
+    "hinglish": "Kam se kam {amount}",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "feedBelowMin": {
+    "en": "This is below the minimum wage for this work. Raise your price to send it here, or open the full details.",
+    "hi": "यह इस काम की न्यूनतम मज़दूरी से कम है। यहाँ से भेजने के लिए दाम बढ़ाएँ, या पूरी जानकारी खोलें।",
+    "hinglish": "Yeh is kaam ki minimum wage se kam hai. Yahan se bhejne ke liye rate badhayein, ya poori jaankari kholein."
+  },
+  "feedVoiceNote": {
+    "en": "Voice note {time}",
+    "hi": "आवाज़ {time}",
+    "hinglish": "Awaaz {time}",
+    "placeholders": {
+      "time": "String"
+    }
+  },
+  "feedJobSpeech": {
+    "en": "{what}. {where}. Posted {ago}.",
+    "hi": "{what}। {where}। {ago} डाला गया।",
+    "hinglish": "{what}. {where}. {ago} daala gaya.",
+    "placeholders": {
+      "what": "String",
+      "where": "String",
+      "ago": "String"
+    }
+  }
+}

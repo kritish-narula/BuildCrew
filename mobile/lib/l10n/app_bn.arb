@@ -28,7 +28,6 @@
   "quotePrice": "Send price",
   "kmAway": "{km} km",
   "workCount": "{count, plural, =1{1 task} other{{count} tasks}}",
-  "alreadyQuoted": "Quoted",
   "audioBadgeHint": "Voice note · {kb} KB",
   "comingSoon": "Coming in the next update",
   "comingSoonSub": "This screen arrives in Phase 2. Your app will update itself.",
@@ -1424,5 +1423,14 @@
   "wk5BonusZero": "Earn up to {max} bonus on every home job through BuildCrew",
   "wk5BonusPill": "+ up to {amount} bonus",
   "wk5BonusStrip": "Do this job on BuildCrew: bonus up to {max} at month end",
-  "wk5PayBadge": "{n} payments to confirm"
+  "wk5PayBadge": "{n} payments to confirm",
+  "feedPerJob": "+{amount}/job",
+  "feedNewBadge": "NEW",
+  "feedNewCount": "{n, plural, =1{1 new job} other{{n} new jobs}}",
+  "feedPriceSent": "Price sent {amount}",
+  "feedSeeFull": "See full details",
+  "feedMinPrice": "Minimum {amount}",
+  "feedBelowMin": "This is below the minimum wage for this work. Raise your price to send it here, or open the full details.",
+  "feedVoiceNote": "Voice note {time}",
+  "feedJobSpeech": "{what}. {where}. Posted {ago}."
 }

@@ -28,7 +28,6 @@
   "quotePrice": "दाम भेजें",
   "kmAway": "{km} कि.मी.",
   "workCount": "{count, plural, =1{1 काम} other{{count} काम}}",
-  "alreadyQuoted": "दाम भेजा",
   "audioBadgeHint": "आवाज़ संदेश · {kb} KB",
   "comingSoon": "अगले अपडेट में आ रहा है",
   "comingSoonSub": "यह स्क्रीन अगले चरण में आएगी। ऐप खुद अपडेट हो जाएगा।",
@@ -1424,5 +1423,14 @@
   "wk5BonusZero": "BuildCrew से हर घर के काम पर {max} तक बोनस कमाएँ",
   "wk5BonusPill": "+ {amount} तक बोनस",
   "wk5BonusStrip": "यह काम BuildCrew से करें: महीने के अंत में {max} तक बोनस",
-  "wk5PayBadge": "{n} पैसे पक्के करने हैं"
+  "wk5PayBadge": "{n} पैसे पक्के करने हैं",
+  "feedPerJob": "+{amount}/काम",
+  "feedNewBadge": "नया",
+  "feedNewCount": "{n, plural, =1{1 नया काम} other{{n} नए काम}}",
+  "feedPriceSent": "दाम भेजा {amount}",
+  "feedSeeFull": "पूरी जानकारी देखें",
+  "feedMinPrice": "कम से कम {amount}",
+  "feedBelowMin": "यह इस काम की न्यूनतम मज़दूरी से कम है। यहाँ से भेजने के लिए दाम बढ़ाएँ, या पूरी जानकारी खोलें।",
+  "feedVoiceNote": "आवाज़ {time}",
+  "feedJobSpeech": "{what}। {where}। {ago} डाला गया।"
 }
