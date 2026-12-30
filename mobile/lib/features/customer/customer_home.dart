@@ -141,7 +141,7 @@ class BookingCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(BC.pad), // design pass: the same 16 dp card padding everywhere
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               _TradeIcons(trades: trades),
@@ -155,7 +155,7 @@ class BookingCard extends StatelessWidget {
                     const Icon(Icons.place_outlined, size: 16, color: BC.inkSoft),
                     const SizedBox(width: 3),
                     Expanded(
-                      child: Text('${job['locality'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontSize: 14)),
+                      child: Text('${job['locality'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontSize: 14)),
                     ),
                   ]),
                   ScheduleLine(iso: job['scheduled_for'] as String?, slot: job['time_slot'] as String?),
@@ -317,7 +317,6 @@ class CustomerHomeTab extends StatelessWidget {
       // (open / bidding jobs are the live "Finding your worker" cards, see _finding)
       if (text != null) {
         out.add(_ActionCard(icon: icon, color: color, text: text, action: action, onTap: () => onOpenJob(id)));
-        out.add(const SizedBox(height: 10));
       }
     }
     return out;
@@ -327,7 +326,7 @@ class CustomerHomeTab extends StatelessWidget {
   List<Widget> _finding(List<Json> all) => [
         for (final j in all.where((j) => j['kind'] != 'team' && (j['status'] == 'open' || j['status'] == 'bidding')).take(3))
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 12),
             child: FindingCard(job: j, onTap: () => _findingIsYoung(j) ? (onFinding ?? onOpenJob)(j['id'] as String) : onOpenJob(j['id'] as String)),
           ),
       ];
@@ -345,7 +344,8 @@ class CustomerHomeTab extends StatelessWidget {
     final hasJobs = all != null && all.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
-        title: Text(contractor && org.isNotEmpty ? org : (name.isEmpty ? l.appName : l.hello(name)), maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(contractor && org.isNotEmpty ? org : (name.isEmpty ? l.appName : l.hello(name)), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: context.tt.headlineSmall!.copyWith(fontSize: 20, fontWeight: FontWeight.w800)),
         actions: [NotificationBell(state: state)],
       ),
       body: RefreshIndicator(
@@ -428,12 +428,12 @@ class _ActionCard extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.only(bottom: 12),
         child: AppCard(
           onTap: onTap,
           shadow: true,
           borderColor: color.withValues(alpha: 0.45),
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(BC.pad),
           child: Row(children: [
             IconBadge(icon, color: color, size: 48, solid: true),
             const SizedBox(width: 12),
@@ -681,7 +681,7 @@ class _CustomerBookingsTabState extends State<CustomerBookingsTab> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (ctx, i) => BookingCard(
                 job: items[i],
                 onTap: () => widget.onOpenJob(items[i]['id'] as String),
