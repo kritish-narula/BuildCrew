@@ -239,6 +239,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final where = '${job['address']}${job['distance_km'] != null ? ' · ${l.kmAway((job['distance_km'] as num).toStringAsFixed(1))}' : ''}';
     final direct = (job['direct'] as Map?)?.cast<String, dynamic>();
     final stacked = bigText(context, 1.2);
+    final tradeCodes = [for (final it in items) '${it['trade']}'].toSet().toList();
+    final tradeInk = Color.lerp(TradeStyle.of(tradeCodes.isEmpty ? '' : tradeCodes.first).color, BC.ink, 0.3)!;
+    final fr = job['fair_range'] is Map ? (job['fair_range'] as Map) : null;
+    final (num, num)? fair = (!isTeam && fr != null && fr['low'] is num && fr['high'] is num) ? (fr['low'] as num, fr['high'] as num) : null;
     final field = MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: BC.bg, borderRadius: BorderRadius.circular(BC.r), border: Border.all(color: BC.brand, width: 1.5)),
@@ -282,19 +286,20 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ],
         const SizedBox(height: 12),
       ],
-      // wk5: homeowner job -> the visit bonus, big and green, before he quotes
-      if (adv && ((job['visit_bonus_inr'] as num?) ?? 0) > 0) ...[
-        BonusStrip(max: job['visit_bonus_inr'] as num),
-        const SizedBox(height: 12),
-      ],
-      if (myBid != null && myBid['status'] == 'pending' && myBid['job_changed'] == true) ...[
-        const JobChangedNote(), // the customer edited the job after this quote: update the price or withdraw it
-        const SizedBox(height: 12),
-      ],
-      if (job['customer_summary'] is Map) ...[
-        CustomerChip(summary: (job['customer_summary'] as Map).cast<String, dynamic>()),
-        const SizedBox(height: 12),
-      ],
+      // design pass: what work it is first ("🔧 Plumber · Mason"), then the summary, where / when / fair price, the bonus
+      if (tradeCodes.isNotEmpty)
+        Padding(
+          key: const ValueKey('detailTrades'),
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+          child: Row(children: [
+            Icon(TradeStyle.of(tradeCodes.first).icon, size: 20, color: tradeInk),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(tradeCodes.map((t) => tradeLabel(l, t)).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.35, color: tradeInk)),
+            ),
+          ]),
+        ),
       // AI job summary, in the worker's language, with a speaker button (the customer's voice note stays in the work card below)
       for (final it in items)
         if (it['ai'] is Map) ...[
@@ -302,6 +307,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           const SizedBox(height: 12),
         ],
       AppCard(
+        key: const ValueKey('detailMeta'),
         padding: const EdgeInsets.fromLTRB(BC.pad, 12, 8, BC.pad),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -328,9 +334,28 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ]),
             ]),
           ),
+          // the fair price for this job, at a glance (the full guidance sits next to the price field below)
+          if (fair != null) ...[
+            const SizedBox(height: 8),
+            Text(l.dsFair(inrRange(fair.$1, fair.$2)), key: const ValueKey('detailFair'), maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.35, color: BC.money, fontFeatures: BC.tabular)),
+          ],
         ]),
       ),
       const SizedBox(height: 12),
+      // wk5: homeowner job -> the visit bonus, big and green, before he quotes
+      if (adv && ((job['visit_bonus_inr'] as num?) ?? 0) > 0) ...[
+        BonusStrip(max: job['visit_bonus_inr'] as num),
+        const SizedBox(height: 12),
+      ],
+      if (myBid != null && myBid['status'] == 'pending' && myBid['job_changed'] == true) ...[
+        const JobChangedNote(), // the customer edited the job after this quote: update the price or withdraw it
+        const SizedBox(height: 12),
+      ],
+      if (job['customer_summary'] is Map) ...[
+        CustomerChip(summary: (job['customer_summary'] as Map).cast<String, dynamic>()),
+        const SizedBox(height: 12),
+      ],
       // Area only (soft circle) until hired; exact pin + directions once the job is yours.
       JobMap(
         lat: (job['lat'] as num).toDouble(),
