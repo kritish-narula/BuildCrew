@@ -1591,10 +1591,15 @@ class DemoApi implements Api {
       final audio = [for (final it in j['items'] as List) if ((it as Map)['audio'] != null && it['muted'] != true) it['audio'] as Map];
       final mine = my[j['id']];
       final (estPay, payFloor) = _i2EstPay(d, me, j);
+      // homeowner jobs: the same fair range the job screen / quick sheet shows (level-scaled), for the card's "Fair ₹X–₹Y"
+      final fr = j['kind'] == 'team'
+          ? null
+          : DemoPricing.fairRange(_pricingItems(j), _cityOf(d, j), me['trades'] as List, (_levelOf(me)['fair_multiplier'] as num).toDouble());
       final custSum = _customerSummary(d, j['customer_id'] as String);
       final km = double.parse(_dist(me, j).toStringAsFixed(1));
       (ex == _me ? directRows : out).add({
         'saved': saved.contains(j['id']), 'est_pay_inr': estPay.toInt(),
+        'fair_low_inr': (fr?['low'] as num?)?.toInt(), 'fair_high_inr': (fr?['high'] as num?)?.toInt(),
         'match_score': matchScore(distanceKm: km, urgent: j['urgent'] == true, estPayInr: estPay, minWageInr: payFloor, cust: custSum),
         'urgent': j['urgent'] == true, 'urgent_until': j['urgent_until'], 'customer_summary': custSum,
         'direct': ex == _me ? {'customer_name': _user(d, j['customer_id'] as String)['name'], 'until': j['direct_until']} : null,

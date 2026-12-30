@@ -76,6 +76,7 @@ def _feed_rows(db: Session, user: User, only: set[uuid.UUID] | None = None) -> l
         if job.customer_id not in scores:
             scores[job.customer_id] = reputation.customer_summary(db, job.customer_id)
         # what the work should pay him (fair median for his trades, skill-ladder scaled) -> "Highest pay" + "Best for you"
+        fr = None  # homeowner jobs: the same fair range the job screen shows (low/high on the feed card)
         if job.kind == "team":
             item = next((wi for wi in job.work_items if not wp.trades or wi.trade.value in wp.trades), job.work_items[0])
             dw = pricing.day_wage_range(item.trade.value, job.city)
@@ -100,6 +101,7 @@ def _feed_rows(db: Session, user: User, only: set[uuid.UUID] | None = None) -> l
             "direct": {"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat()}
             if ex == user.id else None,
             "saved": job.id in saved, "est_pay_inr": int(est),
+            "fair_low_inr": int(fr["low"]) if fr else None, "fair_high_inr": int(fr["high"]) if fr else None,
             "cash_payment": cash.is_cash(job),  # "Cash payment" tag: the contractor pays wages himself
             "pays_digitally": job.kind == "team" and not cash.is_cash(job) and cash.pays_digitally(db, job.customer_id),
             "match_score": worker_extras.match_score(distance_km=dist, radius_km=radius, urgent=bool(job.urgent), est_pay_inr=est,

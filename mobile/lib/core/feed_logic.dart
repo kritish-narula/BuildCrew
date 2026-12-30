@@ -78,3 +78,14 @@ List<Json> quotedLast(List<Json> jobs) => [...jobs.where((j) => j['already_bid']
 /// the full job screen instead.
 bool needsFullDetail(Json feedJob) =>
     feedJob['kind'] == 'team' || ((feedJob['work_count'] as num?) ?? 1) > 1 || feedJob['direct'] != null;
+
+/// The fair price range a feed card shows ("Fair ₹1,100 – ₹1,750"): the same level-scaled range the job screen and the
+/// quick sheet show (feed `fair_low_inr` / `fair_high_inr`, or a `fair_range` map with `low` / `high`). Null when the
+/// feed did not send one (team jobs, older servers): the card then shows no fair price.
+(num, num)? feedFairRange(Json j) {
+  final fr = j['fair_range'];
+  final low = (j['fair_low_inr'] as num?) ?? (fr is Map ? fr['low'] as num? : null);
+  final high = (j['fair_high_inr'] as num?) ?? (fr is Map ? fr['high'] as num? : null);
+  if (low == null || high == null || low <= 0 || high < low) return null;
+  return (low, high);
+}
