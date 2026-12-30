@@ -1442,5 +1442,6 @@
   "dsEmptyTitle": "अभी कोई नया काम नहीं",
   "dsEmptyBody": "पास में नया काम आते ही हम आपको बताएँगे।",
   "dsCheckAgain": "फिर से देखें",
-  "dsSaved": "सेव किया"
+  "dsSaved": "सेव किया",
+  "dsSecMore": "और"
 }

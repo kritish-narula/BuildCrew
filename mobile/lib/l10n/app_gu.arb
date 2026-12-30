@@ -1442,5 +1442,6 @@
   "dsEmptyTitle": "No new jobs right now",
   "dsEmptyBody": "We'll notify you as soon as new work comes up near you.",
   "dsCheckAgain": "Check again",
-  "dsSaved": "Saved"
+  "dsSaved": "Saved",
+  "dsSecMore": "More"
 }

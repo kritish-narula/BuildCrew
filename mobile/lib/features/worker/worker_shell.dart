@@ -1030,7 +1030,7 @@ class BidsTab extends StatelessWidget {
       builder: (ctx, bids, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(2, 0, 0, 12),
-          child: Text(l.tabBids, style: context.tt.headlineMedium),
+          child: Text(l.tabBids, style: context.tt.headlineSmall!.copyWith(fontSize: 22, fontWeight: FontWeight.w800)),
         ),
         const PendingChip(),
         if (bids.isEmpty) EmptyState(icon: Icons.receipt_long_rounded, text: l.noBidsYet, actions: [SecondaryButton(expand: false, icon: Icons.refresh_rounded, label: l.retry, onPressed: () => reload())]),
@@ -1081,7 +1081,14 @@ class _BidRowState extends State<_BidRow> {
       'withdrawn' => (l.bidWithdrawn, BC.closed, BC.closedSoft, Icons.undo_rounded),
       _ => (l.bidNotSelected, BC.closed, BC.closedSoft, Icons.do_not_disturb_on_rounded),
     };
+    final trades = ((job['trades'] as List?) ?? const []).toSet().map((t) => tradeLabel(l, '$t')).join(', ');
+    final summary = [if (trades.isNotEmpty) trades, if ('${job['locality'] ?? ''}'.isNotEmpty) '${job['locality']}'].join(' · ');
+    final sent = agoText(l, bid['created_at'] as String?);
+    final when = scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?);
+    final meta = [if (sent != null) sent, if (when != null) when].join(' · ');
+    // design pass: price + status chip on the first line, the job in one line, then when; withdraw only while waiting
     return AppCard(
+      key: ValueKey('bidRow-${bid['id']}'),
       padding: EdgeInsets.zero,
       onTap: () async {
         final aid = bid['assignment_id'] as String?;
@@ -1091,34 +1098,39 @@ class _BidRowState extends State<_BidRow> {
       },
       child: Container(
         decoration: BoxDecoration(border: Border(left: BorderSide(color: fg, width: 4))),
-        padding: const EdgeInsets.all(BC.pad),
+        padding: const EdgeInsets.fromLTRB(12, 12, 6, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(12), child: AppImage(job['thumbnail'] as String?, width: 56, height: 56)),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(borderRadius: BorderRadius.circular(12), child: AppImage(job['thumbnail'] as String?, width: 48, height: 48)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(inr(bid['price_inr'] as num), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.displaySmall),
-                Text('${(job['trades'] as List).toSet().map((t) => tradeLabel(l, t as String)).join(', ')} · ${job['locality']}',
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.subtle),
+                Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(inr(bid['price_inr'] as num), maxLines: 1, style: context.tt.displaySmall!.copyWith(fontSize: 20, fontWeight: FontWeight.w800, height: 1.25)),
+                  StatusPill(key: ValueKey('bidStatus-${bid['id']}'), label: label, color: fg, bg: bg, icon: icon),
+                ]),
+                const SizedBox(height: 4),
+                Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
+                if (meta.isNotEmpty) Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BC.caption.copyWith(color: kInkMuted)),
               ]),
             ),
-            ReadButton(text: '${inr(bid['price_inr'] as num)}. ${(job['trades'] as List).toSet().map((t) => tradeLabel(l, t as String)).join(', ')}. $label', lang: widget.state.language ?? 'hi'),
+            ReadButton(text: '${inr(bid['price_inr'] as num)}. $summary. $label', lang: widget.state.language ?? 'hi'),
           ]),
-          const SizedBox(height: 12),
-          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            StatusPill(label: label, color: fg, bg: bg, icon: icon),
-            if (status == 'pending' && bid['job_changed'] == true) const JobChangedNote(compact: true),
-            if (status == 'pending')
+          if (status == 'pending') ...[
+            const SizedBox(height: 4),
+            Row(children: [
+              if (bid['job_changed'] == true) const Flexible(child: JobChangedNote(compact: true)) else const Spacer(),
+              if (bid['job_changed'] == true) const Spacer(),
               TextButton(
                 onPressed: _withdrawing ? null : _withdraw,
                 style: TextButton.styleFrom(foregroundColor: BC.danger, minimumSize: const Size(0, 48)),
                 child: Text(l.withdrawBid, maxLines: 2, textAlign: TextAlign.center),
               ),
-          ]),
+            ]),
+          ],
           if (status == 'rejected')
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.fromLTRB(0, 8, 6, 4),
               child: Text(l.bidNotSelectedMsg, style: BC.subtle),
             ),
         ]),
@@ -1452,7 +1464,6 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
               secondary: Icon(Icons.circle, color: online ? BC.money : kInkMuted, size: 16),
             ),
           ),
-          const SizedBox(height: 12),
           if (p['level_card'] is Map) ...[
             const SizedBox(height: 12),
             LevelCard(
@@ -1489,8 +1500,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
               ),
           ],
           if (history.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            SectionHeader(l.workHistory),
+            SectionHeader(l.workHistory, padding: const EdgeInsets.fromLTRB(2, 18, 2, 8)),
             SizedBox(
               height: 224 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6),
               child: ListView.separated(
@@ -1521,9 +1531,10 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
               ),
             ),
           ],
-          SectionHeader(l.wkSecMoney, padding: const EdgeInsets.fromLTRB(2, 12, 2, 8)),
+          SectionHeader(l.wkSecMoney, padding: const EdgeInsets.fromLTRB(2, 18, 2, 8)),
           KycStatusCard(state: state, kyc: kyc, onChanged: reload, police: (p['police'] as Map?)?.cast<String, dynamic>()),
-          const SizedBox(height: 4),
+          // design pass: the shortcuts (availability, UPI, insurance, invite, alerts) get their own heading
+          SectionHeader(l.dsSecMore, key: const ValueKey('profileMoreSection'), padding: const EdgeInsets.fromLTRB(2, 18, 2, 8)),
           ...settingsTiles(context, state),
         ]);
       },
