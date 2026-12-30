@@ -135,9 +135,9 @@ class HomeTodoTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 60),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+              padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
               child: Row(children: [
-                const Icon(Icons.checklist_rounded, color: BC.pendingInk, size: 24),
+                const Icon(Icons.checklist_rounded, color: BC.pendingInk, size: 22),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -151,7 +151,6 @@ class HomeTodoTile extends StatelessWidget {
                     ),
                   ]),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: BC.pendingInk, size: 22),
               ]),
             ),
           ),

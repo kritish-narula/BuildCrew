@@ -782,8 +782,8 @@ class JobCard extends StatelessWidget {
     final hasVoice = audio != null && (audioUrl.isNotEmpty || voiceUrl != null);
     final style = TradeStyle.of(trades.isEmpty ? '' : trades.first);
     final tradeInk = Color.lerp(style.color, BC.ink, 0.3)!; // trade colour, darkened so small text stays readable
-    final when = scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?);
-    final whenLine = [if (when != null) when, if (count != null && count > 1) l.workCount(count)].join(' · ');
+    final whenText = scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?);
+    final whenLine = [if (whenText != null) whenText, if (count != null && count > 1) l.workCount(count)].join(' · ');
     const meta = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.35, color: kInkMuted);
 
     final thumb = ClipRRect(
@@ -897,7 +897,7 @@ class JobCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // line 1: "🔧 Plumber · Mason" ............ [Saved] [NEW] [Urgent]
+                // line 1: "🔧 Plumber · Mason" ............ [Saved] [NEW]
                 Row(children: [
                   Icon(style.icon, size: 16, color: tradeInk),
                   const SizedBox(width: 4),
@@ -910,8 +910,9 @@ class JobCard extends StatelessWidget {
                     Icon(Icons.bookmark_rounded, size: 18, color: BC.brandDark, semanticLabel: l.dsSaved),
                   ],
                   if (isNew) ...[const SizedBox(width: 6), NewBadge(key: ValueKey('newBadge-$id'))],
-                  if (urgent) ...[const SizedBox(width: 6), const Flexible(child: UrgentBadge())],
                 ]),
+                // urgent jobs (rare, pinned on top, red border): the red "Urgent · within 2 h" pill gets its own short line
+                if (urgent) ...[const SizedBox(height: 4), const Align(alignment: AlignmentDirectional.centerStart, child: UrgentBadge())],
                 const SizedBox(height: 4),
                 // line 2: the AI summary
                 Text(title, key: ValueKey('jobTitle-$id'), maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -1084,8 +1085,8 @@ class _BidRowState extends State<_BidRow> {
     final trades = ((job['trades'] as List?) ?? const []).toSet().map((t) => tradeLabel(l, '$t')).join(', ');
     final summary = [if (trades.isNotEmpty) trades, if ('${job['locality'] ?? ''}'.isNotEmpty) '${job['locality']}'].join(' · ');
     final sent = agoText(l, bid['created_at'] as String?);
-    final when = scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?);
-    final meta = [if (sent != null) sent, if (when != null) when].join(' · ');
+    final whenText = scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?);
+    final meta = [if (sent != null) sent, if (whenText != null) whenText].join(' · ');
     // design pass: price + status chip on the first line, the job in one line, then when; withdraw only while waiting
     return AppCard(
       key: ValueKey('bidRow-${bid['id']}'),
@@ -1118,15 +1119,19 @@ class _BidRowState extends State<_BidRow> {
           ]),
           if (status == 'pending') ...[
             const SizedBox(height: 4),
-            Row(children: [
-              if (bid['job_changed'] == true) const Flexible(child: JobChangedNote(compact: true)) else const Spacer(),
-              if (bid['job_changed'] == true) const Spacer(),
-              TextButton(
-                onPressed: _withdrawing ? null : _withdraw,
-                style: TextButton.styleFrom(foregroundColor: BC.danger, minimumSize: const Size(0, 48)),
-                child: Text(l.withdrawBid, maxLines: 2, textAlign: TextAlign.center),
-              ),
-            ]),
+            Wrap(
+              alignment: bid['job_changed'] == true ? WrapAlignment.spaceBetween : WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                if (bid['job_changed'] == true) const JobChangedNote(compact: true),
+                TextButton(
+                  onPressed: _withdrawing ? null : _withdraw,
+                  style: TextButton.styleFrom(foregroundColor: BC.danger, minimumSize: const Size(0, 48)),
+                  child: Text(l.withdrawBid, maxLines: 2, textAlign: TextAlign.center),
+                ),
+              ],
+            ),
           ],
           if (status == 'rejected')
             Padding(
