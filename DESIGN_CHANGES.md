@@ -59,12 +59,12 @@ The sticky "Send price" bar, the price field, the ±50 buttons and the fair-pric
   - A 48 dp thumbnail.
   - **Line 1:** the price (20 sp) with the status chip next to it, wrapping when narrow:
     - amber "Waiting for customer"
-    - green "Accepted"
-    - grey "Not selected" / "Taken back"
+    - green "Accepted — you got the job!"
+    - grey "Not selected" / "Withdrawn"
   - **Line 2:** the job in one line ("Mason · Kothrud").
   - **Line 3:** "2 hr ago · Today, 9 AM".
   - The read-aloud button.
-- **While waiting:** the "Job changed" pill and **Take back** on one wrapping row.
+- **While waiting:** the "Job changed" pill and the withdraw button on one wrapping row.
 - New keys: `bidRow-<id>`, `bidStatus-<id>`.
 
 ## Worker: profile
