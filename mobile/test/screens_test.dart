@@ -43,6 +43,7 @@ import 'package:buildcrew/features/worker/kyc_screens.dart';
 import 'package:buildcrew/features/worker/worker_shell.dart';
 import 'package:buildcrew/l10n/gen/app_localizations.dart';
 import 'package:buildcrew/widgets/ai_widgets.dart';
+import 'package:buildcrew/widgets/design_widgets.dart';
 import 'package:buildcrew/widgets/imp1_widgets.dart';
 import 'package:buildcrew/widgets/media.dart';
 import 'package:buildcrew/widgets/trust_widgets.dart';
@@ -924,6 +925,57 @@ List<_Screen> _feedScreens() => [
           act: (t) => _tapScrolled(t, _quickQuoteJn1()), scrollBottom: true),
     ];
 
+// ------------------------------------------------------------------ design pass: worker home v3, job card states, empty feed, restyled screens
+Json _dsJob(String id, {String? ai, Duration age = const Duration(minutes: 12), bool quoted = false, bool urgent = false, int works = 1,
+        List<String> trades = const ['plumber'], bool fair = true, Map? audio, bool saved = false, Map? direct}) =>
+    {
+      'id': id, 'kind': 'single', 'thumbnails': <String>[], 'trades': [for (final t in trades) {'code': t}], 'locality': 'Jalandhar-II',
+      'distance_km': 4.9, 'posted_at': DateTime.now().subtract(age).toIso8601String(), 'work_count': works, 'visit_bonus_inr': 20,
+      'already_bid': quoted, 'my_price_inr': quoted ? 1450 : null, 'urgent': urgent, 'saved': saved, 'direct': direct, 'audio': audio,
+      'scheduled_for': DateTime.now().add(const Duration(hours: 3)).toIso8601String(), 'time_slot': null,
+      if (ai != null) 'ai': {'text': ai, 'lang': 'en'},
+      if (fair) 'fair_low_inr': 1100,
+      if (fair) 'fair_high_inr': 1750,
+    };
+
+List<_Screen> _designScreens() => [
+      _Screen('ds_worker_home', _ramesh, () => WorkerShell(state: state), prepare: _feedPrepare, scrollBottom: true),
+      _Screen('ds_job_card_states', _ramesh, () {
+        final lang = state.language ?? 'en';
+        return Scaffold(
+          appBar: AppBar(title: const Text('BuildCrew')),
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+            JobCard(job: _dsJob('dsNew', ai: 'Kitchen sink pipe is leaking under the counter; replace the joint and check the tap', works: 2,
+                trades: const ['plumber', 'mason']), isNew: true, onTap: () {}, onQuote: () {}, onSave: () {}, onHide: () {}, lang: lang),
+            const SizedBox(height: 12),
+            JobCard(job: _dsJob('dsUrgent', ai: 'Water tank overflow pipe broke, water on the roof', urgent: true, age: const Duration(minutes: 3),
+                audio: const {'url': 'asset:x.ogg', 'duration_sec': 24}), isNew: true, onTap: () {}, onQuote: () {}, onSave: () {}, onHide: () {}, lang: lang),
+            const SizedBox(height: 12),
+            JobCard(job: _dsJob('dsQuoted', ai: 'Fix two loose bathroom tiles and re-grout the corner', quoted: true, trades: const ['mason'], age: const Duration(hours: 5)),
+                onTap: () {}, onSave: () {}, onHide: () {}, lang: lang),
+            const SizedBox(height: 12),
+            JobCard(job: _dsJob('dsSaved', trades: const ['electrician'], fair: false, saved: true, age: const Duration(hours: 30)),
+                saved: true, onTap: () {}, onQuote: () {}, onSave: () {}, onHide: () {}, lang: lang),
+            const SizedBox(height: 12),
+            JobCard(job: _dsJob('dsDirect', ai: 'Paint the front gate and grill', trades: const ['painter'], direct: const {'customer_name': 'Priya Sharma'}),
+                workerName: 'Ramesh', onTap: () {}, onDecline: () {}, lang: lang),
+          ]),
+        );
+      }, scrollBottom: true),
+      _Screen('ds_feed_empty', _ramesh, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [
+              HomeSummaryStrip(bonus: const {'this_month_inr': 0, 'this_month_jobs': 0, 'max_per_job_inr': 20}, onBonus: () {}, todoCount: 0, onTodo: () {}),
+              FeedEmptyState(onCheckAgain: () {}, onClearFilters: () {}),
+            ]),
+          )),
+      _Screen('ds_worker_job_detail', _ramesh, () => JobDetailScreen(state: state, jobId: 'jn1'), prepare: _feedPrepare, scrollBottom: true),
+      _Screen('ds_worker_bids', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.receipt_long_outlined)), scrollBottom: true),
+      _Screen('ds_worker_profile', _ramesh, () => WorkerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.person_outline_rounded)), scrollBottom: true),
+      _Screen('ds_customer_home', _priya, () => CustomerShell(state: state), scrollBottom: true),
+      _Screen('ds_customer_bookings', _priya, () => CustomerShell(state: state), act: (t) => _tap(t, _navIcon(Icons.assignment_outlined)), scrollBottom: true),
+    ];
+
 // ------------------------------------------------------------------ imp2: feed filters, hide / undo, saved jobs, earnings insights, walkthrough
 Future<void> _nextSlides(WidgetTester t, int n) async {
   for (var i = 0; i < n; i++) {
@@ -1100,6 +1152,31 @@ void main() {
   testWidgets('feed screens at 1.5x: en 320x640', (t) async {
     await _runScreens(t, _feedScreens(), 'en', 320, 640, 3, textScale: 1.5);
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  // ---- design pass: worker home v3 (greeting bar, bonus + To do strip, compact chips, cards v3), card states, empty feed,
+  //      job detail / My quotes / profile, customer home / bookings
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('design screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _designScreens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 8)));
+    }
+    testWidgets('design screens at 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _designScreens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 8)));
+  }
+  // 1.5x: the worker screens (the customer side is checked up to 1.3x, like the rest of the customer suite); on the 320 dp
+  // phone the redesigned home, the card states and the empty feed
+  List<_Screen> worker15() => _designScreens().where((s) => !s.name.startsWith('ds_customer')).toList();
+  List<_Screen> home15() => _designScreens().where((s) => const ['ds_worker_home', 'ds_job_card_states', 'ds_feed_empty'].contains(s.name)).toList();
+  testWidgets('design screens at 1.5x: en 360x800', (t) async {
+    await _runScreens(t, worker15(), 'en', 360, 800, 2, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 8)));
+  for (final lang in const ['en', 'hi']) {
+    testWidgets('design home at 1.5x: $lang 320x640', (t) async {
+      await _runScreens(t, home15(), lang, 320, 640, 3, textScale: 1.5);
+    }, timeout: const Timeout(Duration(minutes: 8)));
+  }
 
   // ---- availability calendar, invite & earn, GST bills
   for (final lang in const ['en', 'hi']) {
