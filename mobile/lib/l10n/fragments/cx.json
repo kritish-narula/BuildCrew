@@ -152,7 +152,7 @@
     "hi": "सबसे बढ़िया"
   },
   "cxBestMatchInfo": {
-    "en": "Best match looks at a fair price, rating, jobs done, distance, police verification, skill level and how fast the worker replied. The cheapest quote is not always the best one.",
+    "en": "Best match looks at the price, rating, jobs done, distance, police verification, skill level and how fast the worker replied. The cheapest quote is not always the best one.",
     "hi": "\"सबसे बढ़िया\" में सही दाम, रेटिंग, किए गए काम, दूरी, पुलिस वेरिफ़िकेशन, स्किल लेवल और जवाब की रफ़्तार देखी जाती है। सबसे सस्ता दाम हमेशा सबसे अच्छा नहीं होता।",
     "hinglish": "Best match mein sahi rate, rating, kiye gaye kaam, doori, police verification, skill level aur worker ne kitni jaldi jawab diya yeh dekha jata hai. Sabse sasta quote hamesha sabse achha nahi hota."
   },
@@ -160,10 +160,6 @@
     "en": "Can come today",
     "hi": "आज आ सकते हैं",
     "hinglish": "Aaj aa sakta hai"
-  },
-  "cxFairPrice": {
-    "en": "Fair price",
-    "hi": "सही दाम"
   },
   "cxKmAway": {
     "en": "{km} km",

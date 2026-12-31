@@ -22,14 +22,6 @@
     "hi": "इस महीने बोनस",
     "hinglish": "Is mahine bonus"
   },
-  "dsFair": {
-    "en": "Fair {range}",
-    "hi": "सही दाम {range}",
-    "hinglish": "Sahi rate {range}",
-    "placeholders": {
-      "range": "String"
-    }
-  },
   "dsMoreOptions": {
     "en": "More options",
     "hi": "और विकल्प",

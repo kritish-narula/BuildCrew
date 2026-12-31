@@ -851,42 +851,8 @@
   "@viewQuotes": {},
   "seeAllBookings": "See all bookings",
   "@seeAllBookings": {},
-  "fairRangeTitle": "Fair price for this job",
-  "@fairRangeTitle": {},
-  "fairRangeText": "{range} for about {days} days of work",
-  "@fairRangeText": {
-    "placeholders": {
-      "range": {
-        "type": "String"
-      },
-      "days": {
-        "type": "String"
-      }
-    }
-  },
-  "fairBelowMinWage": "Your price is below the minimum wage for ~{days} days of work ({amount}). Don't undersell yourself.",
-  "@fairBelowMinWage": {
-    "placeholders": {
-      "days": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "fairYourPriceOk": "Your price is in the fair range.",
-  "@fairYourPriceOk": {},
-  "fairYourPriceHigh": "Your price is higher than usual. The customer may pick a cheaper quote.",
-  "@fairYourPriceHigh": {},
-  "fairBadgeFair": "Fair price ✓",
-  "@fairBadgeFair": {},
   "fairBadgeBelow": "Below minimum wage ⚠",
   "@fairBadgeBelow": {},
-  "fairBadgeHigh": "Higher than usual",
-  "@fairBadgeHigh": {},
-  "fairBelowNote": "This quote is below the legal minimum wage — consider paying fairly.",
-  "@fairBelowNote": {},
   "todaysWork": "Today's work",
   "@todaysWork": {},
   "beforePhotos": "Before",
@@ -1219,7 +1185,7 @@
   },
   "pjDescHint": "Describe the work: what is broken, how big, where",
   "@pjDescHint": {},
-  "pjDescHelper": "Workers can give a fair price only if they understand the work. Minimum 50 characters. A voice note is optional.",
+  "pjDescHelper": "Workers can give the right price only if they understand the work. Minimum 50 characters. A voice note is optional.",
   "@pjDescHelper": {},
   "errPhotosRequired": "Add at least 2 photos of each work.",
   "@errPhotosRequired": {},
@@ -1261,17 +1227,6 @@
   },
   "teamDailyWage": "Daily wage per worker",
   "@teamDailyWage": {},
-  "teamWageHint": "Fair wage {range} per day. Minimum wage {min} per day.",
-  "@teamWageHint": {
-    "placeholders": {
-      "range": {
-        "type": "String"
-      },
-      "min": {
-        "type": "String"
-      }
-    }
-  },
   "teamWageBelowMin": "Below the minimum wage of {min} per day. Fair Wage Shield does not allow this offer.",
   "@teamWageBelowMin": {
     "placeholders": {
@@ -1909,7 +1864,7 @@
   },
   "levelTop": "You are at the top level. Keep the quality up.",
   "@levelTop": {},
-  "levelFairNote": "Your suggested price range is {pct}% higher at this level.",
+  "levelFairNote": "At this level you can ask about {pct}% more for your work.",
   "@levelFairNote": {
     "placeholders": {
       "pct": {
@@ -2359,12 +2314,10 @@
   "@cxPrDisputedNext": {},
   "cxBestMatch": "Best match",
   "@cxBestMatch": {},
-  "cxBestMatchInfo": "Best match looks at a fair price, rating, jobs done, distance, police verification, skill level and how fast the worker replied. The cheapest quote is not always the best one.",
+  "cxBestMatchInfo": "Best match looks at the price, rating, jobs done, distance, police verification, skill level and how fast the worker replied. The cheapest quote is not always the best one.",
   "@cxBestMatchInfo": {},
   "cxCanComeToday": "Can come today",
   "@cxCanComeToday": {},
-  "cxFairPrice": "Fair price",
-  "@cxFairPrice": {},
   "cxKmAway": "{km} km",
   "@cxKmAway": {
     "placeholders": {
@@ -3476,7 +3429,7 @@
   "@i2WalkWorker1B": {},
   "i2WalkWorker2T": "Send your price",
   "@i2WalkWorker2T": {},
-  "i2WalkWorker2B": "Type your price or say it out loud. The fair price guide helps you quote right.",
+  "i2WalkWorker2B": "Type your price or say it out loud, then send it with one tap.",
   "@i2WalkWorker2B": {},
   "i2WalkWorker3T": "Get paid the same day",
   "@i2WalkWorker3T": {},
@@ -4592,16 +4545,6 @@
   },
   "feedSeeFull": "See full details",
   "@feedSeeFull": {},
-  "feedMinPrice": "Minimum {amount}",
-  "@feedMinPrice": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "feedBelowMin": "This is below the minimum wage for this work. Raise your price to send it here, or open the full details.",
-  "@feedBelowMin": {},
   "feedVoiceNote": "Voice note {time}",
   "@feedVoiceNote": {
     "placeholders": {
@@ -4638,14 +4581,6 @@
   },
   "dsBonusTile": "Bonus this month",
   "@dsBonusTile": {},
-  "dsFair": "Fair {range}",
-  "@dsFair": {
-    "placeholders": {
-      "range": {
-        "type": "String"
-      }
-    }
-  },
   "dsMoreOptions": "More options",
   "@dsMoreOptions": {},
   "dsEmptyTitle": "No new jobs right now",
@@ -4657,5 +4592,69 @@
   "dsSaved": "Saved",
   "@dsSaved": {},
   "dsSecMore": "More",
-  "@dsSecMore": {}
+  "@dsSecMore": {},
+  "fxTypePrice": "Type your price",
+  "@fxTypePrice": {},
+  "fxMinPriceLine": "Minimum {amount} for this work",
+  "@fxMinPriceLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fxPostedAgo": "Posted {ago}",
+  "@fxPostedAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "fxJustNow": "just now",
+  "@fxJustNow": {},
+  "fxMinAgo": "{n, plural, =1{1 min ago} other{{n} min ago}}",
+  "@fxMinAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fxHrAgo": "{n, plural, =1{1 hr ago} other{{n} hr ago}}",
+  "@fxHrAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fxYesterday": "yesterday",
+  "@fxYesterday": {},
+  "fxOnDate": "on {date}",
+  "@fxOnDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "fxBucketNow": "Just now",
+  "@fxBucketNow": {},
+  "fxBucketToday": "Earlier today",
+  "@fxBucketToday": {},
+  "fxBucketYesterday": "Yesterday",
+  "@fxBucketYesterday": {},
+  "fxBucketOlder": "Older",
+  "@fxBucketOlder": {},
+  "fxPriceFixedNote": "Fixed price — locked once you accept",
+  "@fxPriceFixedNote": {},
+  "fxTeamMinWage": "Minimum wage {min} per day.",
+  "@fxTeamMinWage": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import math
 import uuid
 from datetime import date, datetime
 
@@ -76,7 +77,6 @@ def _feed_rows(db: Session, user: User, only: set[uuid.UUID] | None = None) -> l
         if job.customer_id not in scores:
             scores[job.customer_id] = reputation.customer_summary(db, job.customer_id)
         # what the work should pay him (fair median for his trades, skill-ladder scaled) -> "Highest pay" + "Best for you"
-        fr = None  # homeowner jobs: the same fair range the job screen shows (low/high on the feed card)
         if job.kind == "team":
             item = next((wi for wi in job.work_items if not wp.trades or wi.trade.value in wp.trades), job.work_items[0])
             dw = pricing.day_wage_range(item.trade.value, job.city)
@@ -101,7 +101,6 @@ def _feed_rows(db: Session, user: User, only: set[uuid.UUID] | None = None) -> l
             "direct": {"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat()}
             if ex == user.id else None,
             "saved": job.id in saved, "est_pay_inr": int(est),
-            "fair_low_inr": int(fr["low"]) if fr else None, "fair_high_inr": int(fr["high"]) if fr else None,
             "cash_payment": cash.is_cash(job),  # "Cash payment" tag: the contractor pays wages himself
             "pays_digitally": job.kind == "team" and not cash.is_cash(job) and cash.pays_digitally(db, job.customer_id),
             "match_score": worker_extras.match_score(distance_km=dist, radius_km=radius, urgent=bool(job.urgent), est_pay_inr=est,
@@ -191,7 +190,8 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
                       "job_changed": job_edit.job_changed(job, mine)} if mine else None,
            "bid_count": len(job.bids),
            "saved": job.id in worker_extras.marks(db, user.id, "saved"), "hidden": job.id in worker_extras.marks(db, user.id, "hidden"),
-           "fair_range": pricing.scale_range(pricing.fair_range(job, wp.trades), mult),
+           # fx7: no fair / estimated range for the app - only the legal minimum wage (a floor for his price)
+           "min_price_inr": math.ceil(pricing.fair_range(job, wp.trades)["min_wage_total"]),
            "level": lvl["code"], "level_multiplier": mult,
            "you_get_pct": 100, "cash_payment": cash.is_cash(job),  # no commission: the worker keeps 100% of his price
            # v3 single jobs: advance_pct% comes from BuildCrew (held until the balance is confirmed), the rest directly from
@@ -207,8 +207,7 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
         # A team line is a DAILY wage: the fair range is the day-wage band of the trade this worker would fill.
         mine_item = next((wi for wi in job.work_items if not wp.trades or wi.trade.value in wp.trades), job.work_items[0])
         dw = pricing.day_wage_range(mine_item.trade.value, job.city)
-        out["fair_range"] = pricing.scale_range({"low": dw["low"], "median": dw["median"], "high": dw["high"],
-                                                 "min_wage_total": dw["min_wage"], "est_days": 1}, mult)
+        out["min_price_inr"] = math.ceil(dw["min_wage"])
         out["my_item"] = {"trade": mine_item.trade.value, "days": mine_item.days, "daily_wage_inr": (mine_item.daily_wage_paise or 0) / 100,
                           "headcount": mine_item.headcount}
         out["open_for_team"] = job.status in team.HIRING and team.open_slots(db, job) > 0

@@ -176,11 +176,9 @@ void main() {
       expect(item['photos'], [_photo, _photo2]);
       expect(item['text'], _longInstruction);
       expect(item['trade'], 'mason');
-      final fr = detail['fair_range'] as Map;
-      expect(fr['median'] as int, inInclusiveRange(12000, 18000));
-      expect(fr['low'] as int, lessThan(fr['median'] as int));
-      expect(fr['high'] as int, greaterThan(fr['median'] as int));
-      expect(fr['min_wage_total'] as int, greaterThan(0));
+      // fx7: the worker app gets only the legal minimum wage (a floor), never a fair / estimated range
+      expect(detail.containsKey('fair_range'), isFalse);
+      expect(detail['min_price_inr'] as int, greaterThan(0));
       expect(detail['my_bid'], isNull);
       // exact address is hidden until the quote is accepted
       expect(detail['address'], 'Kothrud');
@@ -1323,11 +1321,8 @@ void main() {
       final detail = await api.workerJob(id);
       expect(detail['level'], 'skilled');
       expect(detail['level_multiplier'], 1.1);
-      final fr = detail['fair_range'] as Map?;
-      if (fr != null) {
-        expect(fr['low'] as num, lessThanOrEqualTo(fr['high'] as num));
-        if (fr['min_wage_total'] != null) expect(fr['min_wage_total'] as num, lessThanOrEqualTo(fr['low'] as num), reason: 'the legal minimum is never scaled');
-      }
+      expect(detail.containsKey('fair_range'), isFalse, reason: 'fx7: no range for the app');
+      expect(detail['min_price_inr'] as num, greaterThan(0), reason: 'the legal minimum wage floor is still sent (never scaled)');
     });
 
     test('streak: public profile and worker profile show the weeks', () async {

@@ -22,6 +22,7 @@ import '../../widgets/imp2_widgets.dart';
 import '../../widgets/media.dart';
 import '../../widgets/money_widgets.dart';
 import '../../widgets/pay3_widgets.dart';
+import '../../widgets/posted_time.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
 import '../../widgets/trust_widgets.dart';
@@ -507,7 +508,10 @@ class _JobsTabState extends State<JobsTab> {
               onClearFilters: _filters.active ? () => _setFilters(_filters.cleared()) : null,
             )
           else
-            for (final j in jobs) ...[
+            for (final (i, j) in jobs.indexed) ...[
+              // newest first: a thin "Just now" / "Earlier today" / "Yesterday" / "Older" label where the list crosses a bucket
+              if (_filters.sort == FeedSort.newest && _bucketStarts(jobs, i) != null)
+                FeedBucketHeader(key: ValueKey('feedBucket-${_bucketStarts(jobs, i)!.name}'), bucket: _bucketStarts(jobs, i)!),
               JobCard(
                 key: ValueKey('job-${j['id']}'),
                 job: j,
@@ -531,6 +535,16 @@ class _JobsTabState extends State<JobsTab> {
       },
     );
   }
+}
+
+/// The time bucket that starts at [jobs][i] (null when it is the same as the card above). Uses the current time.
+FeedBucket? _bucketStarts(List<Json> jobs, int i) {
+  final p = FeedFilters.postedAt(jobs[i]);
+  if (p == null) return null;
+  final b = feedBucket(p);
+  if (i == 0) return b;
+  final prev = FeedFilters.postedAt(jobs[i - 1]);
+  return prev != null && feedBucket(prev) == b ? null : b;
 }
 
 /// "⭐ 4 to rate", "🔧 1 re-fix"...: what the To-do tile holds (read aloud / by screen readers).
@@ -730,12 +744,12 @@ class ActiveWorkCard extends StatelessWidget {
   }
 }
 
-/// Feed card v3 (owner request "design": 3+ jobs on a 360x800 phone, new jobs easy to spot, quote fast).
-/// Left: a 56 dp photo (tap = all photos full screen) or the trade's coloured icon. Right: "Plumber · Mason" with the
-/// NEW / Urgent pill, the AI summary (bold, 2 lines), "📍 Kothrud · 1.2 km · 12 min ago", "📅 Today, 9:30 AM · 2 tasks".
-/// Bottom row: the money ("Fair ₹1,100 – ₹1,750" + the green bonus pill) on the left, the orange "Send price" (or
-/// "Price sent ₹X"), the voice note (or read-aloud) and a ⋮ menu (Save for later / Not interested) on the right.
-/// With large system text the money sits on its own line above the buttons.
+/// Feed card v4 (fx7, owner: "show how long ago it was posted at the top, newest first, so he knows to apply").
+/// Top row: the time chip ("⚡ Posted 5 min ago", orange under 15 min, grey when old) with the NEW / Urgent pills on the
+/// right. Then a 56 dp photo (tap = all photos full screen) or the trade's coloured icon beside "Plumber · Mason", the AI
+/// summary (bold, 2 lines), "📍 Kothrud · 1.2 km", "📅 Today, 9:30 AM · 2 tasks". Then the green bonus pill and the
+/// orange "Send price" (or the "Price sent ₹X" pill on a muted card), the voice note (or read-aloud) and a ⋮ menu
+/// (Save for later / Not interested). No fair / estimated price anywhere.
 class JobCard extends StatelessWidget {
   const JobCard({
     super.key,
@@ -784,9 +798,10 @@ class JobCard extends StatelessWidget {
     final trades = [for (final t in (job['trades'] as List?) ?? const []) t is Map ? '${t['code']}' : '$t'];
     final dist = job['distance_km'] as num?;
     final posted = DateTime.tryParse('${job['posted_at'] ?? ''}');
-    final ago = posted == null ? '' : timeAgo(l, posted.toLocal());
+    final ago = posted == null ? '' : postedAgo(l, posted);
     final where = '${job['locality'] ?? ''}${dist != null ? ' · ${l.kmAway(dist.toStringAsFixed(1))}' : ''}';
     final direct = (job['direct'] as Map?)?.cast<String, dynamic>();
+    final applied = job['already_bid'] == true;
     final urgent = job['urgent'] == true; // red border + pill; in recency order like every job ("Best for you" lifts it)
     final team = job['kind'] == 'team';
     final ai = job['ai'] is Map ? (job['ai'] as Map).cast<String, dynamic>() : null;
@@ -803,7 +818,7 @@ class JobCard extends StatelessWidget {
     final tradeInk = Color.lerp(style.color, BC.ink, 0.3)!; // trade colour, darkened so small text stays readable
     final whenText = scheduleText(l, job['scheduled_for'] as String?, job['time_slot'] as String?);
     final whenLine = [if (whenText != null) whenText, if (count != null && count > 1) l.workCount(count)].join(' · ');
-    const meta = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.35, color: kInkMuted);
+    const meta = TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.35, color: kInkMuted);
 
     final thumb = ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -822,7 +837,7 @@ class JobCard extends StatelessWidget {
         if (Outbox.instance.hasPendingFor('bid', id)) {
           return StatusPill(label: l.bidSavedOffline, color: BC.pendingInk, bg: BC.pendingSoft, icon: Icons.cloud_upload_outlined);
         }
-        if (job['already_bid'] == true) {
+        if (applied) {
           return StatusPill(
               key: ValueKey('priceSent-$id'),
               label: l.feedPriceSent(inr(job['my_price_inr'] as num?)),
@@ -873,8 +888,7 @@ class JobCard extends StatelessWidget {
             ],
           );
 
-    // homeowner (single) job: the visit bonus, before he even quotes. No fair price on the card (fix6, owner): an
-    // estimated range clutters the card and anchors his price; the quick sheet and the job screen show it while pricing.
+    // homeowner (single) job: the visit bonus, before he even quotes. fx7: no fair / estimated price anywhere.
     final Widget? money = bonus > 0 ? Align(alignment: AlignmentDirectional.centerStart, child: BonusPill(amount: bonus, compact: true)) : null;
 
     final buttons = <Widget>[voice, if (menu != null) menu];
@@ -882,8 +896,9 @@ class JobCard extends StatelessWidget {
     return AppCard(
       key: ValueKey('jobCard-$id'),
       padding: const EdgeInsets.fromLTRB(12, 12, 6, 8),
-      shadow: true,
-      color: direct != null ? BC.brandSoft : BC.card,
+      shadow: !applied,
+      // applied jobs sit back (muted, no shadow) so the ones he still has to price stand out
+      color: direct != null ? BC.brandSoft : (applied ? BC.bg : BC.card),
       borderColor: direct != null ? BC.brand : (urgent ? BC.danger : (isNew ? BC.info : BC.line)),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -894,6 +909,25 @@ class JobCard extends StatelessWidget {
           if (_directLeft(l, direct['until'] as String?).isNotEmpty) Text(_directLeft(l, direct['until'] as String?), style: BC.caption),
           const SizedBox(height: 8),
         ],
+        // top row: when it was posted (the owner's "5 min ago" highlight) ........ [Saved] [NEW] [Urgent]
+        Padding(
+          key: ValueKey('jobTop-$id'),
+          padding: const EdgeInsetsDirectional.only(end: 6, bottom: 8),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (posted != null) PostedChip(key: ValueKey('jobPosted-$id'), posted: posted),
+              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (saved && direct == null) Icon(Icons.bookmark_rounded, size: 20, color: BC.brandDark, semanticLabel: l.dsSaved),
+                if (isNew) NewBadge(key: ValueKey('newBadge-$id')),
+                if (urgent) const UrgentBadge(),
+              ]),
+            ],
+          ),
+        ),
         Padding(
           padding: const EdgeInsetsDirectional.only(end: 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -910,29 +944,22 @@ class JobCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // line 1: "🔧 Plumber · Mason" ............ [Saved] [NEW]
+                // line 1: "🔧 Plumber · Mason"
                 Row(children: [
                   Icon(style.icon, size: 16, color: tradeInk),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(tradeNames, key: ValueKey('jobTrades-$id'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.35, color: tradeInk)),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.35, color: tradeInk)),
                   ),
-                  if (saved && direct == null) ...[
-                    const SizedBox(width: 4),
-                    Icon(Icons.bookmark_rounded, size: 18, color: BC.brandDark, semanticLabel: l.dsSaved),
-                  ],
-                  if (isNew) ...[const SizedBox(width: 6), NewBadge(key: ValueKey('newBadge-$id'))],
                 ]),
-                // urgent jobs (rare, red border): the red "Urgent · within 2 h" pill gets its own short line
-                if (urgent) ...[const SizedBox(height: 4), const Align(alignment: AlignmentDirectional.centerStart, child: UrgentBadge())],
                 const SizedBox(height: 4),
                 // line 2: the AI summary
                 Text(title, key: ValueKey('jobTitle-$id'), maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: context.tt.titleMedium!.copyWith(fontWeight: FontWeight.w700, height: 1.3)),
                 const SizedBox(height: 4),
-                // line 3: where, how far, how long ago
-                _MetaLine(icon: Icons.place_outlined, text: [where, if (ago.isNotEmpty) ago].join(' · '), style: meta),
+                // line 3: where and how far (the posted time moved to the top row)
+                _MetaLine(icon: Icons.place_outlined, text: where, style: meta),
                 // line 4: when the work is wanted (+ "2 tasks")
                 if (whenLine.isNotEmpty) ...[
                   const SizedBox(height: 2),
@@ -1006,7 +1033,7 @@ class _MenuRow extends StatelessWidget {
       ]);
 }
 
-/// Bright blue "NEW" badge on jobs posted in the last 24 h that the worker has not opened yet.
+/// Bright blue "NEW" badge: the first 3 minutes of every job, then until the worker opens it (24 h at most; `isNewJob`).
 class NewBadge extends StatelessWidget {
   const NewBadge({super.key});
   @override

@@ -7,19 +7,19 @@ import '../../core/app_state.dart';
 import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
-import '../../widgets/fair_price.dart';
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/media.dart';
+import '../../widgets/posted_time.dart';
 import '../../widgets/wk5_widgets.dart';
 import 'quote_submit.dart';
 
 /// What the quick sheet ended with: the price went out (or was queued offline), or the worker asked for the full job.
 enum QuickQuoteResult { sent, openFull }
 
-/// "Send price" right from the feed (owner request "feed"): the job summary, small photos, the voice note, the fair
-/// price / minimum wage hint, a price prefilled like the job screen does (his earlier quote or the fair median), −₹100 /
-/// +₹100 and one big "Send price ₹X". Sending uses [submitQuote], the job screen's own path. A price below the minimum
-/// wage for the job cannot be sent from here (the full job screen still lets him decide, with the Fair Wage warning).
+/// "Send price" right from the feed (owner request "feed"): the job summary, small photos, the voice note, the price
+/// field (fx7: empty with "Type your price" unless he quoted this job before; no estimated / fair price anywhere),
+/// −₹100 / +₹100 and one big "Send price ₹X". Sending uses [submitQuote], the job screen's own path. A price below the
+/// minimum wage for the job shows "Minimum ₹X for this work" and cannot be sent (the job screen has the same rule).
 /// Only for single-card homeowner jobs: see `needsFullDetail`.
 Future<QuickQuoteResult?> showQuickQuoteSheet(BuildContext context, AppState state, Json feedJob) => showModalBottomSheet<QuickQuoteResult>(
       context: context,
@@ -82,23 +82,20 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
     return open && !(myBid != null && myBid['status'] != 'pending');
   }
 
-  /// Why the price cannot be sent from here (null = it can).
-  bool _belowFloor(Json job) {
-    final floor = minWageFloor(job);
-    final amt = _amount;
-    return floor != null && amt != null && amt < floor;
-  }
+  /// Below the minimum wage for the work: the red line shows and Send stays off.
+  bool _belowFloor(Json job) => quoteBlock(job, _amount) == QuoteBlock.belowMin;
 
   void _nudge(int delta) {
     tapFeedback();
-    final next = ((_amount ?? 0) + delta).clamp(minQuoteInr, 9999999);
+    final job = _job;
+    final next = nudgePrice(_amount, delta, job == null ? minQuoteInr : lowestQuote(job));
     setState(() => _price.text = '$next');
   }
 
   Future<void> _send() async {
     final job = _job;
     final amt = _amount;
-    if (job == null || _sending || amt == null || amt < minQuoteInr || _belowFloor(job)) return;
+    if (job == null || _sending || quoteBlock(job, amt) != null) return;
     setState(() => _sending = true);
     try {
       final ok = await submitQuote(context, _id, amt);
@@ -141,14 +138,15 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
     final dist = f['distance_km'] as num?;
     final where = '${f['locality'] ?? ''}${dist != null ? ' · ${l.kmAway(dist.toStringAsFixed(1))}' : ''}';
     final posted = DateTime.tryParse('${f['posted_at'] ?? ''}');
-    final ago = posted == null ? '' : timeAgo(l, posted.toLocal());
+    final ago = posted == null ? '' : postedAgo(l, posted);
     final bonus = f['kind'] != 'team' ? ((f['visit_bonus_inr'] as num?) ?? maxBonusInr()) : 0;
     final photos = ((item?['photos'] as List?) ?? const []).cast<String>();
     final audio = item?['audio'] as Map?;
     final amt = _amount;
     final floor = job == null ? null : minWageFloor(job);
     final blocked = job != null && _belowFloor(job);
-    final canSend = job != null && _open(job) && amt != null && amt >= minQuoteInr && !blocked;
+    final canSend = job != null && _open(job) && quoteBlock(job, amt) == null;
+    final lowest = job == null ? minQuoteInr : lowestQuote(job);
 
     final field = MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
@@ -167,8 +165,9 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
                 style: context.tt.displayLarge!.copyWith(fontSize: 28, fontFeatures: BC.tabular),
-                decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
-                    filled: false, hintText: '0', hintStyle: TextStyle(color: BC.line)),
+                decoration: InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
+                    filled: false, hintText: l.fxTypePrice, hintMaxLines: 1,
+                    hintStyle: context.tt.titleMedium!.copyWith(color: BC.inkMuted, fontWeight: FontWeight.w600)),
                 onChanged: (_) => setState(() {}),
               ),
             ),
@@ -177,7 +176,7 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
       ),
     );
     final minus = _stepBtn('−₹$quickQuoteStep', -quickQuoteStep,
-        enabled: (amt ?? 0) > minQuoteInr, semantics: l.i2PriceDown(quickQuoteStep), key: const ValueKey('quickMinus'));
+        enabled: amt != null && amt > lowest, semantics: l.i2PriceDown(quickQuoteStep), key: const ValueKey('quickMinus'));
     final plus = _stepBtn('+₹$quickQuoteStep', quickQuoteStep, enabled: true, semantics: l.i2PriceUp(quickQuoteStep), key: const ValueKey('quickPlus'));
 
     return SafeArea(
@@ -232,20 +231,17 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
                 const SizedBox(height: 10),
               ],
               if (_open(job)) ...[
-                if (job['fair_range'] is Map) ...[
-                  FairPriceBanner(fairRange: (job['fair_range'] as Map).cast<String, dynamic>(), priceInr: amt),
-                  const SizedBox(height: 10),
-                ],
+                Text(l.yourPrice, style: context.tt.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
                 if (bigText(context, 1.2)) ...[
                   field,
                   const SizedBox(height: 8),
                   Row(children: [Expanded(child: minus), const SizedBox(width: 8), Expanded(child: plus)]),
                 ] else
                   Row(children: [Expanded(flex: 3, child: minus), const SizedBox(width: 8), Expanded(flex: 5, child: field), const SizedBox(width: 8), Expanded(flex: 3, child: plus)]),
-                if (blocked) ...[
+                if (blocked && floor != null) ...[
                   const SizedBox(height: 8),
-                  Text(l.feedBelowMin, key: const ValueKey('quickBelowMin'),
-                      style: context.tt.bodyMedium!.copyWith(color: BC.danger, fontWeight: FontWeight.w700, height: 1.35)),
+                  MinPriceLine(key: const ValueKey('quickBelowMin'), amount: floor),
                 ],
                 const SizedBox(height: 12),
                 PrimaryButton(
@@ -253,7 +249,7 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
                   big: true,
                   busy: _sending,
                   icon: Icons.send_rounded,
-                  label: blocked && floor != null ? l.feedMinPrice(inr(floor)) : (amt != null && amt >= minQuoteInr ? l.sendPrice(inr(amt)) : l.quotePrice),
+                  label: canSend && amt != null ? l.sendPrice(inr(amt)) : l.quotePrice,
                   onPressed: canSend ? _send : null,
                 ),
               ] else

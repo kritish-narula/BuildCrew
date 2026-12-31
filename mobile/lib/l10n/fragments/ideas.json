@@ -491,12 +491,12 @@
     "hinglish": "Aap sabse upar ke level par hain. Quality banaye rakho."
   },
   "levelFairNote": {
-    "en": "Your suggested price range is {pct}% higher at this level.",
-    "hi": "इस स्तर पर आपकी सुझाई कीमत की रेंज {pct}% ऊँची है।",
+    "en": "At this level you can ask about {pct}% more for your work.",
+    "hi": "इस स्तर पर आप अपने काम के लिए करीब {pct}% ज़्यादा माँग सकते हैं।",
     "placeholders": {
       "pct": "int"
     },
-    "hinglish": "Is level par aapka suggested rate {pct}% zyada hai."
+    "hinglish": "Is level par aap apne kaam ke liye kareeb {pct}% zyada maang sakte hain."
   },
   "streakWeeks": {
     "en": "{n}-week streak",

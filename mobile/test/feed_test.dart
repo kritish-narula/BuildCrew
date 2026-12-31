@@ -108,6 +108,7 @@ void main() {
 
     test('NEW = posted in the last 24 h, not opened, not quoted', () async {
       expect(isNewJob(_card('a')), isTrue);
+      expect(isNewJob(_card('f', age: const Duration(minutes: 1), quoted: true)), isFalse, reason: 'never NEW once he sent a price');
       expect(isNewJob(_card('b', age: const Duration(hours: 23))), isTrue);
       expect(isNewJob(_card('c', age: const Duration(hours: 25))), isFalse, reason: 'older than a day');
       expect(isNewJob(_card('d', quoted: true)), isFalse, reason: 'he already sent a price');
@@ -162,14 +163,70 @@ void main() {
       expect((f.maxKm, f.sort), (3.0, FeedSort.newest), reason: 'his chips are kept, the order becomes Newest');
     });
 
-    test('suggested price: his earlier quote, else the fair median to ₹50, never below the minimum wage', () {
+    test('fx7: the price starts from his own earlier quote only - never from an estimate', () {
       expect(suggestedQuote({'my_bid': {'price_inr': 1234}, 'fair_range': {'median': 900}}), 1234);
-      expect(suggestedQuote({'fair_range': {'median': 1234, 'min_wage_total': 700}}), 1250);
-      expect(suggestedQuote({'fair_range': {'median': 600, 'min_wage_total': 720}}), 750);
-      expect(suggestedQuote({'kind': 'team', 'fair_range': {'median': 900}}), isNull);
+      expect(suggestedQuote({'fair_range': {'median': 1234, 'min_wage_total': 700}}), isNull, reason: 'no fair median prefill');
+      expect(suggestedQuote({'min_price_inr': 720}), isNull);
       expect(suggestedQuote(const {}), isNull);
-      expect(minWageFloor({'fair_range': {'min_wage_total': 719.4}}), 720);
+      expect(minWageFloor({'min_price_inr': 719.4}), 720);
+      expect(minWageFloor({'fair_range': {'min_wage_total': 719.4}}), 720, reason: 'an older server');
       expect(minWageFloor(const {}), isNull);
+      expect(lowestQuote({'min_price_inr': 720}), 720);
+      expect(lowestQuote(const {}), minQuoteInr);
+    });
+
+    test('fx7: Send is blocked when empty or below the minimum wage; −/+ never go under the minimum', () {
+      const job = {'min_price_inr': 720};
+      expect(quoteBlock(job, null), QuoteBlock.empty);
+      expect(quoteBlock(job, 50), QuoteBlock.empty);
+      expect(quoteBlock(job, 700), QuoteBlock.belowMin);
+      expect(quoteBlock(job, 720), isNull);
+      expect(quoteBlock(const {}, 100), isNull);
+      expect(nudgePrice(null, 100, 100), 100, reason: 'empty + = first ₹100 step');
+      expect(nudgePrice(null, 100, 720), 720, reason: 'or the minimum allowed');
+      expect(nudgePrice(null, 50, 100), 100);
+      expect(nudgePrice(800, -100, 720), 720, reason: '− never below the minimum');
+      expect(nudgePrice(800, 100, 720), 900);
+    });
+
+    test('fx7: NEW for the first 3 minutes even after opening; after that only until opened', () async {
+      final now = DateTime.now();
+      final j = _card('o1', age: const Duration(minutes: 1));
+      await SeenJobs.mark('o1');
+      expect(isNewJob(j, now: now), isTrue, reason: 'opened 1 min after posting: still NEW');
+      expect(isNewJob(j, now: now.add(const Duration(minutes: 1, seconds: 50))), isTrue, reason: 'still inside 3 min');
+      expect(isNewJob(j, now: now.add(const Duration(minutes: 2, seconds: 10))), isFalse, reason: 'past 3 min and opened');
+      final k = _card('o2', age: const Duration(minutes: 10));
+      expect(isNewJob(k, now: now), isTrue, reason: 'not opened yet');
+      await SeenJobs.mark('o2');
+      expect(isNewJob(k, now: now), isFalse);
+      expect(isNewJob({..._card('o3'), 'posted_at': now.add(const Duration(seconds: 30)).toIso8601String()}, now: now), isTrue,
+          reason: 'a phone clock a little behind the server');
+    });
+
+    test('fx7: freshness and feed sections by posted time', () {
+      expect(freshness(const Duration(minutes: 5)), JobFreshness.hot);
+      expect(freshness(const Duration(minutes: 14, seconds: 59)), JobFreshness.hot);
+      expect(freshness(const Duration(minutes: 15)), JobFreshness.recent);
+      expect(freshness(const Duration(minutes: 59)), JobFreshness.recent);
+      expect(freshness(const Duration(hours: 2)), JobFreshness.old);
+      final now = DateTime(2026, 12, 30, 15, 0);
+      expect(feedBucket(DateTime(2026, 12, 30, 14, 30), now: now), FeedBucket.justNow);
+      expect(feedBucket(DateTime(2026, 12, 30, 9, 0), now: now), FeedBucket.today);
+      expect(feedBucket(DateTime(2026, 12, 29, 23, 0), now: now), FeedBucket.yesterday);
+      expect(feedBucket(DateTime(2026, 12, 27, 9, 0), now: now), FeedBucket.older);
+    });
+
+    test('fx7: strictly newest first, whatever was opened, quoted or urgent', () async {
+      final jobs = [
+        {..._card('u', age: const Duration(hours: 3)), 'urgent': true},
+        _card('q', age: const Duration(minutes: 30), quoted: true),
+        _card('n', age: const Duration(seconds: 20)),
+        _card('o', age: const Duration(days: 2)),
+        _card('y', age: const Duration(hours: 20)),
+      ];
+      await SeenJobs.mark('n');
+      expect(const FeedFilters().apply(jobs).map((j) => j['id']), ['n', 'q', 'u', 'y', 'o']);
     });
   });
 
@@ -291,7 +348,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       final l = L.of(t.element(find.byType(JobCard).first));
       expect(find.byKey(const ValueKey('jobFair-f1')), findsNothing, reason: 'fix6: the fair range is shown where the price is chosen');
-      expect(find.text(l.dsFair('₹1,100 – ₹1,750')), findsNothing);
+      expect(find.textContaining('Fair'), findsNothing);
       expect(find.textContaining('1,100'), findsNothing);
       expect(find.byKey(const ValueKey('jobFair-t1')), findsNothing);
       expect(find.byType(BonusPill), findsOneWidget, reason: 'the homeowner job keeps its bonus pill; the team job has none');
@@ -311,6 +368,43 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       expect(hides, 1);
+    });
+
+    testWidgets('fx7: the posted-time chip leads every card - words and colour by age', (t) async {
+      await t.pumpWidget(_app(Scaffold(
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+        JobCard(job: _card('h1', age: const Duration(minutes: 5)), isNew: true, onTap: () {}, onQuote: () {}, lang: 'en'),
+        JobCard(job: _card('r1', age: const Duration(minutes: 40)), onTap: () {}, onQuote: () {}, lang: 'en'),
+        JobCard(job: _card('o1', age: const Duration(hours: 3)), onTap: () {}, onQuote: () {}, lang: 'en'),
+        JobCard(job: _card('j1', age: const Duration(seconds: 10)), onTap: () {}, onQuote: () {}, lang: 'en'),
+      ]))));
+      await t.pump(const Duration(milliseconds: 300));
+      final l = L.of(t.element(find.byType(JobCard).first));
+      expect(find.text(l.fxPostedAgo(l.fxMinAgo(5))), findsOneWidget);
+      expect(l.fxPostedAgo(l.fxMinAgo(5)), 'Posted 5 min ago');
+      expect(l.fxMinAgo(1), '1 min ago');
+      expect(find.text(l.fxPostedAgo(l.fxMinAgo(40))), findsOneWidget);
+      expect(find.text(l.fxPostedAgo(l.fxHrAgo(3))), findsOneWidget);
+      expect(find.text(l.fxPostedAgo(l.fxJustNow)), findsOneWidget);
+      Color ink(String id) => t.widget<Text>(find.descendant(of: find.byKey(ValueKey('jobPosted-$id')), matching: find.byType(Text))).style!.color!;
+      expect(ink('h1'), BC.brandDark, reason: '< 15 min: bright orange');
+      expect(ink('r1'), BC.ink, reason: '< 1 h: normal');
+      expect(ink('o1'), BC.inkMuted, reason: 'older: muted grey');
+      // the chip sits on the top row, above the summary, with the NEW pill on the same row
+      final chip = t.getRect(find.byKey(const ValueKey('jobPosted-h1')));
+      expect(chip.top, lessThan(t.getTopLeft(find.byKey(const ValueKey('jobTitle-h1'))).dy));
+      expect(t.getCenter(find.byKey(const ValueKey('newBadge-h1'))).dy, moreOrLessEquals(chip.center.dy, epsilon: 6));
+      // the place line no longer carries the time: just "Kothrud · 1.2 km"
+      expect(find.text('Kothrud · ${l.kmAway('1.2')}'), findsNWidgets(4));
+    });
+
+    testWidgets('fx7: hindi plurals and words for the posted time', (t) async {
+      await t.pumpWidget(_app(Scaffold(body: JobCard(job: _card('h1', age: const Duration(hours: 1, minutes: 5)), onTap: () {}, lang: 'hi')), lang: 'hi'));
+      await t.pump(const Duration(milliseconds: 300));
+      final l = L.of(t.element(find.byType(JobCard)));
+      expect(l.fxHrAgo(1), '1 घंटा पहले');
+      expect(l.fxHrAgo(2), '2 घंटे पहले');
+      expect(find.text(l.fxPostedAgo(l.fxHrAgo(1))), findsOneWidget);
     });
 
     testWidgets('summary strip: bonus + To do side by side; no to-do -> the bonus tile alone; taps open', (t) async {
@@ -467,16 +561,19 @@ void main() {
       expect(find.byKey(const ValueKey('quickQuoteSheet')), findsOneWidget);
       expect(find.byType(JobDetailScreen), findsNothing, reason: 'quoted right from the feed');
       final field = t.widget<TextField>(find.byKey(const ValueKey('quickPrice')));
-      final start = int.parse(field.controller!.text);
-      expect(start, suggestedQuote(job), reason: 'prefilled like the job screen');
-      expect(start, greaterThanOrEqualTo(floor!));
+      expect(field.controller!.text, isEmpty, reason: 'fx7: no prefilled estimate');
+      expect(find.text(l.fxTypePrice), findsOneWidget);
+      expect(t.widget<PrimaryButton>(find.byKey(const ValueKey('quickSend'))).onPressed, isNull, reason: 'nothing typed yet');
+      expect(find.textContaining('Fair'), findsNothing);
+      expect(find.textContaining('fair'), findsNothing);
+      final start = ((floor! + 99) ~/ 100) * 100 + 100; // a round price above the minimum wage
 
-      // below the minimum wage: the button says so and does nothing
+      // below the minimum wage: a short red line, Send stays off
       await t.enterText(find.byKey(const ValueKey('quickPrice')), '${floor - 50}');
       await t.pump();
       expect(find.byKey(const ValueKey('quickBelowMin')), findsOneWidget);
       expect(t.widget<PrimaryButton>(find.byKey(const ValueKey('quickSend'))).onPressed, isNull);
-      expect(find.text(l.feedMinPrice(inr(floor))), findsOneWidget);
+      expect(find.text(l.fxMinPriceLine(inr(floor))), findsOneWidget);
 
       // +₹100 / -₹100
       await t.enterText(find.byKey(const ValueKey('quickPrice')), '$start');
@@ -510,6 +607,47 @@ void main() {
       expect(find.byKey(const ValueKey('quickQuote-jn1')), findsNothing);
       expect(find.byKey(const ValueKey('newBadge-jn1')), findsNothing);
       expect(top(t, 'job-jn1'), lessThan(top(t, 'job-j1')), reason: 'fix6: a quoted job keeps its newest-first place');
+      await done(t);
+    });
+
+    testWidgets('fx7: job screen - no fair price, empty price field, Send off until a valid price, minimum-wage block', (t) async {
+      tallScreen(t);
+      await fresh(t);
+      final job = (await t.runAsync(() => state.api.workerJob('jn1')))!;
+      final floor = minWageFloor(job)!;
+      expect(job.containsKey('fair_range'), isFalse, reason: 'the app is not even sent a range');
+      await t.pumpWidget(_app(JobDetailScreen(state: state, jobId: 'jn1')));
+      await _settle(t, 3000);
+      final l = L.of(t.element(find.byType(JobDetailScreen)));
+      expect(find.textContaining('Fair'), findsNothing);
+      expect(find.textContaining('fair'), findsNothing);
+      expect(find.textContaining('days of work'), findsNothing);
+      expect(t.widget<TextField>(find.byKey(const ValueKey('detailPrice'))).controller!.text, isEmpty);
+      expect(t.widget<PrimaryButton>(find.byKey(const ValueKey('detailSend'))).onPressed, isNull);
+      expect(find.text(l.i2SaveLater), findsOneWidget, reason: 'labelled tool buttons');
+      expect(find.text(l.i2NotInterested), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('detailPrice')), '${floor - 10}');
+      await t.pump();
+      expect(find.byKey(const ValueKey('detailBelowMin')), findsOneWidget);
+      expect(find.text(l.fxMinPriceLine(inr(floor))), findsOneWidget);
+      expect(t.widget<PrimaryButton>(find.byKey(const ValueKey('detailSend'))).onPressed, isNull, reason: 'same rule as the quick sheet');
+      await t.enterText(find.byKey(const ValueKey('detailPrice')), '${floor + 50}');
+      await t.pump();
+      expect(find.byKey(const ValueKey('detailBelowMin')), findsNothing);
+      expect(t.widget<PrimaryButton>(find.byKey(const ValueKey('detailSend'))).onPressed, isNotNull);
+      await t.pumpWidget(const SizedBox());
+      await _settle(t, 1500);
+      await done(t);
+    });
+
+    testWidgets('fx7: a job opened in its first 3 minutes keeps NEW on the feed', (t) async {
+      tallScreen(t);
+      await fresh(t);
+      final now = DateTime.now();
+      final j = {'id': 'fresh1', 'posted_at': now.subtract(const Duration(minutes: 1)).toIso8601String(), 'already_bid': false};
+      await t.runAsync(() => SeenJobs.mark('fresh1'));
+      expect(isNewJob(j), isTrue);
+      expect(isNewJob(j, now: now.add(const Duration(minutes: 3))), isFalse);
       await done(t);
     });
 

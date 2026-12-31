@@ -82,4 +82,5 @@ def test_bids_and_worker_detail_carry_fair_fields():
     assert "below_min_wage" in verdicts and "fair" in verdicts
     assert all({"verdict", "low", "high", "min_wage_total"} <= set(b["fair"]) for b in d["bids"])
     w = client.get(f"/worker/jobs/{bidding['id']}", headers=tok("9200000005")).json()
-    assert {"low", "median", "high", "min_wage_total", "est_days"} <= set(w["fair_range"])
+    # fx7: the worker app gets only the legal minimum wage, never a fair / estimated range
+    assert "fair_range" not in w and w["min_price_inr"] > 0

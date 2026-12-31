@@ -2,10 +2,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart' show Json;
 
-/// Worker feed helpers (owner request "feed"): which jobs are NEW and which jobs the quick "Send price" sheet can quote
-/// without the full job screen. The order is FeedFilters.apply alone (newest first by default; fix6: quoted jobs no
-/// longer sink, opened jobs never move). The card shows no fair price any more (fix6): the range lives in the quick
-/// sheet and the job screen, where the price is chosen.
+/// Worker feed helpers (owner request "feed"): which jobs are NEW, how fresh they are (time chip, section labels) and
+/// which jobs the quick "Send price" sheet can quote without the full job screen. The order is FeedFilters.apply alone
+/// (newest first by default; fix6: quoted jobs no longer sink, opened jobs never move). fx7: no fair price anywhere.
 
 /// Jobs the worker has already opened (job detail) or quoted, kept on the phone so the bright "NEW" badge goes away.
 /// In memory after the first [load]; every [mark] is written through to SharedPreferences (best effort).
@@ -57,18 +56,50 @@ class SeenJobs {
   }
 }
 
-/// How long a posted job counts as "new".
+/// How long a posted job can count as "new" (once he has opened it, only [newJobMinWindow]).
 const newJobWindow = Duration(hours: 24);
 
-/// True for a job posted in the last 24 h that this worker has neither opened nor quoted.
+/// fx7 (owner): a job shows NEW for at least its first 3 minutes, even after he opened it.
+const newJobMinWindow = Duration(minutes: 3);
+
+/// How old the job is at [now] (a clock a little behind the server gives a small negative age: treated as zero).
+Duration? jobAge(Json j, {DateTime? now}) {
+  final posted = DateTime.tryParse('${j['posted_at'] ?? ''}');
+  if (posted == null) return null;
+  final age = (now ?? DateTime.now()).difference(posted.toLocal());
+  return age.isNegative ? Duration.zero : age;
+}
+
+/// NEW badge (fx7): never once he has sent a price; always in the first 3 minutes after posting (opening it does not
+/// hide it then); after that until he opens it, for at most 24 h. Uses the current time on every rebuild, so the 4 s
+/// feed poll flips it without a manual refresh.
 bool isNewJob(Json j, {DateTime? now}) {
   if (j['already_bid'] == true) return false;
   final id = '${j['id'] ?? ''}';
-  if (id.isEmpty || SeenJobs.contains(id)) return false;
-  final posted = DateTime.tryParse('${j['posted_at'] ?? ''}');
-  if (posted == null) return false;
-  final age = (now ?? DateTime.now()).difference(posted.toLocal());
-  return !age.isNegative ? age < newJobWindow : true; // a clock a little behind the server still counts as new
+  if (id.isEmpty) return false;
+  final age = jobAge(j, now: now);
+  if (age == null || age >= newJobWindow) return false;
+  if (age < newJobMinWindow) return true;
+  return !SeenJobs.contains(id);
+}
+
+/// How fresh a job is, for the time chip colour on the card: < 15 min hot, < 1 h recent, older muted.
+enum JobFreshness { hot, recent, old }
+
+JobFreshness freshness(Duration age) =>
+    age < const Duration(minutes: 15) ? JobFreshness.hot : (age < const Duration(hours: 1) ? JobFreshness.recent : JobFreshness.old);
+
+/// The section a job falls in on the newest-first feed: "Just now" (< 1 h), "Earlier today", "Yesterday", "Older".
+enum FeedBucket { justNow, today, yesterday, older }
+
+FeedBucket feedBucket(DateTime posted, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final p = posted.toLocal();
+  if (n.difference(p) < const Duration(hours: 1)) return FeedBucket.justNow;
+  final days = DateTime(n.year, n.month, n.day).difference(DateTime(p.year, p.month, p.day)).inDays;
+  if (days <= 0) return FeedBucket.today;
+  if (days == 1) return FeedBucket.yesterday;
+  return FeedBucket.older;
 }
 
 /// Jobs the quick sheet cannot price well: team sites (daily wage per trade line), several work cards ("your price for

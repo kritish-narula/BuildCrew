@@ -13,7 +13,6 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/ai_widgets.dart';
 import '../../widgets/common.dart';
-import '../../widgets/fair_price.dart';
 import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/imp2_widgets.dart';
 import '../../widgets/feat1_widgets.dart';
@@ -43,7 +42,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   Json? _job;
   bool _failed = false;
   bool _sending = false;
-  bool _prefilled = false; // pre-fill once (old quote or fair median), never again (or the field can't be cleared)
+  bool _prefilled = false; // pre-fill once (his own earlier quote only), never again (or the field can't be cleared)
   bool _spoken = false; // auto-read the job summary once per open
 
   static const _step = quoteStep;
@@ -67,10 +66,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     try {
       final j = await widget.state.api.workerJob(widget.jobId);
       if (!mounted) return;
-      unawaited(SeenJobs.mark(widget.jobId)); // opened: the feed's "NEW" badge goes away
+      unawaited(SeenJobs.mark(widget.jobId)); // opened: the feed's "NEW" badge goes (after its first 3 minutes)
       if (!_prefilled && _price.text.isEmpty) {
         _prefilled = true;
-        // His earlier quote, else the fair median rounded to ₹50, so the worker only nudges it up or down.
+        // fx7: only his own earlier quote; otherwise the field starts empty ("Type your price"), no estimate.
         final start = suggestedQuote(j);
         if (start != null) _price.text = '$start';
       }
@@ -87,11 +86,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   String _speech(L l, Json job) {
     final items = (job['work_items'] as List).cast<Json>();
     final where = '${job['address']}${job['distance_km'] != null ? ' · ${l.kmAway((job['distance_km'] as num).toStringAsFixed(1))}' : ''}';
-    final fair = job['fair_range'] is Map ? (job['fair_range'] as Map) : null;
     return [
       where,
       for (final it in items) '${l.workN(it['index'] as int)}. ${tradeLabel(l, it['trade'] as String)}. ${it['text'] ?? ''}',
-      if (fair != null && fair['low'] is num && fair['high'] is num) '${l.fairRangeTitle}: ${inrRange(fair['low'] as num, fair['high'] as num)}',
     ].join('. ');
   }
 
@@ -119,14 +116,16 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
   void _nudge(int delta) {
     tapFeedback();
-    final cur = _amount ?? 0;
-    final next = (cur + delta).clamp(100, 9999999);
-    setState(() => _price.text = '$next');
+    final job = _job;
+    setState(() => _price.text = '${nudgePrice(_amount, delta, job == null ? minQuoteInr : lowestQuote(job))}');
   }
+
+  /// fx7: the same rule as the quick sheet - nothing typed / under ₹100 / under the minimum wage = Send stays off.
+  bool _canSend(Json? job) => job != null && quoteBlock(job, _amount) == null;
 
   Future<void> _send() async {
     final amt = _amount;
-    if (_sending || amt == null || amt < minQuoteInr) return;
+    if (_sending || !_canSend(_job)) return;
     setState(() => _sending = true);
     try {
       // the same path as the feed's quick "Send price" sheet (validation, offline queue, confirmation, errors)
@@ -146,25 +145,6 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l.jobDetails, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          // Only for jobs still on offer and not a "hire again" request (those are declined from the To-do list).
-          if (job != null && job['direct'] == null && _canQuote(job) && job['my_bid'] == null) ...[
-            IconButton(
-              key: const ValueKey('detailSave'),
-              tooltip: job['saved'] == true ? l.i2RemoveSaved : l.i2SaveLater,
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              onPressed: _toggleSave,
-              icon: Icon(job['saved'] == true ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: job['saved'] == true ? BC.brand : BC.ink),
-            ),
-            IconButton(
-              key: const ValueKey('detailHide'),
-              tooltip: l.i2NotInterested,
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              onPressed: _hide,
-              icon: const Icon(Icons.visibility_off_outlined),
-            ),
-          ],
-        ],
       ),
       // The one primary action lives at the bottom, in the thumb zone.
       bottomNavigationBar: canQuote
@@ -175,9 +155,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 child: PrimaryButton(
                   big: true,
                   busy: _sending,
-                  onPressed: (_amount ?? 0) >= 100 ? _send : null,
+                  key: const ValueKey('detailSend'),
+                  onPressed: _canSend(job) ? _send : null,
                   icon: Icons.send_rounded,
-                  label: _amount != null && _amount! >= 100 ? l.sendPrice(inr(_amount)) : l.quotePrice,
+                  label: _canSend(job) ? l.sendPrice(inr(_amount)) : l.quotePrice,
                 ),
               ),
             )
@@ -241,11 +222,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final stacked = bigText(context, 1.2);
     final tradeCodes = [for (final it in items) '${it['trade']}'].toSet().toList();
     final tradeInk = Color.lerp(TradeStyle.of(tradeCodes.isEmpty ? '' : tradeCodes.first).color, BC.ink, 0.3)!;
-    final fr = job['fair_range'] is Map ? (job['fair_range'] as Map) : null;
-    final (num, num)? fair = (!isTeam && fr != null && fr['low'] is num && fr['high'] is num) ? (fr['low'] as num, fr['high'] as num) : null;
+    final lowest = lowestQuote(job);
+    final floor = minWageFloor(job);
+    final blocked = quoteBlock(job, _amount) == QuoteBlock.belowMin;
     final field = MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: BC.bg, borderRadius: BorderRadius.circular(BC.r), border: Border.all(color: BC.brand, width: 1.5)),
+      decoration: BoxDecoration(color: BC.bg, borderRadius: BorderRadius.circular(BC.r), border: Border.all(color: blocked ? BC.danger : BC.brand, width: 1.5)),
       child: Row(children: [
         ExcludeSemantics(child: Text('₹', style: context.tt.headlineSmall!.copyWith(color: BC.inkSoft))),
         const SizedBox(width: 4),
@@ -253,19 +235,21 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           child: Semantics(
             label: isTeam ? l.teamYourDaily : l.yourPrice,
             child: TextField(
+            key: const ValueKey('detailPrice'),
             controller: _price,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
             style: context.tt.displayLarge!.copyWith(fontSize: 28, fontFeatures: BC.tabular), // fits ₹99,999 between the ±50 buttons on a 320dp phone
-            decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
-                filled: false, hintText: '0', hintStyle: TextStyle(color: BC.line)),
+            decoration: InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
+                filled: false, hintText: l.fxTypePrice, hintMaxLines: 1,
+                hintStyle: context.tt.titleMedium!.copyWith(color: BC.inkMuted, fontWeight: FontWeight.w600)),
             onChanged: (_) => setState(() {}),
           ),
           ),
         ),
       ]),
     ));
-    final minus = _stepBtn('−₹$_step', -_step, enabled: (_amount ?? 0) > 100, semantics: l.i2PriceDown(_step));
+    final minus = _stepBtn('−₹$_step', -_step, enabled: _amount != null && _amount! > lowest, semantics: l.i2PriceDown(_step));
     final plus = _stepBtn('+₹$_step', _step, enabled: true, semantics: l.i2PriceUp(_step));
     return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
       if (direct != null && open) ...[
@@ -286,7 +270,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ],
         const SizedBox(height: 12),
       ],
-      // design pass: what work it is first ("🔧 Plumber · Mason"), then the summary, where / when / fair price, the bonus
+      // design pass (fx7: no fair price): what work it is first ("🔧 Plumber · Mason"), then the summary, where / when,
+      // the labelled Save / Not interested buttons, the bonus
       if (tradeCodes.isNotEmpty)
         Padding(
           key: const ValueKey('detailTrades'),
@@ -296,7 +281,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             const SizedBox(width: 6),
             Expanded(
               child: Text(tradeCodes.map((t) => tradeLabel(l, t)).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.35, color: tradeInk)),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.35, color: tradeInk)),
             ),
           ]),
         ),
@@ -334,15 +319,36 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ]),
             ]),
           ),
-          // the fair price for this job, at a glance (the full guidance sits next to the price field below)
-          if (fair != null) ...[
-            const SizedBox(height: 8),
-            Text(l.dsFair(inrRange(fair.$1, fair.$2)), key: const ValueKey('detailFair'), maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.35, color: BC.money, fontFeatures: BC.tabular)),
-          ],
         ]),
       ),
       const SizedBox(height: 12),
+      // Save for later / Not interested: labelled buttons (they used to be bare icons in the app bar). Only for jobs still
+      // on offer and not a "hire again" request (those are declined from the To-do list).
+      if (job['direct'] == null && _canQuote(job) && myBid == null) ...[
+        Row(children: [
+          Expanded(
+            child: _ToolButton(
+              key: const ValueKey('detailSave'),
+              icon: job['saved'] == true ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              label: job['saved'] == true ? l.dsSaved : l.i2SaveLater,
+              semantics: job['saved'] == true ? l.i2RemoveSaved : l.i2SaveLater,
+              active: job['saved'] == true,
+              onPressed: _toggleSave,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _ToolButton(
+              key: const ValueKey('detailHide'),
+              icon: Icons.visibility_off_outlined,
+              label: l.i2NotInterested,
+              semantics: l.i2NotInterested,
+              onPressed: _hide,
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
+      ],
       // wk5: homeowner job -> the visit bonus, big and green, before he quotes
       if (adv && ((job['visit_bonus_inr'] as num?) ?? 0) > 0) ...[
         BonusStrip(max: job['visit_bonus_inr'] as num),
@@ -442,13 +448,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               Row(children: [Expanded(child: minus), const SizedBox(width: 8), Expanded(child: plus)]),
             ] else
               Row(children: [Expanded(flex: 3, child: minus), const SizedBox(width: 8), Expanded(flex: 5, child: field), const SizedBox(width: 8), Expanded(flex: 3, child: plus)]),
+            // fx7: below the minimum wage = a short red line and Send stays off (the same rule as the quick sheet)
+            if (blocked && floor != null) ...[
+              const SizedBox(height: 8),
+              MinPriceLine(key: const ValueKey('detailBelowMin'), amount: floor),
+            ],
             const SizedBox(height: 10),
             VoiceAmountButton(lang: lang, onAmount: (n) => setState(() => _price.text = '$n')),
-            const SizedBox(height: 12),
-            if (job['fair_range'] is Map) ...[
-              FairPriceBanner(fairRange: (job['fair_range'] as Map).cast<String, dynamic>(), priceInr: _amount),
-              const SizedBox(height: 4),
-            ],
             if (myBid != null) ...[
               const SizedBox(height: 6),
               SecondaryButton(
@@ -463,6 +469,36 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         Align(alignment: Alignment.centerLeft, child: StatusPill(label: l.jobClosedMsg, color: BC.closed, bg: BC.closedSoft)),
     ]);
   }
+}
+
+/// A labelled 48 dp outlined button for the job screen's tools (Save for later / Not interested).
+class _ToolButton extends StatelessWidget {
+  const _ToolButton({super.key, required this.icon, required this.label, required this.semantics, required this.onPressed, this.active = false});
+  final IconData icon;
+  final String label, semantics;
+  final VoidCallback onPressed;
+  final bool active;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: semantics,
+        excludeSemantics: true,
+        onTap: onPressed,
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            foregroundColor: active ? BC.brandDark : BC.ink,
+            backgroundColor: active ? BC.brandSoft : Colors.white,
+            side: BorderSide(color: active ? BC.brand : BC.line, width: 1.5),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BC.rSm)),
+          ),
+          icon: Icon(icon, size: 20),
+          label: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.25)),
+        ),
+      );
 }
 
 /// One work card: number + trade, gallery, translated text, audio player.

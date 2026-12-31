@@ -10,7 +10,6 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/ai_widgets.dart';
 import '../../widgets/common.dart';
-import '../../widgets/fair_price.dart';
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/feat2_widgets.dart';
 import '../../widgets/job_progress.dart';
@@ -930,14 +929,12 @@ class _NextStep extends StatelessWidget {
   }
 }
 
-/// "Fair price · 4.8★ · 1.2 km · Police verified" from the server's `match_reasons`.
+/// "4.8★ · 1.2 km · Police verified" from the server's `match_reasons` (fx7: the price verdict is never shown).
 String matchWhy(L l, Json bid) {
   final out = <String>[];
   for (final r in ((bid['match_reasons'] as List?) ?? const []).cast<Map>()) {
     final v = r['value'];
     switch (r['code']) {
-      case 'fair':
-        out.add(l.cxFairPrice);
       case 'rating':
         out.add('${(v as num).toStringAsFixed(1)}★');
       case 'distance':
@@ -1002,9 +999,13 @@ class _BidCard extends StatelessWidget {
                       Flexible(child: Text(w['name'] as String, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
                       WorkerMarks(w),
                     ]),
-                    Row(children: [
+                    const SizedBox(height: 2),
+                    // fx7: rating · jobs done · distance on one wrap-safe line
+                    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 2, children: [
                       StarBadge(w['rating'] as num),
-                      Flexible(child: Text('  ·  ${l.jobsDone((w['completed_jobs'] as num).toInt())}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.inkSoft, fontWeight: FontWeight.w600))),
+                      Text('· ${l.jobsDone((w['completed_jobs'] as num).toInt())}', style: const TextStyle(fontSize: 14, color: BC.inkSoft, fontWeight: FontWeight.w600)),
+                      if (km != null)
+                        Text('· ${l.cxKmAway(km.toStringAsFixed(1))}', key: const ValueKey('bidKm'), style: const TextStyle(fontSize: 14, color: BC.inkSoft, fontWeight: FontWeight.w600)),
                     ]),
                   ]),
                 ),
@@ -1015,9 +1016,14 @@ class _BidCard extends StatelessWidget {
                 ]),
               ]),
             ),
-            if (bid['fair'] is Map) ...[
+            // fx7: no "Fair price ✓" / "Higher than usual" verdicts on quotes; the price is fixed once accepted
+            if (bid['status'] == 'pending') ...[
               const SizedBox(height: 10),
-              FairBidBadge(fair: (bid['fair'] as Map).cast<String, dynamic>()),
+              Row(key: const ValueKey('bidPriceFixed'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.lock_outline_rounded, size: 18, color: BC.money),
+                const SizedBox(width: 6),
+                Expanded(child: Text(l.fxPriceFixedNote, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.35, color: BC.money))),
+              ]),
             ],
             if (bid['split'] is Map && bid['status'] == 'pending') ...[
               const SizedBox(height: 8),
@@ -1027,11 +1033,10 @@ class _BidCard extends StatelessWidget {
               const SizedBox(height: 8),
               QuoteExpiry(expiresAt: bid['expires_at'] as String?),
             ],
-            if (today || km != null || bid['schedule_flag'] != null || AvailabilityChip.has(w['availability']) || (w['level'] != null && w['level'] != 'helper') || ((bid['warranty_days'] as num?) ?? 0) > 0) ...[
+            if (today || bid['schedule_flag'] != null || AvailabilityChip.has(w['availability']) || (w['level'] != null && w['level'] != 'helper') || ((bid['warranty_days'] as num?) ?? 0) > 0) ...[
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 if (today) StatusPill(key: const ValueKey('canComeToday'), label: l.cxCanComeToday, color: BC.info, bg: BC.infoSoft, icon: Icons.bolt_rounded),
-                if (km != null) StatusPill(label: l.cxKmAway(km.toStringAsFixed(1)), color: BC.inkSoft, bg: BC.closedSoft, icon: Icons.near_me_rounded),
                 if (bid['schedule_flag'] != null)
                   StatusPill(
                       key: const ValueKey('scheduleFlag'),

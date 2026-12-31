@@ -13,7 +13,6 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/ai_widgets.dart';
 import '../../widgets/common.dart';
-import '../../widgets/fair_price.dart';
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
@@ -933,7 +932,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
               ),
               if (sug != null) ...[
                 const SizedBox(height: 6),
-                Text(l.teamWageHint(inrRange(sug['low'] as num, sug['high'] as num), inr(min)), style: BC.subtle),
+                Text(l.fxTeamMinWage(inr(min)), style: BC.subtle),
               ],
               const SizedBox(height: 8),
               Text(l.teamLineTotal(w.headcount, w.days, inr((w.wageInr ?? 0) * w.headcount * w.days)),

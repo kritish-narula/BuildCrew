@@ -164,7 +164,7 @@ def test_team_lifecycle_join_accept_pay_attend_settle_refund():
     f = next(j for j in feed if j["id"] == jid)
     assert f["kind"] == "team" and {i["trade"]: i["headcount"] for i in f["team"]["items"]} == {"mason": 2, "helper": 1}
     det = client.get(f"/worker/jobs/{jid}", headers=w1).json()
-    assert det["my_item"]["daily_wage_inr"] == 1000 and det["fair_range"]["low"] < det["fair_range"]["high"]
+    assert det["my_item"]["daily_wage_inr"] == 1000 and "fair_range" not in det and 0 < det["min_price_inr"] <= 1000
     # join at the offered wage (w1), quote own rate (w2, w3), helper applies (h1)
     for h, price in ((w1, 1000), (w2, 1050), (w3, 1000), (h1, 850)):
         assert client.post("/worker/bids", headers=h, json={"job_id": jid, "price_inr": price}).status_code == 200

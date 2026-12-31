@@ -664,8 +664,9 @@ void main() {
       await t.pumpWidget(_app(JobDetailScreen(state: state, jobId: id)));
       await _settle(t, 3000);
       expect(find.byKey(const ValueKey('detailSave')), findsOneWidget);
-      expect(find.byTooltip('Save for later'), findsOneWidget);
-      expect(find.byTooltip('Not interested'), findsOneWidget);
+      // fx7: labelled buttons (text on screen + one semantics label each) instead of bare app-bar icons
+      expect(find.descendant(of: find.byKey(const ValueKey('detailSave')), matching: find.text('Save for later')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('detailHide')), matching: find.text('Not interested')), findsOneWidget);
       // the ±50 buttons' labels are checked by the tap-target/label guidelines below once scrolled into view
       final plus = find.bySemanticsLabel('Increase price by ₹50');
       for (var i = 0; i < 10 && plus.evaluate().isEmpty; i++) {

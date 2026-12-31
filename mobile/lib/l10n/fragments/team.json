@@ -82,7 +82,7 @@
     "hinglish": "Kaam batao: kya toota hai, kitna bada, kahan"
   },
   "pjDescHelper": {
-    "en": "Workers can give a fair price only if they understand the work. Minimum 50 characters. A voice note is optional.",
+    "en": "Workers can give the right price only if they understand the work. Minimum 50 characters. A voice note is optional.",
     "hi": "काम समझ आएगा तभी मज़दूर सही दाम बताएँगे। कम से कम 50 अक्षर। वॉइस नोट चाहें तो जोड़ें।",
     "hinglish": "Workers tabhi sahi rate de paate hain jab kaam samajh aaye. Kam se kam 50 akshar. Voice note zaroori nahi."
   },
@@ -167,15 +167,6 @@
   "teamDailyWage": {
     "en": "Daily wage per worker",
     "hi": "प्रति मज़दूर दैनिक मज़दूरी"
-  },
-  "teamWageHint": {
-    "en": "Fair wage {range} per day. Minimum wage {min} per day.",
-    "hi": "सही मज़दूरी {range} प्रति दिन। न्यूनतम मज़दूरी {min} प्रति दिन।",
-    "placeholders": {
-      "range": "String",
-      "min": "String"
-    },
-    "hinglish": "Sahi wage {range} per day. Minimum wage {min} per day."
   },
   "teamWageBelowMin": {
     "en": "Below the minimum wage of {min} per day. Fair Wage Shield does not allow this offer.",

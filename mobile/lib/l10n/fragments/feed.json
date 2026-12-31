@@ -33,19 +33,6 @@
     "hi": "पूरी जानकारी देखें",
     "hinglish": "Poori jaankari dekhein"
   },
-  "feedMinPrice": {
-    "en": "Minimum {amount}",
-    "hi": "कम से कम {amount}",
-    "hinglish": "Kam se kam {amount}",
-    "placeholders": {
-      "amount": "String"
-    }
-  },
-  "feedBelowMin": {
-    "en": "This is below the minimum wage for this work. Raise your price to send it here, or open the full details.",
-    "hi": "यह इस काम की न्यूनतम मज़दूरी से कम है। यहाँ से भेजने के लिए दाम बढ़ाएँ, या पूरी जानकारी खोलें।",
-    "hinglish": "Yeh is kaam ki minimum wage se kam hai. Yahan se bhejne ke liye rate badhayein, ya poori jaankari kholein."
-  },
   "feedVoiceNote": {
     "en": "Voice note {time}",
     "hi": "आवाज़ {time}",

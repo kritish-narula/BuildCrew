@@ -1706,9 +1706,8 @@ class DemoApi implements Api {
       'work_items': [for (var i = 0; i < items.length; i++) _item((items[i] as Map).cast<String, dynamic>(), i, _lang)],
       'my_bid': mine == null ? null : {'id': mine['id'], 'price_inr': mine['price'], 'status': mine['status'], 'job_changed': _i1JobChanged(j, mine)},
       'bid_count': _all(d, 'bids').where((b) => b['job_id'] == id).length,
-      'fair_range': dw != null
-          ? DemoPricing.scaleRange({'low': dw['low'], 'median': dw['median'], 'high': dw['high'], 'min_wage_total': dw['min_wage'], 'est_days': 1}, mult)
-          : DemoPricing.fairRange(_pricingItems(j), _cityOf(d, j), myTrades, mult),
+      // fx7: no fair / estimated range for the app any more - only the legal minimum wage, used as a floor for his price
+      'min_price_inr': ((dw != null ? dw['min_wage'] : DemoPricing.fairRange(_pricingItems(j), _cityOf(d, j), myTrades, mult)['min_wage_total']) as num).ceil(),
       'level': lvl['code'], 'level_multiplier': mult,
       'you_get_pct': MoneyRules.workerKeepsPct, 'cash_payment': _mIsCash(j), 'price_locked': mine?['status'] == 'accepted',
       'advance_pct': isTeam ? null : MoneyRules.advancePct, 'visit_bonus_inr': isTeam ? 0 : MoneyRules.inr(MoneyRules.visitBonus(_mJobCity(d, j))),
