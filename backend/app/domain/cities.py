@@ -13,7 +13,7 @@ from ..config import get_settings
 from ..enums import Trade
 from ..errors import AppError
 from ..models import CityConfig, TradeSetting, User
-from . import fees, pricing
+from . import fees, pricing, trust
 
 REFRESH_SECONDS = 30.0
 _loaded_at = 0.0
@@ -34,6 +34,7 @@ def refresh(db: Session) -> None:
     trades = list(db.scalars(select(TradeSetting)))
     fees.set_trade_flags({t.trade: bool(t.gst_on_labour) for t in trades},
                          {t.trade: int(t.labour_gst_bp) for t in trades if t.labour_gst_bp is not None})
+    trust.set_warranty_days({t.trade: int(t.warranty_days) for t in trades if t.warranty_days is not None})
     _loaded_at = time.monotonic()
 
 
@@ -65,7 +66,8 @@ def public_config(city: str | None) -> dict:
     return {**view(row), "city": city, "gst_rate_pct": s.gst_rate_pct, "fee_gst_exclusive": True,
             "card_charge_pct": s.card_charge_pct, "advance_pct": s.advance_pct, "trade_gst_on_labour": dict(fees.TRADE_GST),
             "trade_labour_gst_bp": {t.value: fees.trade_gst_bp(t.value) for t in Trade}, "labour_gst_bp": s.labour_gst_bp,
-            "trade_skill": dict(pricing.TRADE_SKILL)}
+            "trade_skill": dict(pricing.TRADE_SKILL), "trade_warranty_days": {t.value: trust.WARRANTY_DAYS.get(t.value, 0) for t in Trade},
+            "warranty_max_days": max(trust.WARRANTY_DAYS.values(), default=0)}
 
 
 def list_cities(db: Session) -> list[dict]:
@@ -108,26 +110,34 @@ def upsert_city(db: Session, admin: User, key: str, body: dict) -> dict:
 def list_trades(db: Session) -> list[dict]:
     refresh(db)
     notes = {t.trade: t.note for t in db.scalars(select(TradeSetting))}
-    return [_trade_view(t.value, fees.TRADE_GST.get(t.value, False), fees.trade_gst_bp(t.value), notes.get(t.value))
-            for t in Trade]
+    return [_trade_view(t.value, fees.TRADE_GST.get(t.value, False), fees.trade_gst_bp(t.value), notes.get(t.value),
+                        trust.WARRANTY_DAYS.get(t.value, 0)) for t in Trade]
 
 
-def _trade_view(trade: str, flag: bool, bp: int, note: str | None) -> dict:
+MAX_WARRANTY_DAYS = 90
+
+
+def _trade_view(trade: str, flag: bool, bp: int, note: str | None, warranty_days: int = 0) -> dict:
     return {"trade": trade, "gst_on_labour": bool(flag), "labour_gst_bp": int(bp), "labour_gst_pct": int(bp) / 100,
-            "note": note or "pending CA confirmation"}
+            "note": note or "pending CA confirmation", "warranty_days": int(warranty_days),
+            "warranty_default_days": trust.WARRANTY_DEFAULTS.get(trade, 0)}
 
 
-def set_trade(db: Session, admin: User, trade: str, gst_on_labour: bool | None = None, labour_gst_bp: int | None = None) -> dict:
-    """Flag a trade for "Govt GST on work" and/or set its rate (bp, 0-2800; default 500 = 5%, pending CA confirmation).
-    Only NEW payments use the new rate; stored payments keep their amounts."""
+def set_trade(db: Session, admin: User, trade: str, gst_on_labour: bool | None = None, labour_gst_bp: int | None = None,
+              warranty_days: int | None = None) -> dict:
+    """Flag a trade for "Govt GST on work" and/or set its rate (bp, 0-2800; default 500 = 5%, pending CA confirmation)
+    and/or its free re-fix guarantee (days, 0-90). Only NEW payments use the new rate and only NEW hires get the new
+    guarantee; stored payments keep their amounts and every earlier hire keeps the guarantee it was sold with."""
     if trade not in Trade._value2member_map_:
         raise AppError("err.not_found", 404)
     if labour_gst_bp is not None and not 0 <= int(labour_gst_bp) <= 2800:
         raise AppError("err.validation", 422)
+    if warranty_days is not None and not 0 <= int(warranty_days) <= MAX_WARRANTY_DAYS:
+        raise AppError("err.validation", 422)
     t = db.get(TradeSetting, trade)
     if t is None:
         t = TradeSetting(trade=trade, note="pending CA confirmation", gst_on_labour=fees.TRADE_GST.get(trade, False),
-                         labour_gst_bp=get_settings().labour_gst_bp)
+                         labour_gst_bp=get_settings().labour_gst_bp, warranty_days=trust.WARRANTY_DEFAULTS.get(trade, 0))
         db.add(t)
     if gst_on_labour is not None:
         t.gst_on_labour = bool(gst_on_labour)
@@ -135,8 +145,12 @@ def set_trade(db: Session, admin: User, trade: str, gst_on_labour: bool | None =
         t.labour_gst_bp = int(labour_gst_bp)
     if t.labour_gst_bp is None:
         t.labour_gst_bp = get_settings().labour_gst_bp
+    if warranty_days is not None:
+        t.warranty_days = int(warranty_days)
+    if t.warranty_days is None:
+        t.warranty_days = trust.WARRANTY_DEFAULTS.get(trade, 0)
     db.flush()
     audit(db, actor_id=admin.id, action="trade_setting.updated", entity="trade_setting", entity_id=trade,
-          gst_on_labour=t.gst_on_labour, labour_gst_bp=t.labour_gst_bp)
+          gst_on_labour=t.gst_on_labour, labour_gst_bp=t.labour_gst_bp, warranty_days=t.warranty_days)
     refresh(db)
-    return _trade_view(trade, t.gst_on_labour, t.labour_gst_bp, t.note)
+    return _trade_view(trade, t.gst_on_labour, t.labour_gst_bp, t.note, t.warranty_days)

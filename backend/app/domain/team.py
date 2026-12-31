@@ -153,6 +153,8 @@ def accept_team_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignme
                    accepted_bid_id=bid.id, escrow_status=EscrowState.created)
     db.add(a)
     db.flush()
+    from . import trust
+    trust.freeze_warranty(db, a)
     if is_cash:  # wages in cash: no escrow order; the hire fee comes out of the fee wallet now
         cash.charge_hire(db, customer, job, a)
         amount = 0

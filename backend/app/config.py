@@ -85,6 +85,14 @@ class Settings(BaseSettings):
     trip_share_ttl_hours: int = 6
     direct_request_hours: int = 2
     max_refix_per_job: int = 2
+    # Scheduled re-fix (see domain/refix.py): the worker proposes a day + slot, the customer confirms.
+    refix_schedule_days: int = 3            # a re-fix can be scheduled up to this many days after the request (IST dates)
+    refix_response_hours: int = 24          # the worker must answer (choose a time / can't do it) within this long
+    refix_reminder_hours: int = 12          # ... with a reminder at this point
+    refix_max_rounds: int = 3               # time proposals before support takes over
+    refix_max_reschedules: int = 1          # the worker may move a confirmed time once (before the slot starts)
+    refix_start_early_hours: int = 2        # "Start journey" opens this long before the slot starts
+    refix_noshow_grace_min: int = 60        # "Report not arrived" after the slot end + this
     public_trip_base_url: str = "https://buildcrew.app/t"
     # Same-day pay: payouts go to UPI as soon as the escrow is released. "mock" settles after a few seconds;
     # a real RazorpayX adapter replaces it (see services/payout.py).

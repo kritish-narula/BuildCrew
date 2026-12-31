@@ -12,7 +12,7 @@ from ..audit import audit
 from ..config import get_settings
 from ..crypto import mask_upi
 from ..db import get_db
-from ..domain import balance, billing, bonus, cash, fees, flows, job_edit, levels, pricing, reputation, team, trust, urgent, worker_extras
+from ..domain import refix as refix_flow, balance, billing, bonus, cash, fees, flows, job_edit, levels, pricing, reputation, team, trust, urgent, worker_extras
 from ..domain.policies import can_access_job_media
 from ..enums import JobStatus, Role, Trade
 from ..errors import AppError
@@ -338,6 +338,44 @@ def withdraw_hire(assignment_id: uuid.UUID, user: User = Depends(W), db: Session
     out = flows.worker_withdraw_hire(db, user, _my_assignment(db, user, assignment_id))
     db.commit()
     return out
+
+
+class RefixTimeIn(BaseModel):
+    day: date                                                        # IST date, today .. request + 3 days
+    slot: str = Field(pattern="^(morning|afternoon|evening|exact)$")  # morning 8-11, afternoon 12-3, evening 4-7, or exact
+    time: str | None = Field(default=None, pattern=r"^\d{1,2}:\d{2}$")  # exact only: "14:30"
+
+
+@router.post("/assignments/{assignment_id}/refix/propose")
+def refix_propose(assignment_id: uuid.UUID, body: RefixTimeIn, user: User = Depends(W), db: Session = Depends(get_db)):
+    """Re-fix request: "Choose a time". The customer confirms (or asks for another time)."""
+    a = _my_assignment(db, user, assignment_id)
+    refix_flow.propose(db, user, a, body.day, body.slot, body.time)
+    db.commit()
+    return {"refix_state": a.refix_state, "slot_start": a.refix_slot_start.isoformat()}
+
+
+@router.post("/assignments/{assignment_id}/refix/reschedule")
+def refix_reschedule(assignment_id: uuid.UUID, body: RefixTimeIn, user: User = Depends(W), db: Session = Depends(get_db)):
+    """Move an agreed re-fix time once, before the slot starts (the customer confirms the new time)."""
+    a = _my_assignment(db, user, assignment_id)
+    refix_flow.reschedule(db, user, a, body.day, body.slot, body.time)
+    db.commit()
+    return {"refix_state": a.refix_state, "slot_start": a.refix_slot_start.isoformat()}
+
+
+class RefixDeclineIn(BaseModel):
+    reason: str = Field(pattern="^(busy|unwell|too_far|other)$")
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/assignments/{assignment_id}/refix/decline")
+def refix_decline(assignment_id: uuid.UUID, body: RefixDeclineIn, user: User = Depends(W), db: Session = Depends(get_db)):
+    """"Can't do it": support arranges the re-fix with someone else (counts on the worker's record)."""
+    a = _my_assignment(db, user, assignment_id)
+    refix_flow.decline(db, user, a, body.reason, body.note)
+    db.commit()
+    return {"refix_state": a.refix_state}
 
 
 class AttendanceIn(BaseModel):

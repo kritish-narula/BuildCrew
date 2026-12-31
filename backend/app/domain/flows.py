@@ -159,6 +159,7 @@ def accept_bid(db: Session, customer: User, job: Job, bid: Bid) -> Assignment:
     a = Assignment(job_id=job.id, worker_id=bid.worker_id, accepted_bid_id=bid.id, escrow_status=EscrowState.created)
     db.add(a)
     db.flush()
+    trust.freeze_warranty(db, a)  # the re-fix guarantee this hire is sold with (a later admin change never shrinks it)
     p, credit = new_payment(db, customer, job, a, bid, urgent_fee_paise=urgent.fee_for(job))
     discount = p.referral_discount_paise
     if credit and discount:
@@ -319,6 +320,9 @@ def start_work(db: Session, actor: User, a: Assignment) -> None:
     if job.status in (JobStatus.disputed, JobStatus.cancelled):
         raise AppError("err.job_closed", 409)
     _require_paid(db, a)  # nobody starts work before the money is safely in escrow
+    if a.kind == "refix":
+        from . import refix
+        refix.ensure_can_go(a)
     if job.status == JobStatus.assigned:
         transition(db, job, kind="job", field="status", new=JobStatus.in_progress, actor_id=actor.id)
         a.started_at = a.started_at or now()
@@ -333,6 +337,9 @@ def start_journey(db: Session, worker: User, a: Assignment, lat: float | None, l
         raise AppError("err.forbidden", 403)
     _ensure_active(a)
     _require_paid(db, a)
+    if a.kind == "refix":  # a re-fix visit: only once the customer confirmed a time, from 2 h before the slot
+        from . import refix
+        refix.ensure_can_go(a)
     first = a.journey_started_at is None
     a.journey_started_at = a.journey_started_at or now()
     if lat is not None and lng is not None:
@@ -485,6 +492,9 @@ def maybe_auto_confirm(db: Session, a: Assignment, at: datetime | None = None) -
     if balance.tick(db, a, at):  # v3 direct balance: 48 h auto-release of the advance / 24 h "please pay" reminder
         return True
     if a.kind == "refix":  # free visit: silence for 48 h confirms it (nothing to pay or rate)
+        from . import refix
+        if refix.tick(db, a, at):  # scheduling deadlines: 12 h reminder, 24 h escalation, lapsed proposals, "today"
+            return True
         due = auto_confirm_at(a)
         if a.released_at is None and job.status == JobStatus.in_progress and due and at >= due:
             transition(db, job, kind="job", field="status", new=JobStatus.completed, actor_id=None, reason="auto_confirm")
@@ -523,6 +533,8 @@ def sweep_auto_confirm(db: Session, at: datetime | None = None) -> int:
         | ((Assignment.kind == "refix") & (Assignment.worker_done_at <= cutoff) & Assignment.rework_open.is_(False)))).all()
     n = sum(1 for a in rows if maybe_auto_confirm(db, a, at))
     n += balance.sweep(db, at)
+    from . import refix
+    n += refix.sweep(db, at)  # re-fix scheduling deadlines
     bonus.finalize_due(db, at)  # v1.1.1: unrated jobs silent 48 h -> bonus at the auto-rating stars
     if bonus.due_rows(db, at):  # on/after the 1st (IST): last month's visit bonuses are paid
         n += bonus.run_monthly(db, at)["workers"]
@@ -611,6 +623,9 @@ def no_show_after(db: Session, a: Assignment) -> datetime | None:
     even set off, start date 09:00 IST + 3 h (and never before the payment). None = not reportable."""
     if a.started_at or a.worker_done_at or a.released_at:
         return None
+    if a.kind == "refix" and not a.journey_started_at:  # re-fix: after the agreed slot end + 60 min (None before a time is agreed)
+        from . import refix
+        return refix.no_show_after(a)
     if a.expected_arrival_at:
         return a.expected_arrival_at + timedelta(minutes=NO_SHOW_GRACE_MIN)
     if a.journey_started_at:
@@ -632,6 +647,9 @@ def report_no_show(db: Session, customer: User, a: Assignment) -> dict:
     if due is None or now() < due:
         mins = 60 if due is None else max(1, math.ceil((due - now()).total_seconds() / 60))
         raise AppError("err.no_show_too_early", 409, minutes=mins)
+    if a.kind == "refix":  # strike + support arranges the visit (another worker or a refund note); the request stays open
+        from . import refix
+        return refix.report_no_show(db, customer, a)
     return release_hire(db, customer, a, reason="no_show", reopen=True)
 
 
@@ -644,6 +662,10 @@ def customer_cancel_hire(db: Session, customer: User, a: Assignment, *, reopen: 
 def worker_withdraw_hire(db: Session, worker: User, a: Assignment) -> dict:
     if a.worker_id != worker.id:
         raise AppError("err.forbidden", 403)
+    if a.kind == "refix":  # backing out of a re-fix is a "can't do it": support finds someone else for the customer
+        from . import refix
+        refix.decline(db, worker, a, "other")
+        return {"status": a.job.status.value, "refunded_inr": 0, "refix_state": a.refix_state}
     return release_hire(db, worker, a, reason="worker_withdrew", reopen=True)
 
 
@@ -927,6 +949,9 @@ def attendance(db: Session, worker: User, a: Assignment, *, kind: str, lat: floa
             return dup
     at = at or now()
     inside = services.maps().distance_km((lat, lng), (a.job.location_lat, a.job.location_lng)) * 1000 <= GEOFENCE_METERS
+    if kind == "in" and a.kind == "refix" and not offline:
+        from . import refix
+        refix.ensure_can_go(a, at)
     if kind == "in":
         # Start code. Online: must be right NOW (5 wrong tries lock the hire for 10 min). Offline: the worker typed
         # it without a connection, so we cannot check yet; it is replayed with the check-in and verified HERE, when
@@ -1019,6 +1044,10 @@ def resolve_dispute(db: Session, admin: User, d: Dispute, *, worker_share_pct: i
         if worker_share_pct not in (0, 100):
             raise AppError("err.validation", 422)
         balance.resolve(db, admin, d, release=worker_share_pct == 100, note=(note or "").strip())
+        return d
+    if d.kind == "refix":  # re-fix escalation: the generic "resolve" closes the visit with the note
+        from . import refix
+        refix.admin_close(db, admin, d, note or "closed by support")
         return d
     if d.kind == "cash_unpaid":  # "Nahi mila": no money in escrow; support settles it with both sides, admin closes it
         d.status, d.resolution, d.resolved_by, d.resolved_at = DisputeStatus.resolved, (note or "closed by support").strip(), admin.id, now()

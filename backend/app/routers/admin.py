@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from .. import services
 from ..audit import audit
 from ..db import get_db
-from ..domain import balance, bonus, cash, cities, flows, levels, team, trust, wallet
+from ..domain import refix as refix_flow, balance, bonus, cash, cities, flows, levels, team, trust, wallet
 from ..domain.state import transition
 from ..enums import BidStatus, DisputeStatus, DocStatus, EscrowState, JobStatus, Role, TicketStatus
 from ..errors import AppError
@@ -402,8 +402,17 @@ def disputes(status: str = "all", min_amount: float | None = None, max_amount: f
                     "worker": a.worker.name, "customer": db.get(User, a.job.customer_id).name,
                     "amount_inr": amount, "escrow_state": p.escrow_state.value if p else None, "resolution": d.resolution,
                     "kind": a.job.kind, "dispute_kind": d.kind, "cash_payment": cash.is_cash(a.job), **_urgent(a.job),
-                    "balance": balance.view(db, a, p, "admin") if p else None})
+                    "balance": balance.view(db, a, p, "admin") if p else None,
+                    "refix": _refix_row(a) if a.kind == "refix" else None})
     return out
+
+
+def _refix_row(a: Assignment) -> dict:
+    """Re-fix escalation facts for the Disputes list: why support got it and the problem the customer reported."""
+    return {"state": a.refix_state, "escalation": a.refix_escalation, "decline_reason": a.refix_decline_reason,
+            "problem": a.refix_reason, "requested_at": a.refix_requested_at.isoformat() if a.refix_requested_at else None,
+            "rounds": a.refix_rounds, "released": a.released_at is not None,
+            "trades": sorted({wi.trade.value for wi in a.job.work_items})}
 
 
 @router.get("/disputes/{dispute_id}")
@@ -443,7 +452,7 @@ def dispute_evidence(dispute_id: uuid.UUID, user: User = Depends(A), db: Session
         "payment": {**(payment_view(p) or {}), "razorpay_payment_id": p.razorpay_payment_id if p else None,
                     "refund_ref": p.refund_ref if p else None, "transfer_ref": p.transfer_ref if p else None,
                     "urgent_fee_inr": _inr(_opt(p, "urgent_fee_paise")), "referral_discount_inr": _inr(_opt(p, "referral_discount_paise"))} if p else None,
-        "team_member": bool(a.work_item_id), **_urgent(job)})
+        "team_member": bool(a.work_item_id), **_urgent(job), "refix": _refix_row(a) if a.kind == "refix" else None})
     db.commit()
     return out
 
@@ -460,6 +469,47 @@ def resolve(dispute_id: uuid.UUID, body: ResolveIn, user: User = Depends(A), db:
     if not d:
         raise AppError("err.not_found", 404)
     flows.resolve_dispute(db, user, d, worker_share_pct=body.worker_share_pct, penalise=body.penalise, note=body.note)
+    db.commit()
+    return {"status": d.status.value, "resolution": d.resolution}
+
+
+# ------------------------------------------------------------------ re-fix escalations (declined / no answer / no-show ...)
+@router.get("/disputes/{dispute_id}/refix-candidates")
+def refix_candidates(dispute_id: uuid.UUID, user: User = Depends(A), db: Session = Depends(get_db)):
+    d = db.get(Dispute, dispute_id)
+    if not d or d.kind != "refix":
+        raise AppError("err.not_found", 404)
+    return refix_flow.admin_candidates(db, d)
+
+
+class RefixReassignIn(BaseModel):
+    worker_id: uuid.UUID
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/disputes/{dispute_id}/refix-reassign")
+def refix_reassign(dispute_id: uuid.UUID, body: RefixReassignIn, user: User = Depends(A), db: Session = Depends(get_db)):
+    """Give the re-fix to another worker of the same trade (a new re-fix assignment; he chooses a time)."""
+    d = db.get(Dispute, dispute_id)
+    if not d:
+        raise AppError("err.not_found", 404)
+    r = refix_flow.admin_reassign(db, user, d, body.worker_id, body.note)
+    db.commit()
+    return {"status": d.status.value, "resolution": d.resolution, "assignment_id": str(r.id), "job_id": str(r.job_id)}
+
+
+class RefixCloseIn(BaseModel):
+    note: str = Field(min_length=3, max_length=500)
+    refund_note: str | None = Field(default=None, max_length=500)  # e.g. "Rs 200 goodwill refund from the advance"
+
+
+@router.post("/disputes/{dispute_id}/refix-close")
+def refix_close(dispute_id: uuid.UUID, body: RefixCloseIn, user: User = Depends(A), db: Session = Depends(get_db)):
+    """Mark the re-fix escalation resolved (the visit is closed) with a note and an optional refund note."""
+    d = db.get(Dispute, dispute_id)
+    if not d:
+        raise AppError("err.not_found", 404)
+    refix_flow.admin_close(db, user, d, body.note, body.refund_note)
     db.commit()
     return {"status": d.status.value, "resolution": d.resolution}
 
@@ -659,11 +709,12 @@ def trade_flags(user: User = Depends(A), db: Session = Depends(get_db)):
 class TradeFlagIn(BaseModel):
     gst_on_labour: bool | None = None
     labour_gst_bp: int | None = Field(default=None, ge=0, le=2800)   # 500 = 5% (pending CA confirmation)
+    warranty_days: int | None = Field(default=None, ge=0, le=90)      # free re-fix guarantee for NEW hires of this trade
 
 
 @router.put("/trades/{trade}")
 def trade_flag_put(trade: str, body: TradeFlagIn, user: User = Depends(A), db: Session = Depends(get_db)):
-    out = cities.set_trade(db, user, trade, body.gst_on_labour, body.labour_gst_bp)
+    out = cities.set_trade(db, user, trade, body.gst_on_labour, body.labour_gst_bp, body.warranty_days)
     db.commit()
     return out
 

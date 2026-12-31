@@ -11,7 +11,7 @@ from .. import services
 from ..audit import audit
 from ..config import get_settings
 from ..db import get_db
-from ..domain import availability, balance, cash, fees, flows, job_edit, levels, matching, offers, pricing, team, trust, urgent, wallet
+from ..domain import refix as refix_flow, availability, balance, cash, fees, flows, job_edit, levels, matching, offers, pricing, team, trust, urgent, wallet
 from ..domain.notify import notify_nearby_workers
 from ..domain.state import transition
 from ..enums import AudioUploadState, BidStatus, EscrowState, JobStatus, Role, Trade
@@ -65,6 +65,9 @@ def jobs(user: User = Depends(C), db: Session = Depends(get_db)):
                "needs_rating": j.status == JobStatus.completed and p is not None and p.escrow_state.value == "held" and p.scheme != "advance",
                "balance": balance.view(db, a, p, "customer") if a and p else None,  # v3: "Pay Rs 75 to Ramesh directly"
                "refix": bool(a and a.kind == "refix"), "direct_state": trust.direct_state(j),
+               "refix_phase": refix_flow.phase(a) if a and a.kind == "refix" else None,
+               "refix_slot_start": a.refix_slot_start.isoformat() if a and a.kind == "refix" and a.refix_slot_start else None,
+               "refix_slot": a.refix_slot if a and a.kind == "refix" else None,
                "direct_until": j.direct_until.isoformat() if j.direct_until else None,
                "direct_worker": (db.get(User, j.direct_worker_id).name if j.direct_worker_id else None),
                "hire_again_worker_id": str(a.worker_id) if a and j.kind == "single" and a.kind == "job" else None,
@@ -600,6 +603,10 @@ def cancel(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends(get
         db.commit()
         return {"status": job.status.value, "refunded_inr": 0}
     a = flows.active_assignment(db, job.id)
+    if job.status == JobStatus.assigned and a and a.kind == "refix":  # re-fix visit: before the worker sets off
+        out = refix_flow.cancel(db, user, a)
+        db.commit()
+        return out
     if job.status == JobStatus.assigned and a:
         out = flows.customer_cancel_hire(db, user, a, reopen=False)
         db.commit()
@@ -621,6 +628,8 @@ def reopen(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends(get
         if job.status in (JobStatus.open, JobStatus.bidding):
             return {"status": job.status.value, "refunded_inr": 0}  # idempotent double tap
         raise AppError("err.job_closed", 409)
+    if a.kind == "refix":  # a free re-fix is not put on the market; support reassigns it if needed
+        raise AppError("err.refix_bad_state", 409)
     out = flows.customer_cancel_hire(db, user, a, reopen=True)
     db.commit()
     return out
@@ -779,7 +788,38 @@ def refix(job_id: uuid.UUID, body: RefixIn, user: User = Depends(C), db: Session
             raise AppError("err.hire_cancelled", 409)
     r = trust.request_refix(db, user, a, body.reason, body.photos)
     db.commit()
-    return {"job_id": str(r.job_id), "assignment_id": str(r.id)}
+    return {"job_id": str(r.job_id), "assignment_id": str(r.id), "refix_state": r.refix_state}
+
+
+def _refix_asg(db: Session, user: User, job_id: uuid.UUID) -> Assignment:
+    a = _assignment(db, _own(db, user, job_id))
+    if a.kind != "refix":
+        raise AppError("err.not_found", 404)
+    return a
+
+
+@router.post("/jobs/{job_id}/refix/confirm")
+def refix_confirm(job_id: uuid.UUID, user: User = Depends(C), db: Session = Depends(get_db)):
+    """Confirm the time the worker proposed for the re-fix visit."""
+    a = _refix_asg(db, user, job_id)
+    refix_flow.confirm(db, user, a)
+    db.commit()
+    return {"refix_state": a.refix_state, "slot_start": a.refix_slot_start.isoformat() if a.refix_slot_start else None}
+
+
+class AnotherTimeIn(BaseModel):
+    day: date | None = None    # preferred day (inside the re-fix window), optional
+    slot: str | None = Field(default=None, pattern="^(morning|afternoon|evening)$")
+
+
+@router.post("/jobs/{job_id}/refix/another-time")
+def refix_another_time(job_id: uuid.UUID, body: AnotherTimeIn | None = None, user: User = Depends(C), db: Session = Depends(get_db)):
+    """"Ask for another time": the worker proposes again (after the 3rd proposal support takes over)."""
+    body = body or AnotherTimeIn()
+    a = _refix_asg(db, user, job_id)
+    st = refix_flow.ask_another_time(db, user, a, body.day, body.slot)
+    db.commit()
+    return {"refix_state": st}
 
 
 # ------------------------------------------------------------------ money v2: offers, wage mode, fee wallet, mark present

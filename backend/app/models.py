@@ -94,6 +94,7 @@ class WorkerProfile(Base):
     police_decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     police_note: Mapped[str | None] = mapped_column(String(300))
     refix_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # warranty re-fix visits owed
+    refix_declines: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # re-fix requests he said "can't do" to / let lapse
     # Optional GSTIN: a GST-registered worker charges his own GST, so the platform adds no "Govt GST on work" for him
     gstin: Mapped[str | None] = mapped_column(String(15))
 
@@ -250,6 +251,23 @@ class Assignment(Base):
     kind: Mapped[str] = mapped_column(String(10), default="job", server_default="job")  # job | refix
     parent_assignment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assignments.id"))
     refix_reason: Mapped[str | None] = mapped_column(Text)
+    # Warranty days this hire was SOLD with (frozen at hire; NULL = rows from before 0017 that were never frozen -> live value)
+    warranty_days: Mapped[int | None] = mapped_column(SmallInteger)
+    # Scheduled re-fix (domain/refix.py). refix_state: requested | proposed | scheduled | worker_declined | escalated | cancelled
+    refix_state: Mapped[str | None] = mapped_column(String(16))
+    refix_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    refix_respond_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))     # worker's 24 h deadline
+    refix_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))    # 12 h reminder sent
+    refix_window_until: Mapped[date | None] = mapped_column(Date)                          # last IST date a visit may be on
+    refix_slot: Mapped[str | None] = mapped_column(String(10))                             # morning | afternoon | evening | exact
+    refix_slot_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))     # proposed / scheduled start
+    refix_slot_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    refix_rounds: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")      # times proposed
+    refix_reschedules: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")  # confirmed time moved
+    refix_pref: Mapped[str | None] = mapped_column(String(40))          # customer's "another time" wish: "2027-01-02|evening"
+    refix_decline_reason: Mapped[str | None] = mapped_column(String(20))  # busy | unwell | too_far | other
+    refix_escalation: Mapped[str | None] = mapped_column(String(20))      # declined | no_response | too_many_rounds | no_show | window_passed
+    refix_day_reminded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # hire ended (not the escrow!)
     release_reason: Mapped[str | None] = mapped_column(String(30))  # customer_changed | worker_withdrew | no_show | cancelled | suspended
 
@@ -599,6 +617,8 @@ class TradeSetting(Base):
     trade: Mapped[str] = mapped_column(String(20), primary_key=True)
     gst_on_labour: Mapped[bool] = mapped_column(Boolean, default=False)
     labour_gst_bp: Mapped[int] = mapped_column(Integer, default=500, server_default="500")
+    # Free re-fix guarantee for this trade (0 = none). Frozen on each hire (assignments.warranty_days) at hire time.
+    warranty_days: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
     note: Mapped[str | None] = mapped_column(String(200))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

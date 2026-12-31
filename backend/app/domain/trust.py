@@ -154,6 +154,8 @@ def worker_start(db: Session, worker: User, a: Assignment, code: str | None) -> 
     if a.worker_id != worker.id:
         raise AppError("err.forbidden", 403)
     flows._ensure_active(a)
+    from . import refix as refix_flow
+    refix_flow.ensure_can_go(a)  # a re-fix starts only at the agreed time (from 2 h before the slot)
     if start_code_required(db, a):
         if not code:
             raise AppError("err.start_code_required", 422)
@@ -250,11 +252,31 @@ def decide_police(db: Session, admin: User, worker: User, approve: bool, note: s
 
 
 # =================================================================== 4. warranty + re-fix
-WARRANTY_DAYS = {"plumber": 30, "electrician": 30, "carpenter": 15, "mason": 15, "painter": 7, "helper": 0}
+# Default free re-fix guarantee per trade (days). The live values come from trade_settings.warranty_days (admin
+# Fees & Cities -> Trade settings; domain/cities.py loads them into WARRANTY_DAYS). Each hire freezes its own value
+# (assignments.warranty_days) at hire time, so a later change never shrinks a guarantee already sold.
+WARRANTY_DEFAULTS = {"plumber": 7, "electrician": 7, "mason": 7, "carpenter": 3, "painter": 3, "helper": 0}
+WARRANTY_DAYS: dict[str, int] = dict(WARRANTY_DEFAULTS)
+
+
+def set_warranty_days(days: dict[str, int]) -> None:
+    WARRANTY_DAYS.clear()
+    WARRANTY_DAYS.update({**WARRANTY_DEFAULTS, **{k: int(v) for k, v in days.items() if v is not None}})
 
 
 def warranty_days(trades: Iterable[str]) -> int:
+    """Multi-trade job: the longest guarantee of its trades."""
     return max((WARRANTY_DAYS.get(t, 0) for t in trades), default=0)
+
+
+def freeze_warranty(db: Session, a: Assignment) -> None:
+    """At hire: remember the guarantee this hire is sold with."""
+    if a.kind == "job" and a.warranty_days is None:
+        a.warranty_days = warranty_days(assignment_trades(db, a))
+
+
+def sold_warranty_days(db: Session, a: Assignment) -> int:
+    return a.warranty_days if a.warranty_days is not None else warranty_days(assignment_trades(db, a))
 
 
 def assignment_trades(db: Session, a: Assignment) -> list[str]:
@@ -294,7 +316,7 @@ def warranty_view(db: Session, a: Assignment) -> dict | None:
     """Warranty card for a finished, paid hire. None for re-fix visits (they carry no new warranty)."""
     if a.kind == "refix":
         return None
-    days = warranty_days(assignment_trades(db, a))
+    days = sold_warranty_days(db, a)
     p = _settled_payment(db, a)
     out = {"days": days, "until": None, "active": False, "refixes_used": 0, "refixes_max": get_settings().max_refix_per_job,
            "open_job_id": None, "can_request": False, "reason": None}
@@ -363,6 +385,8 @@ def request_refix(db: Session, customer: User, a: Assignment, reason: str, photo
     db.add(r)
     db.flush()
     new_nonce(r)
+    from . import refix as refix_flow
+    refix_flow.init_request(db, r)  # NOT instant: the worker first chooses a time, the customer confirms it
     a.worker.worker_profile.refix_count += 1
     from . import bonus
     bonus.forfeit(db, a, "refix")  # payment v3: a job that came back earns no visit bonus

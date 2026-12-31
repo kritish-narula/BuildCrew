@@ -342,17 +342,31 @@ def test_verified_workers_rank_first_at_equal_rating_and_show_the_shield():
 
 # ================================================================== 4. warranty + free re-fix
 def test_warranty_days_per_trade_on_quotes_and_receipt():
-    assert [trust.WARRANTY_DAYS[t] for t in ("plumber", "electrician", "carpenter", "mason", "painter", "helper")] == [30, 30, 15, 15, 7, 0]
+    assert [trust.WARRANTY_DAYS[t] for t in ("plumber", "electrician", "carpenter", "mason", "painter", "helper")] == [7, 7, 3, 7, 3, 0]
     h = Hire(pay=False)
     bid = next(b for b in h.job()["bids"] if b["id"] == h.bid)
-    assert bid["warranty_days"] == 30
+    assert bid["warranty_days"] == 7
     h.sql(lambda db, a: None)
     client.post(f"/customer/jobs/{h.jid}/pay", headers=h.c, json={"method": "upi"})
     h.finish()
     pay = next(p for p in client.get("/customer/payments", headers=h.c).json() if p["job_id"] == h.jid)
-    assert pay["warranty_days"] == 30 and pay["warranty_until"]
+    assert pay["warranty_days"] == 7 and pay["warranty_until"]
     w = h.a()["warranty"]
-    assert w["days"] == 30 and w["active"] and w["can_request"] and w["refixes_used"] == 0
+    assert w["days"] == 7 and w["active"] and w["can_request"] and w["refixes_used"] == 0
+
+
+def schedule_now(h, ra, rj):
+    """Re-fix visits are scheduled (tests/test_refix.py covers the rules): the worker proposes tomorrow morning, the
+    customer confirms, then the clock is moved so the slot is starting now."""
+    tomorrow = str(today_ist() + timedelta(days=1))
+    r = client.post(f"/worker/assignments/{ra}/refix/propose", headers=h.w, json={"day": tomorrow, "slot": "morning"})
+    assert r.status_code == 200, r.text
+    assert client.post(f"/customer/jobs/{rj}/refix/confirm", headers=h.c).status_code == 200
+    with SessionLocal() as db:
+        a = db.get(Assignment, uuid.UUID(ra))
+        a.refix_slot_start = datetime.now(timezone.utc) - timedelta(minutes=10)
+        a.refix_slot_end = a.refix_slot_start + timedelta(hours=3)
+        db.commit()
 
 
 def test_problem_came_back_creates_a_free_refix_for_the_same_worker():
@@ -376,6 +390,9 @@ def test_problem_came_back_creates_a_free_refix_for_the_same_worker():
     cj = client.get(f"/customer/jobs/{rj}", headers=h.c).json()
     code = cj["assignment"]["start_code"]["code"]
     assert cj["assignment"]["kind"] == "refix" and cj["assignment"]["payment"] is None
+    assert cj["assignment"]["refix"]["state"] == "requested"  # not instant: no journey before a time is agreed
+    assert err(client.post(f"/worker/assignments/{ra}/journey", headers=h.w, json={})) == "err.refix_not_scheduled"
+    schedule_now(h, ra, rj)
     assert client.post(f"/worker/attendance", headers=h.w, json={"assignment_id": ra, "kind": "in", "lat": SITE[0], "lng": SITE[1], "start_code": code}).status_code == 200
     assert client.post(f"/worker/assignments/{ra}/done", headers=h.w, json={"photos": []}).status_code == 422  # proof required
     assert client.post(f"/worker/assignments/{ra}/done", headers=h.w, json={"photos": [photo(h.w)]}).status_code == 200
@@ -393,6 +410,7 @@ def test_problem_came_back_creates_a_free_refix_for_the_same_worker():
     rj2 = h.a()["warranty"]["open_job_id"]
     cj2 = client.get(f"/customer/jobs/{rj2}", headers=h.c).json()
     asg2 = cj2["assignment"]["id"]
+    schedule_now(h, asg2, rj2)
     client.post(f"/worker/assignments/{asg2}/start", headers=h.w, json={"code": cj2["assignment"]["start_code"]["code"]})
     client.post(f"/worker/assignments/{asg2}/done", headers=h.w, json={"photos": [photo(h.w)]})
     client.post(f"/customer/jobs/{rj2}/complete", headers=h.c)
@@ -408,9 +426,9 @@ def test_refix_after_the_warranty_window_is_refused():
     h = Hire(worker=SHAMSHAD)
     h.finish()
     body = {"reason": "Leaking again", "photos": [photo(h.c)]}
-    with SessionLocal() as db:  # 31 days later (plumber: 30 days)
+    with SessionLocal() as db:  # 8 days later (plumber: 7 days)
         p = db.scalar(select(Payment).where(Payment.assignment_id == uuid.UUID(h.asg)))
-        p.released_at = datetime.now(timezone.utc) - timedelta(days=31)
+        p.released_at = datetime.now(timezone.utc) - timedelta(days=8)
         db.get(Assignment, uuid.UUID(h.asg)).completed_at = p.released_at  # v3: the warranty runs from completion
         db.commit()
     r = client.post(f"/customer/jobs/{h.jid}/refix", headers=h.c, json=body)

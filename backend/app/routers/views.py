@@ -145,8 +145,11 @@ def assignment_view(db: Session, a: Assignment | None, lang: str, viewer: str = 
     elif viewer == "worker":
         code_part = {"start_code_state": trust.start_code_state(db, a),
                      "start_code_locked_until": a.start_code_locked_until.isoformat() if trust.is_locked(a) else None}
-    refix_part = {"refix": {"parent_job_id": str(db.get(Assignment, a.parent_assignment_id).job_id) if a.parent_assignment_id else None,
-                            "reason": a.refix_reason}} if a.kind == "refix" else {}
+    refix_part = {}
+    if a.kind == "refix":  # scheduled re-fix: state, proposed / agreed time, what each side may do now
+        from ..domain import refix
+        refix_part = {"refix": {"parent_job_id": str(db.get(Assignment, a.parent_assignment_id).job_id) if a.parent_assignment_id else None,
+                                "reason": a.refix_reason, **refix.view(db, a, viewer)}}
     return {**code_part, **refix_part, "kind": a.kind, "warranty": trust.warranty_view(db, a),
             "proof_photos": [signed(k) for k in (a.proof_photos or [])], "worker_done_note": a.worker_done_note,
             "before_photos": [signed(p.photo_url) for wi in a.job.work_items for p in wi.photos],
