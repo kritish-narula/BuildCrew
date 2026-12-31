@@ -388,11 +388,12 @@ def test_problem_came_back_creates_a_free_refix_for_the_same_worker():
     assert h.a()["warranty"]["open_job_id"] == rj
     # the customer shows the code, the worker checks in with it and finishes with proof; the customer confirms - no rating, no payment
     cj = client.get(f"/customer/jobs/{rj}", headers=h.c).json()
-    code = cj["assignment"]["start_code"]["code"]
     assert cj["assignment"]["kind"] == "refix" and cj["assignment"]["payment"] is None
     assert cj["assignment"]["refix"]["state"] == "requested"  # not instant: no journey before a time is agreed
+    assert cj["assignment"]["start_code"] is None  # the code shows once a time is agreed
     assert err(client.post(f"/worker/assignments/{ra}/journey", headers=h.w, json={})) == "err.refix_not_scheduled"
     schedule_now(h, ra, rj)
+    code = client.get(f"/customer/jobs/{rj}", headers=h.c).json()["assignment"]["start_code"]["code"]
     assert client.post(f"/worker/attendance", headers=h.w, json={"assignment_id": ra, "kind": "in", "lat": SITE[0], "lng": SITE[1], "start_code": code}).status_code == 200
     assert client.post(f"/worker/assignments/{ra}/done", headers=h.w, json={"photos": []}).status_code == 422  # proof required
     assert client.post(f"/worker/assignments/{ra}/done", headers=h.w, json={"photos": [photo(h.w)]}).status_code == 200
@@ -411,7 +412,8 @@ def test_problem_came_back_creates_a_free_refix_for_the_same_worker():
     cj2 = client.get(f"/customer/jobs/{rj2}", headers=h.c).json()
     asg2 = cj2["assignment"]["id"]
     schedule_now(h, asg2, rj2)
-    client.post(f"/worker/assignments/{asg2}/start", headers=h.w, json={"code": cj2["assignment"]["start_code"]["code"]})
+    code2 = client.get(f"/customer/jobs/{rj2}", headers=h.c).json()["assignment"]["start_code"]["code"]
+    assert client.post(f"/worker/assignments/{asg2}/start", headers=h.w, json={"code": code2}).status_code == 200
     client.post(f"/worker/assignments/{asg2}/done", headers=h.w, json={"photos": [photo(h.w)]})
     client.post(f"/customer/jobs/{rj2}/complete", headers=h.c)
     r = client.post(f"/customer/jobs/{h.jid}/refix", headers=h.c, json=body)

@@ -128,7 +128,8 @@ def customer_code_view(db: Session, a: Assignment) -> dict | None:
     """What the CUSTOMER (or contractor) sees: the code itself while it is still needed."""
     if not a.start_code_nonce or a.released_at is not None:
         return None
-    paid = a.kind == "refix" or (a.job.kind == "team" and a.job.wage_mode == "cash") or db.scalar(
+    # a re-fix is free: its code shows once a time is agreed (state scheduled; older rows without a state too)
+    paid = (a.kind == "refix" and a.refix_state in (None, "scheduled")) or (a.job.kind == "team" and a.job.wage_mode == "cash") or db.scalar(
         select(Payment.escrow_state).where(Payment.assignment_id == a.id)) in (EscrowState.held, EscrowState.released, EscrowState.split)
     if not paid:
         return None
