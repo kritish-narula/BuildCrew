@@ -412,7 +412,7 @@ def run(do_reset: bool = False):
 
     # ---- Trust demo data ----
     priya, imran = customers[0], by_phone["9200000003"]
-    # A plumber job Priya finished 3 days ago: rated 5 stars, paid, inside the 30-day warranty ("Problem came back" + "Hire again").
+    # A plumber job Priya finished 3 days ago: rated 5 stars, paid, inside the 7-day plumber guarantee ("Problem came back" + "Hire again").
     done = NOW - timedelta(days=3)
     lat, lng = PUNE_LOCALITIES["Kothrud"]
     rj = Job(customer_id=priya.id, location_lat=lat, location_lng=lng, address_text="Flat 302, Sai Residency, Kothrud, Pune", city="Pune",
