@@ -23,6 +23,7 @@ import '../../widgets/pay3_widgets.dart';
 import '../../widgets/wk5_widgets.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
+import '../../widgets/travel.dart';
 import '../common/chat.dart';
 import '../onboarding/onboarding.dart' show nativeName;
 import 'quote_submit.dart';
@@ -44,6 +45,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   bool _sending = false;
   bool _prefilled = false; // pre-fill once (his own earlier quote only), never again (or the field can't be cleared)
   bool _spoken = false; // auto-read the job summary once per open
+  TravelEstimate? _travel; // fx7: "6.2 km · about 18 min by bike" before he is hired
+  bool _routeAsked = false;
 
   static const _step = quoteStep;
 
@@ -76,8 +79,15 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       setState(() {
         _job = j;
         _failed = false;
+        _travel = _travel?.route != null ? _travel : quickTravel(j);
       });
       _autoRead(j);
+      if (!_routeAsked) {
+        _routeAsked = true;
+        fetchTravel(j).then((t) {
+          if (mounted && t != null) setState(() => _travel = t);
+        });
+      }
     } catch (_) {
       if (mounted && _job == null) setState(() => _failed = true);
     }
@@ -362,17 +372,29 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         CustomerChip(summary: (job['customer_summary'] as Map).cast<String, dynamic>()),
         const SizedBox(height: 12),
       ],
-      // Area only (soft circle) until hired; exact pin + directions once the job is yours.
-      JobMap(
-        lat: (job['lat'] as num).toDouble(),
-        lng: (job['lng'] as num).toDouble(),
-        exact: myBid?['status'] == 'accepted',
-        me: LocationService.last == null ? null : (LocationService.last!.latitude, LocationService.last!.longitude),
-        height: 160,
-        onDirections: myBid?['status'] == 'accepted'
-            ? () => LocationService.directions((job['lat'] as num).toDouble(), (job['lng'] as num).toDouble())
-            : null,
-      ),
+      // Area only (soft circle) until hired; exact pin + directions once the job is yours. fx7: before that, the ride
+      // to the area ("🛵 6.2 km · about 18 min by bike"), the road line on the map and Directions to the area centre.
+      if (open && myBid?['status'] != 'accepted' && _travel != null) ...[
+        TravelLine(estimate: _travel!),
+        const SizedBox(height: 8),
+      ],
+      Builder(builder: (_) {
+        final hired = myBid?['status'] == 'accepted';
+        final lat = (job['lat'] as num).toDouble(), lng = (job['lng'] as num).toDouble();
+        final origin = travelOrigin(job);
+        return JobMap(
+          key: const ValueKey('detailMap'),
+          lat: lat,
+          lng: lng,
+          exact: hired,
+          me: origin == null ? null : (origin.$1, origin.$2),
+          route: hired ? null : _travel?.route?.points,
+          height: 180,
+          onDirections: hired
+              ? () => LocationService.directions(lat, lng)
+              : (open ? () => openAreaDirections(context, lat, lng) : null),
+        );
+      }),
       const SizedBox(height: 16),
       if (isTeam) ...[
         TeamNeedsBanner(team: job['team'] as Map?, trades: [if (myItem != null) myItem['trade'] as String], max: 6),

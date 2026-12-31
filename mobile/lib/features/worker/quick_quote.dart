@@ -10,6 +10,7 @@ import '../../widgets/common.dart';
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/media.dart';
 import '../../widgets/posted_time.dart';
+import '../../widgets/travel.dart';
 import '../../widgets/wk5_widgets.dart';
 import 'quote_submit.dart';
 
@@ -44,6 +45,7 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
   Json? _job;
   bool _failed = false;
   bool _sending = false;
+  TravelEstimate? _travel; // fx7: "6.2 km · about 18 min by bike"
 
   String get _id => '${widget.feedJob['id']}';
 
@@ -68,6 +70,10 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
       setState(() {
         _job = j;
         _failed = false;
+        _travel = quickTravel(j);
+      });
+      fetchTravel(j).then((t) {
+        if (mounted && t != null) setState(() => _travel = t);
       });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -199,6 +205,7 @@ class _QuickQuoteSheetState extends State<QuickQuoteSheet> {
             Text(summary, maxLines: 4, overflow: TextOverflow.ellipsis, style: context.tt.titleMedium!.copyWith(fontWeight: FontWeight.w700, height: 1.3)),
             const SizedBox(height: 2),
             Text([where, if (ago.isNotEmpty) ago].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: BC.subtle),
+            if (_travel != null) ...[const SizedBox(height: 6), TravelLine(estimate: _travel!, compact: true)],
             const SizedBox(height: 12),
             if (job == null && !_failed)
               const SizedBox(height: 120, child: Center(child: CircularProgressIndicator(color: BC.brand)))

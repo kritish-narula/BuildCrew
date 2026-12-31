@@ -1444,5 +1444,9 @@
   "fxBucketYesterday": "कल",
   "fxBucketOlder": "पुराने",
   "fxPriceFixedNote": "पक्का दाम — मंज़ूर करते ही लॉक",
-  "fxTeamMinWage": "न्यूनतम मज़दूरी {min} प्रति दिन।"
+  "fxTeamMinWage": "न्यूनतम मज़दूरी {min} प्रति दिन।",
+  "fxRouteBike": "{km} किमी · बाइक से लगभग {min} मिनट",
+  "fxRouteFromHome": "आपके घर से",
+  "fxMapsFailed": "मैप नहीं खुल सका। फिर से कोशिश करें।",
+  "fxAudioFailed": "चल नहीं पाया। फिर से टैप करें।"
 }

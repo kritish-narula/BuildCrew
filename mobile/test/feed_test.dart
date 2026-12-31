@@ -626,6 +626,11 @@ void main() {
       expect(t.widget<PrimaryButton>(find.byKey(const ValueKey('detailSend'))).onPressed, isNull);
       expect(find.text(l.i2SaveLater), findsOneWidget, reason: 'labelled tool buttons');
       expect(find.text(l.i2NotInterested), findsOneWidget);
+      // fx7: the ride to the job's area before he is hired (offline in tests: the straight-line "~" estimate) + Directions
+      expect(job['my_home'], isNotNull);
+      expect(find.byKey(const ValueKey('travelLine')), findsOneWidget);
+      expect(find.textContaining('~'), findsWidgets);
+      expect(find.byKey(const ValueKey('mapDirections')), findsOneWidget);
       await t.enterText(find.byKey(const ValueKey('detailPrice')), '${floor - 10}');
       await t.pump();
       expect(find.byKey(const ValueKey('detailBelowMin')), findsOneWidget);

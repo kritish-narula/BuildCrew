@@ -1713,6 +1713,8 @@ class DemoApi implements Api {
       'advance_pct': isTeam ? null : MoneyRules.advancePct, 'visit_bonus_inr': isTeam ? 0 : MoneyRules.inr(MoneyRules.visitBonus(_mJobCity(d, j))),
       'visit_bonus_rating_based': !isTeam, // v1.1.1: visit_bonus_inr is the MAX (x stars / 5)
       'has_upi': me['upi'] != null,
+      // fx7: his own home / base, the start of the ride estimate when GPS is off
+      'my_home': me['lat'] is num && me['lng'] is num ? {'lat': me['lat'], 'lng': me['lng']} : null,
       'direct': j['direct_worker'] == _me
           ? {'customer_name': _user(d, j['customer_id'] as String)['name'], 'until': j['direct_until'], 'state': _directState(j)}
           : null,

@@ -4656,5 +4656,22 @@
         "type": "String"
       }
     }
-  }
+  },
+  "fxRouteBike": "{km} km · about {min} min by bike",
+  "@fxRouteBike": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "fxRouteFromHome": "from your home",
+  "@fxRouteFromHome": {},
+  "fxMapsFailed": "Could not open maps. Please try again.",
+  "@fxMapsFailed": {},
+  "fxAudioFailed": "Could not play. Tap to try again.",
+  "@fxAudioFailed": {}
 }

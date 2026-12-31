@@ -24,31 +24,42 @@ Widget _attribution() => const Positioned(
 
 /// Where the job is. Before a worker is hired we show only the AREA (a soft circle, no exact
 /// pin) — the customer's exact address is revealed only to the hired worker.
+/// fx7: with [me] known the map opens fitted to both him and the job; [route] (road points to the approximate area)
+/// is drawn as a blue line.
 class JobMap extends StatelessWidget {
-  const JobMap({super.key, required this.lat, required this.lng, this.exact = false, this.me, this.height = 180, this.onDirections});
+  const JobMap({super.key, required this.lat, required this.lng, this.exact = false, this.me, this.height = 180, this.onDirections, this.route});
   final double lat, lng;
   final bool exact;
   final (double, double)? me;
   final double height;
   final VoidCallback? onDirections;
+  final List<(double, double)>? route;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final job = LatLng(lat, lng);
+    final line = route == null || route!.length < 2 ? null : [for (final p in route!) LatLng(p.$1, p.$2)];
+    final fitPts = <LatLng>[job, if (me != null) LatLng(me!.$1, me!.$2), ...?line];
+    final fit = fitPts.length < 2 ? null : CameraFit.bounds(bounds: LatLngBounds.fromPoints(fitPts), padding: const EdgeInsets.fromLTRB(36, 36, 36, 56), maxZoom: exact ? 16 : 15);
     return ClipRRect(
       borderRadius: BorderRadius.circular(BC.r),
       child: SizedBox(
         height: height,
         child: Stack(children: [
           FlutterMap(
+            // re-fit when the road route arrives (a new key = a fresh camera on the new bounds)
+            key: ValueKey('jobMap-${line?.length ?? 0}'),
             options: MapOptions(
               initialCenter: job,
               initialZoom: exact ? 16 : 14,
+              initialCameraFit: fit,
               interactionOptions: const InteractionOptions(flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag),
             ),
             children: [
               if (AppImage.allowNetwork) TileLayer(urlTemplate: _tiles, userAgentPackageName: 'com.buildcrew.app'),
+              if (line != null)
+                PolylineLayer(polylines: [Polyline(points: line, color: BC.info.withValues(alpha: 0.85), strokeWidth: 5, borderStrokeWidth: 2, borderColor: Colors.white)]),
               if (!exact)
                 CircleLayer(circles: [
                   CircleMarker(point: job, radius: 400, useRadiusInMeter: true, color: BC.brand.withValues(alpha: 0.18), borderColor: BC.brand, borderStrokeWidth: 2),
@@ -72,9 +83,10 @@ class JobMap extends StatelessWidget {
               left: 10,
               bottom: 10,
               child: FilledButton.icon(
+                key: const ValueKey('mapDirections'),
                 onPressed: onDirections,
                 style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, BC.btnXs),
+                    minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     textStyle: const TextStyle(fontFamily: BC.fontFamily, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
                 icon: const Icon(Icons.directions_rounded, size: 20),
@@ -103,6 +115,21 @@ class LocationPickerState extends State<LocationPicker> {
   final _map = MapController();
   bool _moving = false;
 
+  /// fx7: the inline map stayed a grey grid after "Location captured ✓": the GPS answer arrived before the map had a
+  /// size, `move` threw (swallowed) or moved a camera without a viewport, and no tiles loaded until the user touched the
+  /// map. Moves asked for before the map is ready are now kept and done once it is ([onMapReady] + next frame).
+  bool _ready = false;
+  LatLng? _pending;
+
+  /// Zoom used when the map jumps to a captured location (street level, the pin readable).
+  static const focusZoom = 16.0;
+
+  @visibleForTesting
+  bool get ready => _ready;
+
+  @visibleForTesting
+  (double, double, double) get camera => (_map.camera.center.latitude, _map.camera.center.longitude, _map.camera.zoom);
+
   @override
   void dispose() {
     _map.dispose();
@@ -110,9 +137,53 @@ class LocationPickerState extends State<LocationPicker> {
   }
 
   void moveTo(LatLng p) {
+    if (!_ready) {
+      _pending = p;
+      return;
+    }
     try {
-      _map.move(p, 17);
-    } catch (_) {/* map not laid out yet */}
+      _map.move(p, focusZoom);
+    } catch (_) {
+      _pending = p; // not laid out after all: done on the next ready frame
+      WidgetsBinding.instance.addPostFrameCallback((_) => _flush());
+    }
+  }
+
+  void _onReady() {
+    _ready = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _flush());
+  }
+
+  void _flush() {
+    if (!mounted) return;
+    final p = _pending;
+    _pending = null;
+    try {
+      if (p != null) {
+        _map.move(p, focusZoom);
+      } else {
+        // the first real camera event: makes the tile layer load for the laid-out size right away
+        _map.move(widget.initial, widget.initialZoom);
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void didUpdateWidget(LocationPicker old) {
+    super.didUpdateWidget(old);
+    // a new location captured from outside (GPS button, draft restored): re-centre unless he is dragging
+    final i = widget.initial;
+    if (_moving || (old.initial.latitude == i.latitude && old.initial.longitude == i.longitude)) return;
+    if (!_ready) {
+      _pending = i;
+      return;
+    }
+    try {
+      final c = _map.camera.center;
+      if ((c.latitude - i.latitude).abs() > 0.0002 || (c.longitude - i.longitude).abs() > 0.0002) moveTo(i);
+    } catch (_) {
+      _pending = i;
+    }
   }
 
   @override
@@ -127,6 +198,7 @@ class LocationPickerState extends State<LocationPicker> {
             options: MapOptions(
               initialCenter: widget.initial,
               initialZoom: widget.initialZoom,
+              onMapReady: _onReady,
               onPositionChanged: (camera, gesture) {
                 if (gesture && !_moving && mounted) setState(() => _moving = true);
               },
@@ -285,6 +357,7 @@ class _TrackingMapState extends State<TrackingMap> {
             options: MapOptions(
               initialCenter: house,
               initialZoom: 14,
+              onMapReady: _fitSoon, // fx7: a route that arrived before the map was ready is fitted now
               initialCameraFit: bounds == null ? null : CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(48), maxZoom: 16),
             ),
             children: [

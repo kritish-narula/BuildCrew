@@ -1,17 +1,115 @@
 {
   "_comment": "fx7: no fair price anywhere; price field hint; minimum-wage line; posted-time chip and feed sections; customer quote note; route line",
-  "fxTypePrice": {"en": "Type your price", "hi": "अपना दाम लिखें", "hinglish": "Apna rate likhein"},
-  "fxMinPriceLine": {"en": "Minimum {amount} for this work", "hi": "इस काम के लिए कम से कम {amount}", "hinglish": "Is kaam ke liye kam se kam {amount}", "placeholders": {"amount": "String"}},
-  "fxPostedAgo": {"en": "Posted {ago}", "hi": "{ago} डाला", "hinglish": "{ago} dala", "placeholders": {"ago": "String"}},
-  "fxJustNow": {"en": "just now", "hi": "अभी-अभी", "hinglish": "abhi-abhi"},
-  "fxMinAgo": {"en": "{n, plural, =1{1 min ago} other{{n} min ago}}", "hi": "{n, plural, =1{1 मिनट पहले} other{{n} मिनट पहले}}", "hinglish": "{n, plural, =1{1 min pehle} other{{n} min pehle}}", "placeholders": {"n": "int"}},
-  "fxHrAgo": {"en": "{n, plural, =1{1 hr ago} other{{n} hr ago}}", "hi": "{n, plural, =1{1 घंटा पहले} other{{n} घंटे पहले}}", "hinglish": "{n, plural, =1{1 ghanta pehle} other{{n} ghante pehle}}", "placeholders": {"n": "int"}},
-  "fxYesterday": {"en": "yesterday", "hi": "कल", "hinglish": "kal"},
-  "fxOnDate": {"en": "on {date}", "hi": "{date} को", "hinglish": "{date} ko", "placeholders": {"date": "String"}},
-  "fxBucketNow": {"en": "Just now", "hi": "अभी-अभी आए", "hinglish": "Abhi-abhi aaye"},
-  "fxBucketToday": {"en": "Earlier today", "hi": "आज पहले", "hinglish": "Aaj pehle"},
-  "fxBucketYesterday": {"en": "Yesterday", "hi": "कल", "hinglish": "Kal"},
-  "fxBucketOlder": {"en": "Older", "hi": "पुराने", "hinglish": "Purane"},
-  "fxPriceFixedNote": {"en": "Fixed price — locked once you accept", "hi": "पक्का दाम — मंज़ूर करते ही लॉक", "hinglish": "Pakka rate — accept karte hi lock"},
-  "fxTeamMinWage": {"en": "Minimum wage {min} per day.", "hi": "न्यूनतम मज़दूरी {min} प्रति दिन।", "hinglish": "Minimum wage {min} per day.", "placeholders": {"min": "String"}}
+  "fxTypePrice": {
+    "en": "Type your price",
+    "hi": "अपना दाम लिखें",
+    "hinglish": "Apna rate likhein"
+  },
+  "fxMinPriceLine": {
+    "en": "Minimum {amount} for this work",
+    "hi": "इस काम के लिए कम से कम {amount}",
+    "hinglish": "Is kaam ke liye kam se kam {amount}",
+    "placeholders": {
+      "amount": "String"
+    }
+  },
+  "fxPostedAgo": {
+    "en": "Posted {ago}",
+    "hi": "{ago} डाला",
+    "hinglish": "{ago} dala",
+    "placeholders": {
+      "ago": "String"
+    }
+  },
+  "fxJustNow": {
+    "en": "just now",
+    "hi": "अभी-अभी",
+    "hinglish": "abhi-abhi"
+  },
+  "fxMinAgo": {
+    "en": "{n, plural, =1{1 min ago} other{{n} min ago}}",
+    "hi": "{n, plural, =1{1 मिनट पहले} other{{n} मिनट पहले}}",
+    "hinglish": "{n, plural, =1{1 min pehle} other{{n} min pehle}}",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "fxHrAgo": {
+    "en": "{n, plural, =1{1 hr ago} other{{n} hr ago}}",
+    "hi": "{n, plural, =1{1 घंटा पहले} other{{n} घंटे पहले}}",
+    "hinglish": "{n, plural, =1{1 ghanta pehle} other{{n} ghante pehle}}",
+    "placeholders": {
+      "n": "int"
+    }
+  },
+  "fxYesterday": {
+    "en": "yesterday",
+    "hi": "कल",
+    "hinglish": "kal"
+  },
+  "fxOnDate": {
+    "en": "on {date}",
+    "hi": "{date} को",
+    "hinglish": "{date} ko",
+    "placeholders": {
+      "date": "String"
+    }
+  },
+  "fxBucketNow": {
+    "en": "Just now",
+    "hi": "अभी-अभी आए",
+    "hinglish": "Abhi-abhi aaye"
+  },
+  "fxBucketToday": {
+    "en": "Earlier today",
+    "hi": "आज पहले",
+    "hinglish": "Aaj pehle"
+  },
+  "fxBucketYesterday": {
+    "en": "Yesterday",
+    "hi": "कल",
+    "hinglish": "Kal"
+  },
+  "fxBucketOlder": {
+    "en": "Older",
+    "hi": "पुराने",
+    "hinglish": "Purane"
+  },
+  "fxPriceFixedNote": {
+    "en": "Fixed price — locked once you accept",
+    "hi": "पक्का दाम — मंज़ूर करते ही लॉक",
+    "hinglish": "Pakka rate — accept karte hi lock"
+  },
+  "fxTeamMinWage": {
+    "en": "Minimum wage {min} per day.",
+    "hi": "न्यूनतम मज़दूरी {min} प्रति दिन।",
+    "hinglish": "Minimum wage {min} per day.",
+    "placeholders": {
+      "min": "String"
+    }
+  },
+  "fxRouteBike": {
+    "en": "{km} km · about {min} min by bike",
+    "hi": "{km} किमी · बाइक से लगभग {min} मिनट",
+    "hinglish": "{km} km · bike se lagbhag {min} min",
+    "placeholders": {
+      "km": "String",
+      "min": "int"
+    }
+  },
+  "fxRouteFromHome": {
+    "en": "from your home",
+    "hi": "आपके घर से",
+    "hinglish": "aapke ghar se"
+  },
+  "fxMapsFailed": {
+    "en": "Could not open maps. Please try again.",
+    "hi": "मैप नहीं खुल सका। फिर से कोशिश करें।",
+    "hinglish": "Map nahi khul saka. Phir se try karein."
+  },
+  "fxAudioFailed": {
+    "en": "Could not play. Tap to try again.",
+    "hi": "चल नहीं पाया। फिर से टैप करें।",
+    "hinglish": "Chal nahi paaya. Phir se tap karein."
+  }
 }

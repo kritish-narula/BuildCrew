@@ -1444,5 +1444,9 @@
   "fxBucketYesterday": "Yesterday",
   "fxBucketOlder": "Older",
   "fxPriceFixedNote": "Fixed price — locked once you accept",
-  "fxTeamMinWage": "Minimum wage {min} per day."
+  "fxTeamMinWage": "Minimum wage {min} per day.",
+  "fxRouteBike": "{km} km · about {min} min by bike",
+  "fxRouteFromHome": "from your home",
+  "fxMapsFailed": "Could not open maps. Please try again.",
+  "fxAudioFailed": "Could not play. Tap to try again."
 }

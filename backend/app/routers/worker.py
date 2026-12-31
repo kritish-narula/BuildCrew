@@ -200,6 +200,8 @@ def job_detail(job_id: uuid.UUID, user: User = Depends(W), db: Session = Depends
            "visit_bonus_inr": fees.visit_bonus(job.city) / 100 if job.kind != "team" else 0,  # MAX (x stars / 5)
            "visit_bonus_rating_based": job.kind != "team",
            "has_upi": bool(wp.upi_id),
+           # fx7: his own home / base, the start of the ride estimate when GPS is off
+           "my_home": {"lat": wp.home_lat, "lng": wp.home_lng} if wp.home_lat is not None and wp.home_lng is not None else None,
            "price_locked": bool(mine and mine.status.value == "accepted"),
            "direct": ({"customer_name": db.get(User, job.customer_id).name, "until": job.direct_until.isoformat(),
                        "state": trust.direct_state(job)} if job.direct_worker_id == user.id else None)}

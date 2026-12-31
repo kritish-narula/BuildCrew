@@ -32,6 +32,7 @@ import 'package:buildcrew/widgets/pay3_widgets.dart';
 import 'package:buildcrew/widgets/wk5_widgets.dart';
 import 'package:buildcrew/features/worker/payments_screen.dart';
 import 'package:buildcrew/features/customer/team_job.dart';
+import 'package:buildcrew/core/routing.dart';
 import 'package:buildcrew/features/customer/post_job.dart';
 import 'package:buildcrew/features/customer/workers.dart';
 import 'package:buildcrew/features/onboarding/onboarding.dart';
@@ -925,6 +926,46 @@ List<_Screen> _feedScreens() => [
           act: (t) => _tapScrolled(t, _quickQuoteJn1()), scrollBottom: true),
     ];
 
+// ------------------------------------------------------------------ fx7: no fair price, posted-time chips, ride estimate + route, quotes list
+/// A fake road route for screenshots (no network in tests): from the asked start to the asked end with one bend.
+Future<Map<String, dynamic>?> _fx7FakeRoute(String url) async {
+  final m = RegExp(r'driving/([\d.\-]+),([\d.\-]+);([\d.\-]+),([\d.\-]+)').firstMatch(url);
+  if (m == null) return null;
+  final fLng = double.parse(m[1]!), fLat = double.parse(m[2]!), tLng = double.parse(m[3]!), tLat = double.parse(m[4]!);
+  return {
+    'routes': [
+      {
+        'distance': 6200.0,
+        'duration': 1080.0,
+        'geometry': {
+          'coordinates': [
+            [fLng, fLat],
+            [fLng + (tLng - fLng) * 0.6, fLat + (tLat - fLat) * 0.2],
+            [tLng, tLat],
+          ]
+        }
+      }
+    ]
+  };
+}
+
+List<_Screen> _fx7Screens() => [
+      _Screen('fx7_worker_job_detail', _ramesh, () => JobDetailScreen(state: state, jobId: 'jn1'), prepare: () async {
+        await _feedPrepare();
+        RouteService.instance.clear();
+        RouteService.httpGet = _fx7FakeRoute;
+      }, cleanup: () => RouteService.httpGet = null, scrollBottom: true),
+      _Screen('fx7_worker_job_detail_offline', _ramesh, () => JobDetailScreen(state: state, jobId: 'jn1'), prepare: () async {
+        await _feedPrepare();
+        RouteService.instance.clear();
+      }),
+      _Screen('fx7_worker_feed', _ramesh, () => WorkerShell(state: state), prepare: _feedPrepare, scrollBottom: true),
+      _Screen('fx7_quick_quote_sheet', _ramesh, () => WorkerShell(state: state), prepare: _feedPrepare,
+          act: (t) => _tapScrolled(t, _quickQuoteJn1()), scrollBottom: true),
+      _Screen('fx7_customer_quotes', _neha, () => CustomerJobScreen(state: state, jobId: 'j2'), scrollBottom: true),
+      _Screen('fx7_post_job_where', _priya, () => PostJobScreen(state: state, initialStep: 2)),
+    ];
+
 // ------------------------------------------------------------------ design pass: worker home v3, job card states, empty feed, restyled screens
 Json _dsJob(String id, {String? ai, Duration age = const Duration(minutes: 12), bool quoted = false, bool urgent = false, int works = 1,
         List<String> trades = const ['plumber'], bool fair = true, Map? audio, bool saved = false, Map? direct}) =>
@@ -1152,6 +1193,21 @@ void main() {
   testWidgets('feed screens at 1.5x: en 320x640', (t) async {
     await _runScreens(t, _feedScreens(), 'en', 320, 640, 3, textScale: 1.5);
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  // ---- fx7: job detail (ride estimate + route + Directions, empty price field), feed time chips, quick sheet, customer quotes
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('fx7 screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _fx7Screens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 8)));
+    }
+    testWidgets('fx7 screens at 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _fx7Screens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 8)));
+  }
+  testWidgets('fx7 worker screens at 1.5x: en 320x640', (t) async {
+    await _runScreens(t, _fx7Screens().where((s) => !s.name.contains('customer') && !s.name.contains('post_job')).toList(), 'en', 320, 640, 3, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 8)));
 
   // ---- design pass: worker home v3 (greeting bar, bonus + To do strip, compact chips, cards v3), card states, empty feed,
   //      job detail / My quotes / profile, customer home / bookings

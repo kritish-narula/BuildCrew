@@ -1444,5 +1444,9 @@
   "fxBucketYesterday": "Kal",
   "fxBucketOlder": "Purane",
   "fxPriceFixedNote": "Pakka rate — accept karte hi lock",
-  "fxTeamMinWage": "Minimum wage {min} per day."
+  "fxTeamMinWage": "Minimum wage {min} per day.",
+  "fxRouteBike": "{km} km · bike se lagbhag {min} min",
+  "fxRouteFromHome": "aapke ghar se",
+  "fxMapsFailed": "Map nahi khul saka. Phir se try karein.",
+  "fxAudioFailed": "Chal nahi paaya. Phir se tap karein."
 }
