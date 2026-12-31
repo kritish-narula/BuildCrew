@@ -19,8 +19,11 @@ const cities: J[] = [
   city("jalandhar", "Jalandhar", "03", 30, 5, 519, 560, 610, "placeholder - confirm"),
   city("noida", "Noida", "09", 50, 5, 500, 550, 620, "placeholder - confirm"),
 ];
+// free re-fix guarantee per trade (days) - backend/app/domain/trust.py WARRANTY_DEFAULTS
+const WARRANTY: Record<string, number> = { plumber: 7, electrician: 7, mason: 7, carpenter: 3, painter: 3, helper: 0 };
 const trades: J[] = ["mason", "plumber", "electrician", "carpenter", "painter", "helper"].map((t) => ({
   trade: t, gst_on_labour: t === "plumber" || t === "carpenter", labour_gst_bp: 500, labour_gst_pct: 5, note: "pending CA confirmation",
+  warranty_days: WARRANTY[t], warranty_default_days: WARRANTY[t],
 }));
 const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 const wallets: J[] = [
@@ -89,6 +92,11 @@ export function handleMoney(p: string, body: J, method: string): unknown {
       const bp = Number(body.labour_gst_bp);
       if (!(bp >= 0 && bp <= 2800)) throw Object.assign(new Error("Rate must be 0-28%"), { code: "err.validation" });
       t.labour_gst_bp = bp; t.labour_gst_pct = bp / 100;
+    }
+    if (body.warranty_days != null) {
+      const d = Number(body.warranty_days);
+      if (!(Number.isInteger(d) && d >= 0 && d <= 90)) throw Object.assign(new Error("Guarantee must be 0-90 days"), { code: "err.validation" });
+      t.warranty_days = d;
     }
     return t;
   }

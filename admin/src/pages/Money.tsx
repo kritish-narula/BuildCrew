@@ -28,7 +28,7 @@ export default function Money() {
           <Stat label="Visit bonuses" value={inr(k.data.visit_bonus?.earned_this_month_inr ?? 0)} tone="text-emerald-700" hint={`this month · ${inr(k.data.visit_bonus?.pending_inr ?? 0)} pending · ${inr(k.data.visit_bonus?.paid_inr ?? 0)} paid`} />
         </div>
       )}
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "cities", label: "City fees & wages" }, { id: "trades", label: "Trade GST" }, { id: "wallets", label: "Fee wallets" }, { id: "bonus", label: "Visit bonuses" }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "cities", label: "City fees & wages" }, { id: "trades", label: "Trade settings" }, { id: "wallets", label: "Fee wallets" }, { id: "bonus", label: "Visit bonuses" }]} />
       <div className="mt-4">
         {tab === "cities" && <Cities onSaved={setToast} />}
         {tab === "trades" && <Trades onSaved={setToast} />}
@@ -105,6 +105,18 @@ function Cities({ onSaved }: { onSaved: (m: string) => void }) {
 function Trades({ onSaved }: { onSaved: (m: string) => void }) {
   const d = useData(() => api<TradeFlag[]>("/admin/trades"));
   const [rates, setRates] = useState<Record<string, string>>({});
+  const [days, setDays] = useState<Record<string, string>>({});
+  const wdays = (t: TradeFlag) => String(t.warranty_days ?? 0);
+  const saveDays = async (t: TradeFlag) => {
+    const v = Number(days[t.trade]);
+    if (!Number.isInteger(v) || v < 0 || v > 90) { onSaved("Guarantee must be 0 to 90 whole days"); return; }
+    try {
+      await put(`/admin/trades/${t.trade}`, { warranty_days: v });
+      onSaved(`${t.trade}: ${v ? `${v}-day` : "no"} re-fix guarantee for new hires (earlier hires keep theirs)`);
+      setDays((r) => { const n = { ...r }; delete n[t.trade]; return n; });
+      d.reload();
+    } catch (err) { onSaved(err instanceof Error ? err.message : "Save failed"); }
+  };
   const pct = (t: TradeFlag) => t.labour_gst_pct ?? (t.labour_gst_bp ?? 500) / 100;
   const toggle = async (t: TradeFlag) => {
     try { await put(`/admin/trades/${t.trade}`, { gst_on_labour: !t.gst_on_labour }); onSaved(`${t.trade}: Govt GST on work ${!t.gst_on_labour ? "on" : "off"}`); d.reload(); }
@@ -121,11 +133,11 @@ function Trades({ onSaved }: { onSaved: (m: string) => void }) {
     } catch (err) { onSaved(err instanceof Error ? err.message : "Save failed"); }
   };
   return (
-    <Card title="Govt GST on work (e-commerce operator, CGST s.9(5))">
+    <Card title="Trade settings · Govt GST on work (CGST s.9(5)) and free re-fix guarantee">
       <ErrorBox msg={d.error} />
       {!d.data ? <Loading /> : (
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-stone-500 border-b"><th className="py-2">Trade</th><th>GST on the worker's charge</th><th>Rate %</th><th>Note</th><th /></tr></thead>
+          <thead><tr className="text-left text-stone-500 border-b"><th className="py-2">Trade</th><th>GST on the worker's charge</th><th>Rate %</th><th>Re-fix guarantee (days)</th><th>Note</th><th /></tr></thead>
           <tbody>{d.data.map((t) => (
             <tr key={t.trade} className="border-b border-stone-100">
               <td className="py-2 font-semibold">{tradeLabel(t.trade)}</td>
@@ -134,6 +146,12 @@ function Trades({ onSaved }: { onSaved: (m: string) => void }) {
                 <input className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-right text-sm tabular-nums" aria-label={`${t.trade} labour GST rate %`}
                   value={rates[t.trade] ?? String(pct(t))} onChange={(e) => setRates((r) => ({ ...r, [t.trade]: e.target.value }))} />
                 {rates[t.trade] != null && rates[t.trade] !== String(pct(t)) && <Btn small kind="ghost" onClick={() => saveRate(t)}>Save</Btn>}
+              </td>
+              <td className="whitespace-nowrap">
+                <input className="w-14 rounded-lg border border-stone-300 px-2 py-1 text-right text-sm tabular-nums" aria-label={`${t.trade} re-fix guarantee days`}
+                  inputMode="numeric" value={days[t.trade] ?? wdays(t)} onChange={(e) => setDays((r) => ({ ...r, [t.trade]: e.target.value }))} />
+                {days[t.trade] != null && days[t.trade] !== wdays(t) && <Btn small kind="ghost" onClick={() => saveDays(t)}>Save</Btn>}
+                {t.warranty_default_days != null && t.warranty_days !== t.warranty_default_days && <span className="ml-1 text-xs text-stone-400">default {t.warranty_default_days}</span>}
               </td>
               <td className="text-xs text-amber-700">{t.note ?? "pending CA confirmation"}</td>
               <td className="text-right"><Btn small kind="ghost" onClick={() => toggle(t)}>{t.gst_on_labour ? "Turn off" : "Turn on"}</Btn></td>
@@ -145,6 +163,10 @@ function Trades({ onSaved }: { onSaved: (m: string) => void }) {
         government (a liability, never revenue). Workers who add a valid GSTIN in their profile are exempt. Default rate 5% (2.5% CGST + 2.5% SGST, or 5% IGST):
         "house-keeping services such as plumbing, carpentering" supplied through an e-commerce operator, CGST s.9(5) — pending CA confirmation. A rate change applies
         to new payments only; paid bills keep their amounts. GST on BuildCrew's own fees stays 18%.</p>
+      <p className="mt-2 text-xs text-stone-500"><b>Re-fix guarantee:</b> if the problem comes back within these days of the job being finished, the same worker
+        returns for free (max 2 re-fixes per job; a multi-trade job gets the longest of its trades; 0 = no guarantee). The days are fixed on each hire when the
+        quote is accepted, so a change here applies to <b>new hires only</b> — jobs already sold keep the guarantee they were sold with. Defaults: plumber,
+        electrician, mason 7 · carpenter, painter 3 · helper 0.</p>
     </Card>
   );
 }

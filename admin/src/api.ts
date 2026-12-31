@@ -86,7 +86,7 @@ export type CityRow = {
   visiting_fee_inr?: number; visit_bonus_inr?: number;
   min_wage: { unskilled: number; semi_skilled: number; skilled: number }; note: string | null; placeholder: boolean;
 };
-export type TradeFlag = { trade: string; gst_on_labour: boolean; labour_gst_bp?: number; labour_gst_pct?: number; note: string | null };
+export type TradeFlag = { trade: string; gst_on_labour: boolean; labour_gst_bp?: number; labour_gst_pct?: number; note: string | null; warranty_days?: number; warranty_default_days?: number };
 export type WalletTxn = { id: string; kind: string; amount_inr: number; fee_inr: number; gst_inr: number; offer_code: string | null; offer_inr: number; day: string | null; at: string };
 export type WalletRow = {
   user_id: string; name: string | null; phone: string; business: string | null; balance_inr: number; topups_inr: number; fees_inr: number; gst_inr: number;

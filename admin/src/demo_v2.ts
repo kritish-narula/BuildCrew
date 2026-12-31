@@ -88,6 +88,11 @@ export function setupV2({ db, ph, ago, wsum, item, job, bid, pay }: Ctx) {
   j15.hires = [{ assignment_id: "aj15", worker: "Imran Shaikh", worker_id: "w3", kind: "job", started_at: ago(100), released_at: null, release_reason: null }];
   j15.refix_jobs = [{ job_id: "j16", reason: "The tap is leaking again", worker: "Imran Shaikh" }];
   W("w3").refix_count = 2;
+  // the re-fix was requested 30 h ago and Imran never chose a time: support has it (scheduled re-fix, no answer in 24 h)
+  Object.assign(j16.assignment, { refix: { state: "escalated", phase: "support", escalation: "no_response" } });
+  db.disputes.push({ id: "d4", status: "open", reason: "Re-fix escalation (no_response) - problem: The tap is leaking again", created_at: ago(6), raised_by: "Priya Sharma", job_id: "j16",
+    locality: "Kothrud", worker: "Imran Shaikh", customer: "Priya Sharma", amount_inr: 0, escrow_state: null, resolution: null, chat: [], dispute_kind: "refix",
+    refix: { state: "escalated", escalation: "no_response", decline_reason: null, problem: "The tap is leaking again", requested_at: ago(30), rounds: 0, released: false, trades: ["plumber"] } });
   // ---- hire again (direct request)
   const j17 = decorate(job("j17", "c1", "Kothrud", "open", 0.3, [item("j17w1", 1, "mason", "Balcony wall plaster is cracking, ~80 sq ft. Same as last time.")]));
   j17.direct = "pending"; j17.direct_request = { state: "pending", until: ago(-1.6), quoted: false, worker: wsum("w1") };
@@ -177,6 +182,29 @@ export function setupV2({ db, ph, ago, wsum, item, job, bid, pay }: Ctx) {
       const st = q.get("status") ?? "all", older = Number(q.get("older_than_hours") ?? 0), min = q.get("min_amount"), max = q.get("max_amount");
       return db.disputes.map(disputeRow).filter((d: J) => (st === "all" || (st === "open" ? d.status !== "resolved" : d.status === "resolved")) && d.age_hours >= older
         && (min === null || d.amount_inr >= Number(min)) && (max === null || d.amount_inr <= Number(max)));
+    }
+    if ((m = p.match(/^\/admin\/disputes\/(\w+)\/refix-candidates$/))) {
+      const d = db.disputes.find((x: J) => x.id === m![1]); const j = find(d.job_id);
+      const trades = new Set(j.work_items.map((w: J) => w.trade));
+      return db.workers.filter((w: J) => w.name !== d.worker && !w.suspended && w.trades.some((t: string) => trades.has(t)))
+        .map((w: J, i: number) => ({ ...wsum(w.id), km: Math.round((1.2 + i * 1.7) * 10) / 10, refix_declines: i === 1 ? 1 : 0 }));
+    }
+    if ((m = p.match(/^\/admin\/disputes\/(\w+)\/refix-reassign$/)) && method === "POST") {
+      const d = db.disputes.find((x: J) => x.id === m![1]); const j = find(d.job_id); const w = W(body.worker_id);
+      if (!w || d.status === "resolved") throw Object.assign(new Error("Could not reassign"), { code: "err.validation" });
+      Object.assign(d, { status: "resolved", resolved_at: new Date().toISOString(), resolution: `Reassigned to ${w.name}${body.note ? `. ${body.note}` : ""}` });
+      d.refix = { ...d.refix, state: "requested" };
+      j.assignment = { ...j.assignment, id: `aj16r${Date.now() % 1000}`, worker: wsum(w.id), refix: { state: "requested", phase: "waiting_worker" } };
+      j.hires = [...j.hires.map((h: J) => (h.released_at ? h : { ...h, released_at: new Date().toISOString(), release_reason: "reassigned" })),
+        { assignment_id: j.assignment.id, worker: w.name, worker_id: w.id, kind: "refix", started_at: null, released_at: null, release_reason: null, refix_reason: j.refix_reason }];
+      return { status: "resolved", resolution: d.resolution, assignment_id: j.assignment.id, job_id: j.id };
+    }
+    if ((m = p.match(/^\/admin\/disputes\/(\w+)\/refix-close$/)) && method === "POST") {
+      const d = db.disputes.find((x: J) => x.id === m![1]); const j = find(d.job_id);
+      if (!body.note || String(body.note).trim().length < 3) throw Object.assign(new Error("Write a note"), { code: "err.validation" });
+      Object.assign(d, { status: "resolved", resolved_at: new Date().toISOString(), resolution: `${body.note}${body.refund_note ? ` | refund: ${body.refund_note}` : ""}` });
+      j.status = "cancelled";
+      return { status: "resolved", resolution: d.resolution };
     }
     if ((m = p.match(/^\/admin\/disputes\/(\w+)$/))) {
       const d = db.disputes.find((x: J) => x.id === m![1]); const j = find(d.job_id); const w = db.workers.find((x: J) => x.name === d.worker); const a = j.assignment;

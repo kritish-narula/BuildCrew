@@ -5,8 +5,18 @@ import { ageText, ask, Avatar, Btn, CallLink, Card, Chip, Drawer, Empty, ErrorBo
 type DisputeRow = {
   id: string; status: string; reason: string; created_at: string; age_hours?: number; raised_by: string; job_id: string; locality: string; worker: string; customer: string;
   amount_inr: number; resolution: string | null; escrow_state?: string | null; kind?: string; urgent?: boolean;
-  dispute_kind?: string; cash_payment?: boolean; balance?: BalanceView | null;
+  dispute_kind?: string; cash_payment?: boolean; balance?: BalanceView | null; refix?: RefixInfo | null;
 };
+/** Re-fix escalation (dispute_kind "refix"): why support got it. */
+type RefixInfo = { state: string | null; escalation: string | null; decline_reason: string | null; problem: string | null; requested_at: string | null; rounds: number; released: boolean; trades: string[] };
+type Candidate = { id: string; name: string; rating: number; rating_count: number; km: number | null; refix_declines: number };
+
+const ESCALATION: Record<string, string> = {
+  declined: "worker said he can't do it", no_response: "worker did not answer in 24 h", too_many_rounds: "no time agreed after 3 proposals",
+  no_show: "worker did not come at the agreed time", window_passed: "no visit inside the 3-day window",
+};
+const DECLINE: Record<string, string> = { busy: "busy", unwell: "unwell", too_far: "too far", other: "other reason" };
+const refixLabel = (r?: RefixInfo | null) => (r?.escalation ? ESCALATION[r.escalation] ?? r.escalation : "re-fix");
 type Rate = { is_auto?: boolean; overall: number; quality?: number | null; timeliness?: number | null; behaviour?: number | null; value_for_money?: number | null; clarity?: number | null; timely_payment?: number | null; comment: string | null };
 type Evidence = DisputeRow & {
   job: { work_items: WorkItem[]; address: string; trades: string[] };
@@ -143,7 +153,7 @@ export default function Disputes() {
               <tr key={d.id} onClick={() => setOpen(d.id)} className="border-b border-stone-100 hover:bg-stone-50 cursor-pointer">
                 <td className="py-3 whitespace-nowrap">{fmtTime(d.created_at)}</td>
                 <td className={`whitespace-nowrap font-bold tabular-nums ${d.status !== "resolved" && (d.age_hours ?? 0) > 48 ? "text-red-600" : ""}`}>{d.age_hours != null ? ageText(d.age_hours) : "—"}</td>
-                <td className="max-w-md truncate">{d.urgent && <Urgent />} {d.kind === "team" && <Chip tone="bg-indigo-100 text-indigo-800">team</Chip>} {d.dispute_kind === "cash_unpaid" && <Chip tone="bg-red-100 text-red-700">cash wage: Nahi mila</Chip>} {d.dispute_kind === "balance_unpaid" && <Chip tone="bg-red-100 text-red-700">direct balance: Nahi mila</Chip>} {d.reason}</td>
+                <td className="max-w-md truncate">{d.urgent && <Urgent />} {d.kind === "team" && <Chip tone="bg-indigo-100 text-indigo-800">team</Chip>} {d.dispute_kind === "cash_unpaid" && <Chip tone="bg-red-100 text-red-700">cash wage: Nahi mila</Chip>} {d.dispute_kind === "balance_unpaid" && <Chip tone="bg-red-100 text-red-700">direct balance: Nahi mila</Chip>} {d.dispute_kind === "refix" && <Chip tone="bg-violet-100 text-violet-800">re-fix: {refixLabel(d.refix)}</Chip>} {d.reason}</td>
                 <td>{d.customer} → {d.worker}<div className="text-xs text-stone-400">{d.locality}</div></td>
                 <td className="tabular-nums font-bold">{inr(d.amount_inr)}</td>
                 <td><Pill s={d.status} /></td>
@@ -346,7 +356,9 @@ function DisputeDrawer({ id, onClose, onChanged }: { id: string; onClose: () => 
             </Card>
           )}
 
-          {!isBalance && e.status !== "resolved" && pay && pv && (
+          {e.dispute_kind === "refix" && <RefixEscalation id={id} e={e} onChanged={(m) => { onChanged(m); ev.reload(); }} />}
+
+          {!isBalance && e.dispute_kind !== "refix" && e.status !== "resolved" && pay && pv && (
             <Card title="Resolve">
               <div className="flex justify-between text-sm font-semibold">
                 <span className="text-emerald-700">Worker {share}% · {inr(pv.worker)}</span>
@@ -365,5 +377,56 @@ function DisputeDrawer({ id, onClose, onChanged }: { id: string; onClose: () => 
         </>
       )}
     </Drawer>
+  );
+}
+
+/** Re-fix escalation: the worker declined / never answered / no time agreed / did not come. Support gives the visit to another
+ *  worker of the same trade (he chooses a time with the customer), or closes it with a note (and a refund note if money is returned). */
+function RefixEscalation({ id, e, onChanged }: { id: string; e: Evidence; onChanged: (msg: string) => void }) {
+  const r = e.refix;
+  const open = e.status !== "resolved";
+  const cands = useData(() => (open ? api<Candidate[]>(`/admin/disputes/${id}/refix-candidates`) : Promise.resolve([] as Candidate[])), [id, open]);
+  const [pick, setPick] = useState("");
+  const [note, setNote] = useState("");
+  const [refund, setRefund] = useState("");
+  const reassign = async () => {
+    const w = cands.data?.find((c) => c.id === pick);
+    if (!w || !(await ask(`Give this re-fix to ${w.name}? He will be asked to choose a time with the customer.`))) return;
+    try { await post(`/admin/disputes/${id}/refix-reassign`, { worker_id: w.id, note: note.trim() || undefined }); onChanged(`Re-fix reassigned to ${w.name}`); }
+    catch (x) { onChanged(x instanceof Error ? x.message : "Could not reassign"); }
+  };
+  const close = async () => {
+    if (!(await ask("Close this re-fix? The visit is cancelled and your note is kept on the record."))) return;
+    try { await post(`/admin/disputes/${id}/refix-close`, { note: note.trim(), refund_note: refund.trim() || undefined }); onChanged("Re-fix closed"); }
+    catch (x) { onChanged(x instanceof Error ? x.message : "Could not close"); }
+  };
+  return (
+    <Card title="Re-fix escalation">
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <Fact label="Why support got it">{refixLabel(r)}{r?.decline_reason && ` (${DECLINE[r.decline_reason] ?? r.decline_reason})`}</Fact>
+        <Fact label="Requested">{r?.requested_at ? fmtTime(r.requested_at) : "—"}</Fact>
+        <Fact label="Problem reported">{r?.problem ?? "—"}</Fact>
+        <Fact label="Times proposed">{r?.rounds ?? 0} of 3</Fact>
+      </div>
+      {open ? (
+        <>
+          <div className="mt-4 text-xs font-bold text-stone-500">Reassign to another {(r?.trades ?? []).map(tradeLabel).join(" / ")} worker</div>
+          {cands.error && <ErrorBox msg={cands.error} />}
+          {!cands.data ? <Loading /> : cands.data.length === 0 ? <Empty>No other worker of this trade is available.</Empty> : (
+            <select value={pick} onChange={(x) => setPick(x.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" aria-label="Worker to reassign to">
+              <option value="">Choose a worker…</option>
+              {cands.data.map((c) => <option key={c.id} value={c.id}>{c.name} · ★{c.rating.toFixed(1)} ({c.rating_count}){c.km != null ? ` · ${c.km} km` : ""}{c.refix_declines ? ` · ${c.refix_declines} re-fix declines` : ""}</option>)}
+            </select>
+          )}
+          <textarea value={note} onChange={(x) => setNote(x.target.value)} placeholder="Note (kept on the record; required to close)" className="mt-3 w-full rounded-xl border border-stone-300 p-3 text-sm" rows={2} />
+          <input value={refund} onChange={(x) => setRefund(x.target.value)} placeholder="Refund note (optional), e.g. Rs 200 goodwill refund arranged" className="mt-2 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Btn kind="primary" disabled={!pick} onClick={reassign}>Reassign re-fix</Btn>
+            <Btn kind="ghost" disabled={note.trim().length < 3} onClick={close}>Mark resolved (close the visit)</Btn>
+          </div>
+          <p className="text-xs text-stone-500 mt-2">A re-fix is free for the customer, so there is no escrow to split. Money returned as goodwill is arranged by support; write it in the refund note.</p>
+        </>
+      ) : <p className="mt-3 text-sm text-stone-500">Already handled.</p>}
+    </Card>
   );
 }
