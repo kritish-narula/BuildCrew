@@ -74,7 +74,8 @@ def customer_summary(db: Session, customer_id) -> dict:
         pay = "late"
 
     disputes = db.scalar(select(func.count()).select_from(Dispute).join(Assignment, Assignment.id == Dispute.assignment_id)
-                         .join(Job, Job.id == Assignment.job_id).where(Job.customer_id == customer_id)) or 0
+                         .join(Job, Job.id == Assignment.job_id).where(Job.customer_id == customer_id,
+                                                                       Dispute.kind != "refix")) or 0  # a re-fix escalation is the worker's, not the customer's
 
     rating_count = cp.rating_count if cp else 0
     risk = None
