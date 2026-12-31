@@ -1,8 +1,8 @@
 {
   "minSupportedBuild": 0,
   "notes": {
-    "en": "Workers: every job card now shows how long ago it was posted at the top, newest first, and NEW stays for at least 3 minutes. Before sending a price you can see the road distance and travel time, with a Directions button. Fair price removed — you set your own price. Voice notes play more reliably. Customers: the Post a Job map now shows your location straight away.",
-    "hi": "कारीगर: हर काम के कार्ड पर ऊपर दिखता है कि कितनी देर पहले डाला गया, सबसे नए पहले, और NEW कम से कम 3 मिनट रहता है। दाम भेजने से पहले सड़क की दूरी और पहुँचने का समय, रास्ता बटन के साथ। सही दाम हटाया — दाम आप खुद तय करें। आवाज़ संदेश बेहतर चलते हैं। ग्राहक: काम डालते समय नक्शे पर आपकी जगह तुरंत दिखती है।",
-    "en_IN": "Workers: har job card par upar dikhta hai kitni der pehle post hua, sabse naye pehle, aur NEW kam se kam 3 minute rehta hai. Daam bhejne se pehle road distance aur pahunchne ka time, Directions button ke saath. Fair price hataya — daam aap khud tay karo. Voice notes behtar chalte hain. Customers: Post a Job map par aapki location turant dikhti hai."
+    "en": "Re-fix is now booked for a time: the customer asks, the worker picks a day and time (or says he can't), the customer confirms, and the worker comes at that time. Re-fix guarantee is now 7 days for plumber, electrician and mason, 3 days for carpenter and painter.",
+    "hi": "दोबारा ठीक करना अब समय तय करके: ग्राहक माँगता है, कारीगर दिन और समय चुनता है (या मना कर सकता है), ग्राहक पुष्टि करता है, और कारीगर उसी समय आता है। गारंटी अब प्लंबर, बिजली मिस्त्री और राजमिस्त्री के लिए 7 दिन, बढ़ई और पेंटर के लिए 3 दिन।",
+    "en_IN": "Re-fix ab time fix karke: customer maangta hai, worker din aur time chunta hai (ya mana kar sakta hai), customer confirm karta hai, aur worker usi time aata hai. Guarantee ab plumber, electrician aur mason ke liye 7 din, carpenter aur painter ke liye 3 din."
   }
 }
