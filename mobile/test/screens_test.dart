@@ -976,8 +976,8 @@ String _rfDay(int n) {
 }
 
 /// A FRESH re-fix request on Priya's finished plumber job "jw" (Imran): any open one from an earlier run is cancelled
-/// first (a cancelled visit does not count against the limit). Leaves Priya signed in.
-Future<void> _rfFresh() async {
+/// first (a cancelled visit does not count against the limit). Ends signed in as [back].
+Future<void> _rfFresh({String back = _priya}) async {
   await state.switchAccount(_priya);
   final open = (((await state.api.customerJob('jw'))['assignment'] as Map?)?['warranty'] as Map?)?['open_job_id'] as String?;
   if (open != null) {
@@ -988,9 +988,10 @@ Future<void> _rfFresh() async {
   final r = await state.api.requestRefix('jw', reason: 'Tap joint is dripping again under the sink', photos: const ['photos/leak_1.jpg']);
   _rfJobId = r['job_id'] as String;
   _rfAid = r['assignment_id'] as String;
+  if (back != _priya) await state.switchAccount(back);
 }
 
-/// Imran proposes tomorrow morning (as himself), back to Priya.
+/// Imran proposes tomorrow morning (as himself). Ends signed in as Priya.
 Future<void> _rfPropose() async {
   if (_rfJobId == null) await _rfFresh();
   await state.switchAccount(_imran);
@@ -1000,11 +1001,13 @@ Future<void> _rfPropose() async {
   await state.switchAccount(_priya);
 }
 
-Future<void> _rfConfirm() async {
+/// ... and Priya confirms it. Ends signed in as [back]. Idempotent (an already scheduled re-fix stays as it is).
+Future<void> _rfConfirm({String back = _priya}) async {
   await _rfPropose();
   try {
     await state.api.confirmRefixTime(_rfJobId!);
   } catch (_) {}
+  if (back != _priya) await state.switchAccount(back);
 }
 
 Json _rfA(String phase, {String state = 'requested', Map<String, dynamic>? extra}) {
@@ -1027,7 +1030,7 @@ List<_Screen> _refixScreens() => [
       // customer: "Request sent to Imran. He will suggest a time" - nobody is shown moving
       _Screen('rf_customer_request_sent', _priya, () => CustomerJobScreen(state: state, jobId: _rfJobId ?? 'jw'), prepare: _rfFresh, scrollBottom: true),
       // worker: the re-fix request card at the top of his home ("Choose a time" / "Can't do it")
-      _Screen('rf_worker_home_request', _imran, () => WorkerShell(state: state)),
+      _Screen('rf_worker_home_request', _imran, () => WorkerShell(state: state), prepare: () => _rfFresh(back: _imran)),
       // worker: "When can you come?" (days inside the window, past slots of today hidden)
       _Screen('rf_worker_choose_time', _imran, () => AssignmentScreen(state: state, assignmentId: _rfAid ?? 'a4'),
           act: (t) => _tap(t, find.byKey(const ValueKey('rfChooseBtn')))),
@@ -1037,7 +1040,8 @@ List<_Screen> _refixScreens() => [
       _Screen('rf_customer_confirm_time', _priya, () => CustomerJobScreen(state: state, jobId: _rfJobId ?? 'jw'), prepare: _rfPropose),
       // both sides once confirmed: "Re-fix scheduled: Tomorrow, Morning 8-11 with Imran"
       _Screen('rf_customer_scheduled', _priya, () => CustomerJobScreen(state: state, jobId: _rfJobId ?? 'jw'), prepare: _rfConfirm, scrollBottom: true),
-      _Screen('rf_worker_scheduled', _imran, () => AssignmentScreen(state: state, assignmentId: _rfAid ?? 'a4'), scrollBottom: true),
+      _Screen('rf_worker_scheduled', _imran, () => AssignmentScreen(state: state, assignmentId: _rfAid ?? 'a4'), scrollBottom: true,
+          prepare: () => _rfConfirm(back: _imran)),
       _Screen('rf_worker_home_scheduled', _imran, () => WorkerShell(state: state)),
       // every card state side by side (support / waiting) for both apps
       _Screen('rf_cards', _priya, () => Scaffold(
