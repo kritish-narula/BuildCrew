@@ -18,6 +18,7 @@ part 'demo_money.dart';
 part 'demo_pay3.dart';
 part 'demo_imp1.dart';
 part 'demo_imp2.dart';
+part 'demo_refix.dart';
 
 /// On-device stand-in for the backend — same JSON shapes, same business rules:
 ///  * fees: quote + ₹30 flat, escrow HELD on accept
@@ -377,7 +378,8 @@ class DemoApi implements Api {
       if (viewer == 'worker') ...{
         'start_code_state': _codeState(d, a), 'start_code_locked_until': _locked(a) ? a['code_locked_until'] : null,
       },
-      if (a['kind'] == 'refix') 'refix': {'parent_job_id': _row(d, 'assignments', a['parent'] as String)['job_id'], 'reason': a['refix_reason']},
+      if (a['kind'] == 'refix')
+        'refix': {'parent_job_id': _row(d, 'assignments', a['parent'] as String)['job_id'], 'reason': a['refix_reason'], ..._rfView(d, a, viewer)},
       'kind': (a['kind'] as String?) ?? 'job', 'warranty': _warrantyView(d, a),
       if (teamDays != null) ...{
         'team_member': true, 'trade': (_row(d, 'jobs', a['job_id'] as String)['items'] as List).cast<Map>().firstWhere((x) => x['id'] == a['item_id'])['trade'],
@@ -488,7 +490,8 @@ class DemoApi implements Api {
     if (job['status'] == 'open' || job['status'] == 'bidding') job['status'] = 'assigned';
     bid['status'] = 'accepted';
     final aid = _id('a'), days = (it['days'] as int?) ?? 1;
-    _t(d, 'assignments')[aid] = {'id': aid, 'job_id': job['id'], 'worker_id': bid['worker_id'], 'bid_id': bid['id'], 'item_id': it['id'], 'days': days};
+    _t(d, 'assignments')[aid] = {'id': aid, 'job_id': job['id'], 'worker_id': bid['worker_id'], 'bid_id': bid['id'], 'item_id': it['id'], 'days': days,
+      'warranty_days': _warrantyDays([it['trade'] as String])};
     if (cash) {
       _mChargeHire(d, cust, job, _row(d, 'assignments', aid));
     } else {
@@ -670,6 +673,7 @@ class DemoApi implements Api {
     _noteDeviceLogin(d);
     final logins = _deviceLogins(d);
     if (_me != null) logins.add(_me!);
+    _rfSimulate(d, logins); // re-fix deadlines (12 h reminder, 24 h escalation, lapsed proposals) + scripted workers propose a time
     final now = DateTime.now();
     for (final u in _all(d, 'users')) {
       // police verification: a request made from this phone is approved ~20 s later (the partner check, simulated)
@@ -899,6 +903,7 @@ class DemoApi implements Api {
     bid['status'] = 'accepted';
     final aid = _id('a');
     _t(d, 'assignments')[aid] = {'id': aid, 'job_id': job['id'], 'worker_id': bid['worker_id'], 'bid_id': bid['id']};
+    _t(d, 'assignments')[aid]!['warranty_days'] = _warrantyDays(_quoteTrades(d, job, bid['worker_id'] as String)); // sold with this guarantee
     final uf = _urgentLive(job) ? urgentFee : 0; // the urgent fee rides on the payment (and is refunded with it)
     // Escrow waits for the customer's payment page unless this is the simulated customer. Fee model v2 (city fee + GST on top,
     // Govt GST on work, launch offer OR referral credit - the larger one) lives in demo_money.dart.
@@ -1055,6 +1060,7 @@ class DemoApi implements Api {
   /// ETA given at departure + 60 min (worker never set off: start date 09:00 + 3 h). null = not reportable.
   DateTime? _noShowAfter(Json d, Json a) {
     if (a['started_at'] != null || a['worker_done_at'] != null || a['released_at'] != null) return null;
+    if (a['kind'] == 'refix' && a['journey_started_at'] == null) return _rfNoShowAfter(a); // after the agreed slot end + 60 min
     final exp = _at(a['expected_arrival_at']);
     if (exp != null) return exp.add(_noShowGrace);
     final js = _at(a['journey_started_at']);
@@ -1144,7 +1150,7 @@ class DemoApi implements Api {
     if (dj['kind'] == 'team') {
       _mSkipTime(d, jobId, by); // every hire of the site: payments, check-ins, fee-wallet entries, wage answers
     } else if (a != null) {
-      for (final k in ['worker_done_at', 'completed_at', 'expected_arrival_at']) {
+      for (final k in ['worker_done_at', 'completed_at', 'expected_arrival_at', 'refix_slot_start', 'refix_slot_end', 'refix_requested_at', 'refix_respond_by', 'refix_asked_at']) {
         final t = _at(a[k]);
         if (t != null) a[k] = t.subtract(by).toIso8601String();
       }
@@ -1165,6 +1171,7 @@ class DemoApi implements Api {
     }
     _sweepAuto(d);
     _sweepUrgent(d);
+    _rfSimulate(d, {..._deviceLogins(d), if (_me != null) _me!});
     await _save();
   }
 
@@ -1177,7 +1184,9 @@ class DemoApi implements Api {
   static const directHours = 2;
   static const maxRefix = 2;
   static const tripBase = 'https://buildcrew.app/t';
-  static const warrantyByTrade = {'plumber': 30, 'electrician': 30, 'carpenter': 15, 'mason': 15, 'painter': 7, 'helper': 0};
+  /// Free re-fix guarantee per trade (days), mirror of backend trust.WARRANTY_DEFAULTS (admin-editable there). Each hire freezes its own
+  /// value at hire time (`warranty_days` on the assignment), so a later change never shrinks a guarantee already sold.
+  static const warrantyByTrade = {'plumber': 7, 'electrician': 7, 'mason': 7, 'carpenter': 3, 'painter': 3, 'helper': 0};
 
   // -- 1. start-work code: derived from a per-hire nonce (+ the day for team members); the worker view never carries it
   String _dayKey(Json a, [DateTime? at]) {
@@ -1262,7 +1271,9 @@ class DemoApi implements Api {
   Json? _customerCode(Json d, Json a) {
     if (a['nonce'] == null || a['released_at'] != null) return null;
     final p = _paymentFor(d, a['id'] as String);
-    final paid = a['kind'] == 'refix' || const ['held', 'released', 'split'].contains(p?['state']) ||
+    // a re-fix is free: its code shows once a time is agreed (older demo rows without a state too)
+    final paid = (a['kind'] == 'refix' && (a['refix_state'] == null || a['refix_state'] == 'scheduled')) ||
+        const ['held', 'released', 'split'].contains(p?['state']) ||
         _mIsCash(_row(d, 'jobs', a['job_id'] as String)); // cash site: the hire fee came from the fee wallet
     if (!paid) return null;
     final need = _codeRequired(d, a);
@@ -1325,7 +1336,7 @@ class DemoApi implements Api {
 
   Json? _warrantyView(Json d, Json a) {
     if (a['kind'] == 'refix') return null;
-    final days = _warrantyDays(_asgTrades(d, a));
+    final days = (a['warranty_days'] as int?) ?? _warrantyDays(_asgTrades(d, a)); // frozen at hire (older rows: live)
     final p = _settledPayment(d, a);
     final kids = _refixesOf(d, a);
     final openKid = kids.where((k) => !const ['completed', 'cancelled'].contains(_row(d, 'jobs', k['job_id'] as String)['status'])).firstOrNull;
@@ -1394,14 +1405,33 @@ class DemoApi implements Api {
     _t(d, 'bids')[bid] = {'id': bid, 'job_id': jid, 'worker_id': a['worker_id'], 'price': 0, 'status': 'accepted', 'created_at': _now()};
     _t(d, 'assignments')[aid] = {'id': aid, 'job_id': jid, 'worker_id': a['worker_id'], 'bid_id': bid, 'kind': 'refix', 'parent': a['id'],
       'refix_reason': why, 'nonce': _id('n')};
+    // NOT instant (owner bug: the worker was shown moving at once): he first chooses a time, the customer confirms it,
+    // and the journey opens only 2 h before the agreed slot (demo_refix.dart).
+    _rfInit(_row(d, 'assignments', aid));
     final w = _user(d, a['worker_id'] as String);
     w['refixes'] = ((w['refixes'] as int?) ?? 0) + 1;
     _event(a, 'refix_requested', 'customer', note: why, photos: ph);
-    _beginJourney(d, _row(d, 'assignments', aid)); // presentation helper (like payJob): he sets off at once
-    _attachRoute(d, _row(d, 'assignments', aid));
+    final short = why.length > 80 ? '${why.substring(0, 80)}…' : why;
+    _notify(d, a['worker_id'] as String?, 'refix_requested', jobId: jid, assignmentId: aid, withUser: _me,
+        title: 'Re-fix request: choose a time', titleHi: 'दोबारा ठीक करने का अनुरोध: समय चुनें',
+        text: '${job['locality']}: $short. Choose a time or tell us you can\'t.', textHi: '${job['locality']}: $short. समय चुनें या बताएं कि नहीं आ सकते।');
     await _save();
-    return {'job_id': jid, 'assignment_id': aid};
+    return {'job_id': jid, 'assignment_id': aid, 'refix_state': 'requested'};
   }
+
+  // -- scheduled re-fix (demo_refix.dart)
+  @override
+  Future<Json> confirmRefixTime(String refixJobId) => _rfConfirm(refixJobId);
+  @override
+  Future<Json> askAnotherRefixTime(String refixJobId, {String? day, String? slot}) => _rfAnother(refixJobId, day, slot);
+  @override
+  Future<Json> proposeRefixTime(String assignmentId, {required String day, required String slot, String? time}) =>
+      _rfPropose(assignmentId, day, slot, time);
+  @override
+  Future<Json> rescheduleRefix(String assignmentId, {required String day, required String slot, String? time}) =>
+      _rfPropose(assignmentId, day, slot, time, reschedule: true);
+  @override
+  Future<Json> declineRefix(String assignmentId, {required String reason, String? note}) => _rfDecline(assignmentId, reason, note);
 
   // -- 2. share live trip
   @override
@@ -1823,6 +1853,7 @@ class DemoApi implements Api {
     final a = _row(d, 'assignments', assignmentId);
     if (a['worker_id'] != _me) _err('err.not_found');
     _requirePaid(d, a);
+    _rfEnsureCanGo(a);
     if (_codeRequired(d, a)) {
       if (code == null || code.trim().isEmpty) _err('err.start_code_required');
       try {
@@ -1854,6 +1885,7 @@ class DemoApi implements Api {
     if (dup != null) return {'geofence_ok': dup['geofence_ok'], 'code_status': dup['code_status'] ?? 'not_required'};
     final a = _row(d, 'assignments', body['assignment_id'] as String);
     _requirePaid(d, a);
+    if (body['kind'] == 'in' && body['offline'] != true) _rfEnsureCanGo(a);
     final j = _row(d, 'jobs', a['job_id'] as String);
     final ok = _dist({'lat': body['lat'], 'lng': body['lng']}, j) * 1000 <= 300;
     var codeStatus = 'not_required';
@@ -1899,6 +1931,7 @@ class DemoApi implements Api {
     final d = await _d;
     final a = _row(d, 'assignments', assignmentId);
     _requirePaid(d, a);
+    _rfEnsureCanGo(a); // a re-fix: only once a time is agreed, from 2 h before the slot
     _beginJourney(d, a, lat: lat, lng: lng);
     _attachRoute(d, a);
     await _save();
@@ -1955,6 +1988,14 @@ class DemoApi implements Api {
     final d = await _d;
     final a = _row(d, 'assignments', assignmentId);
     if (a['worker_id'] != _me) _err('err.not_found');
+    if (a['kind'] == 'refix') {
+      // backing out of a re-fix is a "can't do it": support finds someone else for the customer
+      _rfState(a, const ['requested', 'proposed', 'scheduled']);
+      if (a['journey_started_at'] != null || a['started_at'] != null) _err('err.job_started');
+      _rfDoDecline(d, a, 'other', null);
+      await _save();
+      return {'status': _row(d, 'jobs', a['job_id'] as String)['status'], 'refunded_inr': 0, 'refix_state': a['refix_state']};
+    }
     final out = _releaseHire(d, a, 'worker_withdrew', reopen: true);
     await _save();
     return out;
@@ -2212,6 +2253,9 @@ class DemoApi implements Api {
         'needs_action': a != null && j['status'] == 'in_progress' && a['worker_done_at'] != null && a['rework_open'] != true,
         'rework_open': a != null && a['rework_open'] == true, 'auto_confirm_at': a == null ? null : _autoConfirmAt(a)?.toIso8601String(),
         'no_quotes_24h': _noQuotes24h(d, j), 'refix': a != null && a['kind'] == 'refix', 'direct_state': _directState(j),
+        'refix_phase': a != null && a['kind'] == 'refix' ? _rfPhase(d, a) : null,
+        'refix_slot_start': a != null && a['kind'] == 'refix' ? a['refix_slot_start'] : null,
+        'refix_slot': a != null && a['kind'] == 'refix' ? a['refix_slot'] : null,
         'direct_until': j['direct_until'], 'direct_worker': j['direct_worker'] == null ? null : _user(d, j['direct_worker'] as String)['name'],
         'hire_again_worker_id': a != null && j['kind'] != 'team' && a['kind'] != 'refix' ? a['worker_id'] : null,
         'warranty': a != null && j['kind'] != 'team' ? _warrantyView(d, a) : null};
@@ -2629,6 +2673,11 @@ class DemoApi implements Api {
       return {'status': 'cancelled', 'refunded_inr': 0};
     }
     final a = _assignmentFor(d, jobId);
+    if (j['status'] == 'assigned' && a != null && a['kind'] == 'refix') {
+      final out = _rfCancel(d, a); // before the worker sets off
+      await _save();
+      return out;
+    }
     if (j['status'] == 'assigned' && a != null) {
       final out = _releaseHire(d, a, 'cancelled', reopen: false);
       await _save();
@@ -2652,6 +2701,7 @@ class DemoApi implements Api {
       if (j['status'] == 'open' || j['status'] == 'bidding') return {'status': j['status'], 'refunded_inr': 0};
       _err('err.job_closed');
     }
+    if (a['kind'] == 'refix') _err('err.refix_bad_state'); // a free re-fix is not put on the market
     final out = _releaseHire(d, a, 'customer_changed', reopen: true);
     await _save();
     return out;
@@ -2667,6 +2717,11 @@ class DemoApi implements Api {
     final due = _noShowAfter(d, a);
     if (due == null || DateTime.now().isBefore(due)) {
       throw ApiException('err.no_show_too_early', '${due == null ? 60 : max(1, due.difference(DateTime.now()).inMinutes + 1)}');
+    }
+    if (a['kind'] == 'refix') {
+      final out = _rfNoShow(d, a); // strike + support arranges it; the request stays open
+      await _save();
+      return out;
     }
     final out = _releaseHire(d, a, 'no_show', reopen: true);
     await _save();
@@ -3091,7 +3146,7 @@ class DemoApi implements Api {
       item('jn3w1', 'mason', {'en': 'Plaster patch work on two bedroom walls where old wiring was removed, about 30 sq ft.',
         'hi': 'पुरानी वायरिंग हटाने के बाद दो बेडरूम की दीवारों पर प्लास्टर की मरम्मत, लगभग 30 वर्ग फ़ुट।'}, 'en', scene: 'damp_wall', photos: 1),
     ], schedDay: 2, schedHour: 10);
-    // Priya's finished plumber job with Imran (3 days ago, paid, rated): inside the 30-day warranty -> "Problem came back" + "Hire again".
+    // Priya's finished plumber job with Imran (3 days ago, paid, rated): inside the 7-day plumber guarantee -> "Problem came back" + "Hire again".
     job('jw', 'c1', 'Kothrud', 'completed', const Duration(days: 5), [
       item('jww1', 'plumber', {'en': 'Kitchen sink tap leaking and the waste pipe under the sink drips. Replace the tap and fix the pipe joint.',
         'hi': 'किचन सिंक का नल टपक रहा है और नीचे का वेस्ट पाइप भी रिस रहा है। नल बदलना है और पाइप का जोड़ ठीक करना है।'}, 'en', scene: 'plumber', photos: 1),

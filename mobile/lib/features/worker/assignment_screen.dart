@@ -18,12 +18,15 @@ import '../../widgets/maps.dart';
 import '../../widgets/media.dart';
 import '../../widgets/money_widgets.dart';
 import '../../widgets/pay3_widgets.dart';
+import '../../widgets/refix_widgets.dart';
+import '../../widgets/schedule.dart' show humanDateTime;
 import '../../widgets/trust_widgets.dart';
 import '../../widgets/wk5_widgets.dart';
 import '../common/chat.dart';
 import '../common/completion_ui.dart';
 import '../common/help.dart';
 import 'balance_flow.dart';
+import 'refix_flow.dart';
 import 'worker_shell.dart' show PendingChip;
 
 /// The job the worker has WON: address, attendance (S9), escrow status, rate the customer.
@@ -250,6 +253,22 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     if (await runNahiMila(context, state, widget.assignmentId)) await _load();
   }
 
+  /// Re-fix: choose a time / move it once / can't do it (sheets in refix_flow.dart). Polling pauses meanwhile.
+  Future<void> _refix(Json a, String what) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final sent = switch (what) {
+        'decline' => await declineRefixRequest(context, state, a),
+        'reschedule' => await chooseRefixTime(context, state, a, reschedule: true),
+        _ => await chooseRefixTime(context, state, a),
+      };
+      if (sent) await _load();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _startJourney() => _run(() async {
         final p = await LocationService.get(context, precise: false);
         await state.api.startJourney(widget.assignmentId, p?.latitude, p?.longitude);
@@ -383,6 +402,12 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
     final tr = a['tracking'] as Json?;
     final jLat = (job['lat'] as num).toDouble(), jLng = (job['lng'] as num).toDouble();
     final km = distanceFromMe(jLat, jLng);
+    final rf = (a['refix'] as Map?)?.cast<String, dynamic>(); // scheduled re-fix: state, proposed / agreed time
+    final rfPhase = rf?['phase'] as String?;
+    final customer = ((a['customer_name'] as String?) ?? '').split(' ').first;
+    final rfBy = DateTime.tryParse('${rf?['respond_by'] ?? ''}');
+    final rfMins = rfBy?.difference(DateTime.now()).inMinutes;
+    final int? rfHours = rfMins == null || rfMins <= 0 ? null : (rfMins / 60).ceil();
 
     String? stepTitle, stepSub;
     Widget step({required IconData icon, required Color color, required String title, String? sub, List<Widget> actions = const []}) {
@@ -412,10 +437,40 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       next = step(icon: Icons.gavel_rounded, color: BC.danger, title: l.statusDisputed, sub: l.disputeOpenWorker);
     } else if (escrow == 'created') {
       next = step(icon: Icons.hourglass_top_rounded, color: BC.pendingInk, title: l.waitingForPayment, sub: l.waitingForPaymentSub);
-    } else if (status == 'assigned' && tr == null) {
-      next = step(icon: Icons.two_wheeler_rounded, color: BC.info, title: l.customerPaidGo, sub: l.customerPaidGoSub, actions: [
-        PrimaryButton(big: true, busy: _busy, onPressed: _startJourney, icon: Icons.navigation_rounded, label: l.imOnMyWay),
+    } else if (refix && status == 'assigned' && tr == null && rfPhase == 'waiting_worker') {
+      // re-fix request: nothing moves until he chooses a time (or says he can't) and the customer confirms it
+      next = step(icon: Icons.event_available_rounded, color: BC.brand, title: l.rfReqCardTitle(customer), sub: rfHours == null ? null : l.rfReplyBy(rfHours), actions: [
+        PrimaryButton(key: const ValueKey('rfChooseBtn'), big: true, busy: _busy, onPressed: () => _refix(a, 'choose'), icon: Icons.event_available_rounded, label: l.rfChooseTime),
+        SecondaryButton(key: const ValueKey('rfCantBtn'), color: BC.danger, icon: Icons.block_rounded, label: l.rfCantDo, onPressed: _busy ? null : () => _refix(a, 'decline')),
       ]);
+    } else if (refix && status == 'assigned' && tr == null && rfPhase == 'waiting_customer') {
+      next = step(icon: Icons.hourglass_top_rounded, color: BC.pendingInk, title: l.rfWaitCustomer(customer), sub: l.rfYouSuggested(refixWhen(l, rf)), actions: [
+        SecondaryButton(color: BC.danger, icon: Icons.block_rounded, label: l.rfCantDo, onPressed: _busy ? null : () => _refix(a, 'decline')),
+      ]);
+    } else if (refix && status == 'assigned' && tr == null && rfPhase == 'support') {
+      next = step(icon: Icons.support_agent_rounded, color: BC.inkSoft, title: l.refixBadge, sub: l.rfWorkerSupport);
+    } else if (refix && status == 'assigned' && tr == null && rf?['can_start'] != true) {
+      // agreed time, not yet near: "Re-fix: Tomorrow, Morning 8-11 - you can start the journey from Tomorrow, 6 AM"
+      final from = rf?['start_from'] as String?;
+      next = step(icon: Icons.event_rounded, color: BC.info, title: l.rfWorkerScheduledTitle(refixWhen(l, rf)),
+          sub: from == null ? null : l.rfGoFrom(humanDateTime(l, from) ?? ''), actions: [
+        if (rf?['can_reschedule'] == true)
+          SecondaryButton(key: const ValueKey('rfRescheduleBtn'), icon: Icons.edit_calendar_rounded, label: l.rfReschedule, onPressed: _busy ? null : () => _refix(a, 'reschedule')),
+        TextButton.icon(
+          onPressed: _busy ? null : () => _refix(a, 'decline'),
+          icon: const Icon(Icons.block_rounded, color: BC.danger),
+          label: Text(l.rfCantDo, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.danger)),
+        ),
+      ]);
+    } else if (status == 'assigned' && tr == null) {
+      next = step(
+          icon: Icons.two_wheeler_rounded,
+          color: BC.info,
+          title: refix ? l.rfWorkerScheduledTitle(refixWhen(l, rf)) : l.customerPaidGo,
+          sub: refix ? l.rfGoNow : l.customerPaidGoSub,
+          actions: [
+            PrimaryButton(big: true, busy: _busy, onPressed: _startJourney, icon: Icons.navigation_rounded, label: l.imOnMyWay),
+          ]);
     } else if (status == 'assigned' && !open) {
       next = step(
         icon: Icons.near_me_rounded,

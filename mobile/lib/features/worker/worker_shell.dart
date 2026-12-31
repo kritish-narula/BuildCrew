@@ -23,6 +23,7 @@ import '../../widgets/media.dart';
 import '../../widgets/money_widgets.dart';
 import '../../widgets/pay3_widgets.dart';
 import '../../widgets/posted_time.dart';
+import '../../widgets/refix_widgets.dart';
 import '../../widgets/schedule.dart';
 import '../../widgets/team_widgets.dart';
 import '../../widgets/trust_widgets.dart';
@@ -36,6 +37,7 @@ import 'growth_ui.dart';
 import 'job_detail.dart';
 import 'kyc_screens.dart';
 import 'quick_quote.dart';
+import 'refix_flow.dart';
 
 /// Worker home — exactly four tabs, no hamburger, no nesting (design rule #2).
 /// Every screen answers: "what do I do next to earn money?"
@@ -243,6 +245,22 @@ class _Split {
         .toList();
   }
   late final List<Json> direct, jobs, refix, others, toRate, saved, payDue;
+
+  /// Re-fix visits for the home cards: a request waiting for his time first, then the soonest agreed time.
+  List<Json> get refixSorted {
+    int rank(Json a) => switch (((a['refix'] as Map?) ?? const {})['phase']) {
+          'waiting_worker' => 0,
+          'on_the_way' || 'working' => 1,
+          'scheduled' => 2,
+          'waiting_customer' => 3,
+          _ => 4,
+        };
+    String at(Json a) => '${((a['refix'] as Map?) ?? const {})['slot_start'] ?? ''}';
+    return [...refix]..sort((x, y) {
+        final c = rank(x).compareTo(rank(y));
+        return c != 0 ? c : at(x).compareTo(at(y));
+      });
+  }
   late final Json? active;
   int get todoCount => direct.length + refix.length + others.length + toRate.length + saved.length;
 }
@@ -288,6 +306,20 @@ class _JobsTabState extends State<JobsTab> {
       if (mounted) setState(() => _busyAid = null);
     }
     await reload();
+  }
+
+  /// Re-fix request on the home card: choose a time / can't do it (one action at a time).
+  Future<void> _refixAct(Json a, Future<void> Function() reload, {required bool decline}) async {
+    if (_busyAid != null) return;
+    tapFeedback();
+    setState(() => _busyAid = a['id'] as String);
+    var sent = false;
+    try {
+      sent = decline ? await declineRefixRequest(context, state, a) : await chooseRefixTime(context, state, a);
+    } finally {
+      if (mounted) setState(() => _busyAid = null);
+    }
+    if (sent) await reload();
   }
 
   Future<void> _nahiMila(Json a, Future<void> Function() reload) async {
@@ -430,6 +462,23 @@ class _JobsTabState extends State<JobsTab> {
               busy: _busyAid == a['id'],
               onPaid: () => _paisaMila(a, reload),
               onNotPaid: () => _nahiMila(a, reload),
+            ),
+            const SizedBox(height: 12),
+          ],
+          // 0a) warranty re-fix: a new request asks "Choose a time" / "Can't do it" right here; afterwards the card says
+          // what happens next (waiting for the customer / scheduled for ... / support has it). Requests first.
+          for (final a in sp.refixSorted) ...[
+            RefixWorkerCard(
+              a: a,
+              lang: lang,
+              busy: _busyAid == a['id'],
+              onChoose: () => _refixAct(a, reload, decline: false),
+              onDecline: () => _refixAct(a, reload, decline: true),
+              onOpen: () async {
+                tapFeedback();
+                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AssignmentScreen(state: state, assignmentId: a['id'] as String)));
+                await reload();
+              },
             ),
             const SizedBox(height: 12),
           ],
@@ -700,7 +749,12 @@ class ActiveWorkCard extends StatelessWidget {
     final job = a['job'] as Json;
     final status = job['status'] as String;
     final unpaid = (a['payment'] as Map?)?['escrow_state'] == 'created';
+    final rfPhase = ((a['refix'] as Map?) ?? const {})['phase'];
     final (label, icon) = switch (status) {
+      'assigned' when rfPhase == 'waiting_worker' => (l.rfChooseTime, Icons.event_available_rounded),
+      'assigned' when rfPhase == 'waiting_customer' => (l.rfWaitCustomer(((a['customer_name'] as String?) ?? '').split(' ').first), Icons.hourglass_top_rounded),
+      'assigned' when rfPhase == 'support' => (l.rfWorkerSupport, Icons.support_agent_rounded),
+      'assigned' when rfPhase == 'scheduled' => (l.rfWorkerScheduledTitle(refixWhen(l, a['refix'] as Map?)), Icons.event_rounded),
       'assigned' when unpaid => (l.waitingForPayment, Icons.hourglass_top_rounded),
       'assigned' => (l.workAssigned, Icons.event_available_rounded),
       'in_progress' when a['rework_open'] == true => (l.reworkCardTitle, Icons.replay_rounded),

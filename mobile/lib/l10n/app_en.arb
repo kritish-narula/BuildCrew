@@ -1691,7 +1691,7 @@
   "@warrantyProblem": {},
   "warrantySheetTitle": "Report the problem",
   "@warrantySheetTitle": {},
-  "warrantySheetSub": "{name} will come back and fix it for free.",
+  "warrantySheetSub": "{name} will suggest a time and come back to fix it for free.",
   "@warrantySheetSub": {
     "placeholders": {
       "name": {
@@ -1728,7 +1728,7 @@
       }
     }
   },
-  "warrantyRequested": "Re-fix requested. {name} is on the way.",
+  "warrantyRequested": "Request sent to {name}. He will suggest a time for the re-fix.",
   "@warrantyRequested": {
     "placeholders": {
       "name": {
@@ -1998,7 +1998,7 @@
   "@refundPolicyAfter": {},
   "refundPolicyNoShow": "Worker does not come: full refund.",
   "@refundPolicyNoShow": {},
-  "refundPolicyWarranty": "Problem comes back within the warranty: a free re-fix visit.",
+  "refundPolicyWarranty": "Problem comes back within the guarantee (up to 7 days, by trade): a free re-fix visit at a time you both agree.",
   "@refundPolicyWarranty": {},
   "refundPolicyHelp": "Need help? Call {phone}",
   "@refundPolicyHelp": {
@@ -2149,7 +2149,7 @@
   "@wkFaqW4A": {},
   "wkFaqW5Q": "What is a warranty re-fix?",
   "@wkFaqW5Q": {},
-  "wkFaqW5A": "If the customer reports a problem with finished work during the warranty, you visit again for free. It shows as Warranty re-fix.",
+  "wkFaqW5A": "If the customer reports a problem with finished work during the guarantee (up to 7 days, by trade), you choose a time and visit again for free. It shows as Warranty re-fix.",
   "@wkFaqW5A": {},
   "wkFaqW6Q": "What if we disagree about the work?",
   "@wkFaqW6Q": {},
@@ -2189,7 +2189,7 @@
   "@wkFaqC4A": {},
   "wkFaqC5Q": "What if the work has a problem later?",
   "@wkFaqC5Q": {},
-  "wkFaqC5A": "Use Ask for re-fix on the finished job. The worker visits again free of charge during the warranty.",
+  "wkFaqC5A": "Tap Problem came back on the finished job (within the guarantee: up to 7 days, by trade). The worker suggests a time, you confirm it, and he visits again free of charge.",
   "@wkFaqC5A": {},
   "wkFaqC6Q": "What if I am not happy?",
   "@wkFaqC6Q": {},
@@ -4673,5 +4673,342 @@
   "fxMapsFailed": "Could not open maps. Please try again.",
   "@fxMapsFailed": {},
   "fxAudioFailed": "Could not play. Tap to try again.",
-  "@fxAudioFailed": {}
+  "@fxAudioFailed": {},
+  "rfReqSentTitle": "Request sent to {name}",
+  "@rfReqSentTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfReqSentSub": "{name} will suggest a time for the re-fix. You will get a message.",
+  "@rfReqSentSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfReplyWithin": "He has up to {hours} hours to reply. If he can't, our support team arranges it.",
+  "@rfReplyWithin": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "rfYouAsked": "You asked for: {when}",
+  "@rfYouAsked": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "rfProposedTitle": "{name} suggested a time",
+  "@rfProposedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfProposedSub": "Is this time OK? Someone should be at home.",
+  "@rfProposedSub": {},
+  "rfConfirm": "Confirm this time",
+  "@rfConfirm": {},
+  "rfAskAnother": "Ask for another time",
+  "@rfAskAnother": {},
+  "rfScheduledTitle": "Re-fix scheduled",
+  "@rfScheduledTitle": {},
+  "rfScheduledWith": "{when} with {name}",
+  "@rfScheduledWith": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfReminderText": "Please be at home at this time. We will remind you on the day.",
+  "@rfReminderText": {},
+  "rfStartsFrom": "{name} can set off from {time}.",
+  "@rfStartsFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rfSupportTitle": "We're arranging this for you",
+  "@rfSupportTitle": {},
+  "rfSupportDeclined": "{name} can't come ({reason}). BuildCrew support will call you and arrange the re-fix.",
+  "@rfSupportDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "rfSupportNoResponse": "{name} did not reply in time. BuildCrew support will call you and arrange the re-fix.",
+  "@rfSupportNoResponse": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfSupportRounds": "No time worked for both of you. BuildCrew support will call you to fix a time.",
+  "@rfSupportRounds": {},
+  "rfSupportNoShow": "{name} did not come at the agreed time. BuildCrew support will call you and arrange the re-fix.",
+  "@rfSupportNoShow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfCancel": "Cancel re-fix",
+  "@rfCancel": {},
+  "rfCancelQ": "Cancel the re-fix?",
+  "@rfCancelQ": {},
+  "rfCancelBody": "{name} will be told not to come. You can ask again while the guarantee lasts.",
+  "@rfCancelBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfCancelledSnack": "Re-fix cancelled.",
+  "@rfCancelledSnack": {},
+  "rfConfirmedSnack": "Time confirmed. {name} will come {when}.",
+  "@rfConfirmedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "rfAnotherSnack": "We asked {name} for another time.",
+  "@rfAnotherSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfAnotherTitle": "Which time suits you?",
+  "@rfAnotherTitle": {},
+  "rfAnotherSub": "Optional: pick a day and time you prefer. {name} will suggest a new time.",
+  "@rfAnotherSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfAnyTime": "Any time",
+  "@rfAnyTime": {},
+  "rfDemoSkip": "Demo: jump to the re-fix time",
+  "@rfDemoSkip": {},
+  "rfReasonBusy": "Busy with other work",
+  "@rfReasonBusy": {},
+  "rfReasonUnwell": "Not well",
+  "@rfReasonUnwell": {},
+  "rfReasonTooFar": "Too far",
+  "@rfReasonTooFar": {},
+  "rfReasonOther": "Other reason",
+  "@rfReasonOther": {},
+  "rfReqCardTitle": "Re-fix request from {name}",
+  "@rfReqCardTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfReqCardProblem": "Problem: {problem}",
+  "@rfReqCardProblem": {
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "rfChooseTime": "Choose a time",
+  "@rfChooseTime": {},
+  "rfCantDo": "Can't do it",
+  "@rfCantDo": {},
+  "rfReplyBy": "Please reply within {hours} hours",
+  "@rfReplyBy": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "rfFreeVisitShort": "Free visit for your earlier job",
+  "@rfFreeVisitShort": {},
+  "rfWaitCustomer": "Waiting for {name} to confirm",
+  "@rfWaitCustomer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfYouSuggested": "You suggested: {when}",
+  "@rfYouSuggested": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "rfWorkerScheduledTitle": "Re-fix: {when}",
+  "@rfWorkerScheduledTitle": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "rfGoFrom": "You can start the journey from {time}.",
+  "@rfGoFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rfGoNow": "Time to go. Start the journey when you leave.",
+  "@rfGoNow": {},
+  "rfReschedule": "Change time (once)",
+  "@rfReschedule": {},
+  "rfWorkerSupport": "Support is arranging this re-fix. You don't need to go.",
+  "@rfWorkerSupport": {},
+  "rfOpen": "Open",
+  "@rfOpen": {},
+  "rfSheetTitle": "When can you come?",
+  "@rfSheetTitle": {},
+  "rfSheetSub": "Pick a day and a time. {name} will confirm it.",
+  "@rfSheetSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfSheetDay": "Day",
+  "@rfSheetDay": {},
+  "rfSheetTime": "Time",
+  "@rfSheetTime": {},
+  "rfSheetWindow": "The re-fix must be done by {date}.",
+  "@rfSheetWindow": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "rfSheetPref": "{name} asked for: {when}",
+  "@rfSheetPref": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "rfSheetSend": "Send this time",
+  "@rfSheetSend": {},
+  "rfSentSnack": "Time sent to {name}. Wait for the confirmation.",
+  "@rfSentSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfDeclineTitle": "Why can't you do it?",
+  "@rfDeclineTitle": {},
+  "rfDeclineSub": "Support will arrange it with someone else. It counts on your record.",
+  "@rfDeclineSub": {},
+  "rfDeclineNote": "Anything else? (optional)",
+  "@rfDeclineNote": {},
+  "rfDeclineSend": "Send",
+  "@rfDeclineSend": {},
+  "rfDeclinedSnack": "Support is told. You don't need to go.",
+  "@rfDeclinedSnack": {},
+  "rfHomeWaitWorker": "Waiting for {name}'s time",
+  "@rfHomeWaitWorker": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rfHomeConfirm": "Confirm the re-fix time",
+  "@rfHomeConfirm": {},
+  "rfHomeScheduled": "Re-fix: {when}",
+  "@rfHomeScheduled": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "rfHomeSupport": "Support is arranging it",
+  "@rfHomeSupport": {},
+  "rfErrBadState": "This re-fix has already moved on. Please refresh.",
+  "@rfErrBadState": {},
+  "rfErrTimePast": "That time has already passed. Please pick a later time.",
+  "@rfErrTimePast": {},
+  "rfErrOutsideWindow": "The re-fix must be within 3 days of the request. Please pick an earlier day.",
+  "@rfErrOutsideWindow": {},
+  "rfErrNotScheduled": "First agree a time for the re-fix.",
+  "@rfErrNotScheduled": {},
+  "rfErrTooEarly": "You can start 2 hours before the agreed re-fix time.",
+  "@rfErrTooEarly": {},
+  "rfErrRescheduleUsed": "You can change the re-fix time only once.",
+  "@rfErrRescheduleUsed": {},
+  "rfErrRescheduleLate": "The re-fix time has already started. It can't be changed now.",
+  "@rfErrRescheduleLate": {},
+  "rfErrCancelLate": "The worker is already on the way. The re-fix can't be cancelled now.",
+  "@rfErrCancelLate": {},
+  "tlRfRequested": "Re-fix requested",
+  "@tlRfRequested": {},
+  "tlRfProposed": "Worker suggested a time",
+  "@tlRfProposed": {},
+  "tlRfRescheduled": "Worker changed the time",
+  "@tlRfRescheduled": {},
+  "tlRfScheduled": "Time confirmed",
+  "@tlRfScheduled": {},
+  "tlRfAnother": "Customer asked for another time",
+  "@tlRfAnother": {},
+  "tlRfDeclined": "Worker can't do it",
+  "@tlRfDeclined": {},
+  "tlRfEscalated": "Support is arranging it",
+  "@tlRfEscalated": {},
+  "tlRfLapsed": "Time was not confirmed in time",
+  "@tlRfLapsed": {},
+  "tlRfNoShow": "Worker did not come at the agreed time",
+  "@tlRfNoShow": {},
+  "tlRfReassigned": "Given to another worker",
+  "@tlRfReassigned": {}
 }

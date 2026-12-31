@@ -238,9 +238,9 @@
     "hinglish": "Warranty re-fix kya hai?"
   },
   "wkFaqW5A": {
-    "en": "If the customer reports a problem with finished work during the warranty, you visit again for free. It shows as Warranty re-fix.",
-    "hi": "तैयार काम में वारंटी के दौरान कोई कमी बताई जाए तो आप मुफ़्त में दोबारा जाते हैं। यह 'वारंटी री-फ़िक्स' दिखता है।",
-    "hinglish": "Warranty ke dauran customer pura hue kaam mein problem bataye to aap free mein dobara jaate ho. Yeh Warranty re-fix ke naam se dikhta hai."
+    "en": "If the customer reports a problem with finished work during the guarantee (up to 7 days, by trade), you choose a time and visit again for free. It shows as Warranty re-fix.",
+    "hi": "गारंटी के दौरान (काम के हिसाब से 7 दिन तक) ग्राहक तैयार काम में कमी बताए तो आप समय चुनकर मुफ़्त में दोबारा जाते हैं। यह 'वारंटी री-फ़िक्स' दिखता है।",
+    "hinglish": "Guarantee ke dauran (kaam ke hisaab se 7 din tak) customer problem bataye to aap time chunkar free mein dobara jaate ho. Yeh Warranty re-fix dikhta hai."
   },
   "wkFaqW6Q": {
     "en": "What if we disagree about the work?",
@@ -332,9 +332,9 @@
     "hinglish": "Kaam mein baad mein problem aaye to?"
   },
   "wkFaqC5A": {
-    "en": "Use Ask for re-fix on the finished job. The worker visits again free of charge during the warranty.",
-    "hi": "पूरे हुए काम पर 'दोबारा ठीक कराएं' दबाएं। वारंटी में कारीगर मुफ़्त में दोबारा आता है।",
-    "hinglish": "Pura hue kaam par Re-fix maango. Warranty ke dauran worker free mein dobara aata hai."
+    "en": "Tap Problem came back on the finished job (within the guarantee: up to 7 days, by trade). The worker suggests a time, you confirm it, and he visits again free of charge.",
+    "hi": "पूरे हुए काम पर 'समस्या फिर आई' दबाएं (गारंटी में: काम के हिसाब से 7 दिन तक)। कारीगर समय बताएगा, आप पक्का करें, वह मुफ़्त में दोबारा आएगा।",
+    "hinglish": "Pure hue kaam par Problem came back dabao (guarantee mein: kaam ke hisaab se 7 din tak). Worker time batayega, aap confirm karo, woh free mein dobara aayega."
   },
   "wkFaqC6Q": {
     "en": "What if I am not happy?",

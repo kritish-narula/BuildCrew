@@ -40,9 +40,9 @@
     "hinglish": "Worker nahi aata: poora refund."
   },
   "refundPolicyWarranty": {
-    "en": "Problem comes back within the warranty: a free re-fix visit.",
-    "hi": "वारंटी में समस्या दोबारा आए: मुफ़्त दोबारा ठीक करने की विज़िट।",
-    "hinglish": "Warranty mein problem wapas aaye: free re-fix visit."
+    "en": "Problem comes back within the guarantee (up to 7 days, by trade): a free re-fix visit at a time you both agree.",
+    "hi": "गारंटी में (काम के हिसाब से 7 दिन तक) समस्या दोबारा आए: तय समय पर मुफ़्त दोबारा ठीक करने की विज़िट।",
+    "hinglish": "Guarantee mein (kaam ke hisaab se 7 din tak) problem wapas aaye: tay time par free re-fix visit."
   },
   "refundPolicyHelp": {
     "en": "Need help? Call {phone}",

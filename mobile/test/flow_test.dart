@@ -65,6 +65,18 @@ Future<void> startWithCode(String worker, String jobId, String aid, {String cust
 
 String _wrongCode(String code) => code == '0000' ? '1111' : '0000';
 
+/// Scheduled re-fix: Ramesh proposes tomorrow morning, Priya confirms, then the demo clock moves to ~1 h before the slot
+/// (the journey / start opens 2 h before). Ends signed in as Priya.
+Future<void> scheduleRefixNow(String jobId, String aid, {String worker = _ramesh}) async {
+  await signInAs(worker);
+  await api.proposeRefixTime(aid, day: _daysAhead(1), slot: 'morning');
+  await signInAs(_priya);
+  await api.confirmRefixTime(jobId);
+  final rf = ((await api.customerJob(jobId))['assignment'] as Map)['refix'] as Map;
+  final start = DateTime.parse(rf['slot_start'] as String);
+  await api.demoSkipTime(jobId, start.difference(DateTime.now()) - const Duration(hours: 1));
+}
+
 Matcher _apiError(String code) => throwsA(isA<ApiException>().having((e) => e.code, 'code', code));
 
 void main() {
@@ -1211,7 +1223,7 @@ void main() {
     test('warranty: re-fix is free, one open at a time, max two, then limit; expires with the days', () async {
       final h = await finished();
       final w = (await asg(h.jobId))['warranty'] as Map;
-      expect(w['days'], 15);
+      expect(w['days'], 7, reason: 'mason: 7-day re-fix guarantee');
       expect(w['active'], true);
       expect(w['can_request'], true);
       await expectLater(api.requestRefix(h.jobId, reason: 'x', photos: ['a.jpg']), _apiError('err.validation'));
@@ -1234,6 +1246,7 @@ void main() {
       await expectLater(api.rateWorker(r1.jobId, stars), _apiError('err.validation'), reason: 'a re-fix is not rated');
 
       Future<void> finishRefix(({String jobId, String aid}) r) async {
+        await scheduleRefixNow(r.jobId, r.aid); // a re-fix is scheduled first (worker proposes, customer confirms)
         await startWithCode(_ramesh, r.jobId, r.aid);
         await api.markDone(r.aid, photos: ['fixed.jpg']);
         await signInAs(_priya);
@@ -1249,7 +1262,7 @@ void main() {
 
       // the guarantee runs out after the trade's days
       final h2 = await finished();
-      await api.demoSkipTime(h2.jobId, const Duration(days: 16));
+      await api.demoSkipTime(h2.jobId, const Duration(days: 8));
       expect(((await asg(h2.jobId))['warranty'] as Map)['active'], false);
       await expectLater(api.requestRefix(h2.jobId, reason: 'Crack is back on the wall', photos: ['a.jpg']), _apiError('err.warranty_expired'));
     }, timeout: const Timeout(Duration(minutes: 3)));
@@ -1267,6 +1280,173 @@ void main() {
       await signInAs(_ramesh);
       final after = (await api.workerProfile())['warranty_record'] as Map;
       expect(after['refixes'], (before['refixes'] as int) + 1);
+    });
+
+    // ------------------------------------------------------------------ 4b. scheduled re-fix (mirror of backend tests/test_refix.py)
+    Future<({String jobId, String aid})> askRefix(String parentJobId) async {
+      final r = await api.requestRefix(parentJobId, reason: 'Crack is back on the wall', photos: ['crack.jpg']);
+      expect(r['refix_state'], 'requested');
+      return (jobId: r['job_id'] as String, aid: r['assignment_id'] as String);
+    }
+
+    Future<Map> rfOf(String jobId) async => ((await api.customerJob(jobId))['assignment'] as Map)['refix'] as Map;
+    Future<Map> myRf(String aid) async => (await api.assignments()).firstWhere((x) => x['id'] == aid)['refix'] as Map;
+
+    test('re-fix: request -> worker proposes -> customer confirms -> journey only near the slot -> free visit', () async {
+      final h = await finished();
+      final r = await askRefix(h.jobId);
+      // nothing moves on the request: no journey, no start code, the worker is asked to choose a time
+      final a0 = await asg(r.jobId);
+      expect((a0['refix'] as Map)['phase'], 'waiting_worker');
+      expect(a0['tracking'], isNull, reason: 'the worker is NOT shown moving right after the request');
+      expect(a0['start_code'], isNull, reason: 'the code shows once a time is agreed');
+      expect(a0['can_report_no_show'], false);
+      expect((await api.customerJobs()).firstWhere((j) => j['id'] == r.jobId)['refix_phase'], 'waiting_worker');
+      await signInAs(_ramesh);
+      expect((await myRf(r.aid))['phase'], 'waiting_worker');
+      expect((await myRf(r.aid))['reason'], 'Crack is back on the wall');
+      await expectLater(api.startJourney(r.aid, null, null), _apiError('err.refix_not_scheduled'));
+      await expectLater(api.startWork(r.aid, code: '0000'), _apiError('err.refix_not_scheduled'));
+      // the window: today .. request + 3 days, never in the past
+      await expectLater(api.proposeRefixTime(r.aid, day: _daysAhead(4), slot: 'morning'), _apiError('err.refix_outside_window'));
+      await expectLater(api.proposeRefixTime(r.aid, day: _daysAhead(-1), slot: 'morning'), _apiError('err.refix_time_past'));
+      await expectLater(api.proposeRefixTime(r.aid, day: _daysAhead(1), slot: 'exact', time: '05:00'), _apiError('err.validation'));
+      final p = await api.proposeRefixTime(r.aid, day: _daysAhead(1), slot: 'morning');
+      expect(p['refix_state'], 'proposed');
+      expect(DateTime.parse(p['slot_start'] as String).hour, 8);
+      await expectLater(api.proposeRefixTime(r.aid, day: _daysAhead(2), slot: 'evening'), _apiError('err.refix_bad_state'));
+      await signInAs(_priya);
+      expect((await rfOf(r.jobId))['phase'], 'waiting_customer');
+      expect((await api.notifications()).any((n) => n['kind'] == 'refix_time_proposed' && n['job_id'] == r.jobId), isTrue);
+      await signInAs(_neha);
+      await expectLater(api.confirmRefixTime(r.jobId), _apiError('err.not_found'), reason: 'only the owner confirms');
+      await signInAs(_priya);
+      expect((await api.confirmRefixTime(r.jobId))['refix_state'], 'scheduled');
+      final rf = await rfOf(r.jobId);
+      expect(rf['phase'], 'scheduled');
+      expect(rf['can_cancel'], true);
+      expect((await api.customerJob(r.jobId))['time_slot'], 'morning', reason: 'the job card shows the agreed time');
+      await signInAs(_ramesh);
+      expect((await api.notifications()).any((n) => n['kind'] == 'refix_confirmed' && n['job_id'] == r.jobId), isTrue);
+      expect((await myRf(r.aid))['can_start'], false);
+      await expectLater(api.startJourney(r.aid, null, null), _apiError('err.refix_too_early'));
+      // ~1 h before the slot: the journey opens, then the normal free visit
+      await signInAs(_priya);
+      final start = DateTime.parse(rf['slot_start'] as String);
+      await api.demoSkipTime(r.jobId, start.difference(DateTime.now()) - const Duration(hours: 1));
+      await signInAs(_ramesh);
+      expect((await myRf(r.aid))['can_start'], true);
+      await api.startJourney(r.aid, null, null);
+      await signInAs(_priya);
+      expect((await rfOf(r.jobId))['phase'], 'on_the_way');
+      await expectLater(api.cancelJob(r.jobId), _apiError('err.refix_cancel_late'));
+      await startWithCode(_ramesh, r.jobId, r.aid);
+      await api.markDone(r.aid, photos: ['fixed.jpg']);
+      await signInAs(_priya);
+      await api.completeJob(r.jobId);
+      final done = await asg(r.jobId);
+      expect((done['refix'] as Map)['phase'], 'done');
+      expect(done['payment'], isNull);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test("re-fix: can't do it -> support; no answer in 24 h -> reminder at 12 h, then support", () async {
+      final h = await finished();
+      final r = await askRefix(h.jobId);
+      await signInAs(_ramesh);
+      await expectLater(api.declineRefix(r.aid, reason: 'sleepy'), _apiError('err.validation'));
+      expect((await api.declineRefix(r.aid, reason: 'unwell', note: 'fever'))['refix_state'], 'worker_declined');
+      await signInAs(_priya);
+      final rf = await rfOf(r.jobId);
+      expect([rf['phase'], rf['escalation'], rf['decline_reason']], ['support', 'declined', 'unwell']);
+      expect((await api.notifications()).any((n) => n['kind'] == 'refix_escalated' && n['job_id'] == r.jobId), isTrue);
+      expect((await api.customerJob(r.jobId))['status'], 'assigned', reason: 'support reassigns it; the visit stays open');
+      await expectLater(api.requestRefix(h.jobId, reason: 'Another crack appeared', photos: ['c2.jpg']), _apiError('err.refix_open'));
+
+      // silence: Ramesh is signed in on this phone, so the demo never answers for him
+      await api.cancelJob(r.jobId); // the customer may still cancel a visit nobody set off for
+      final r2 = await askRefix(h.jobId);
+      await api.demoSkipTime(r2.jobId, const Duration(hours: 13));
+      await signInAs(_ramesh);
+      expect((await api.notifications()).any((n) => n['kind'] == 'refix_reminder' && n['job_id'] == r2.jobId), isTrue);
+      expect((await myRf(r2.aid))['phase'], 'waiting_worker');
+      await signInAs(_priya);
+      await api.demoSkipTime(r2.jobId, const Duration(hours: 12));
+      final rf2 = await rfOf(r2.jobId);
+      expect([rf2['state'], rf2['escalation']], ['escalated', 'no_response']);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('re-fix: ask for another time up to 3 proposals, then support; reschedule once; cancel frees the slot', () async {
+      final h = await finished();
+      final r = await askRefix(h.jobId);
+      Future<void> propose(int day, String slot) async {
+        await signInAs(_ramesh);
+        await api.proposeRefixTime(r.aid, day: _daysAhead(day), slot: slot);
+        await signInAs(_priya);
+      }
+
+      await propose(1, 'morning');
+      expect((await api.askAnotherRefixTime(r.jobId, day: _daysAhead(2), slot: 'evening'))['refix_state'], 'requested');
+      await signInAs(_ramesh);
+      final pref = (await myRf(r.aid))['pref'] as Map;
+      expect([pref['date'], pref['slot']], [_daysAhead(2), 'evening']);
+      expect((await api.notifications()).any((n) => n['kind'] == 'refix_another_time'), isTrue);
+      await signInAs(_priya);
+      await propose(2, 'evening');
+      await api.askAnotherRefixTime(r.jobId);
+      await propose(3, 'afternoon');
+      expect((await api.askAnotherRefixTime(r.jobId))['refix_state'], 'escalated');
+      expect((await rfOf(r.jobId))['escalation'], 'too_many_rounds');
+
+      // a fresh request: the worker moves the agreed time once
+      await api.cancelJob(r.jobId);
+      expect(((await asg(h.jobId))['warranty'] as Map)['refixes_used'], 0, reason: 'a cancelled visit does not count');
+      final r2 = await askRefix(h.jobId);
+      await signInAs(_ramesh);
+      await api.proposeRefixTime(r2.aid, day: _daysAhead(1), slot: 'morning');
+      await signInAs(_priya);
+      await api.confirmRefixTime(r2.jobId);
+      await signInAs(_ramesh);
+      expect((await myRf(r2.aid))['can_reschedule'], true);
+      expect((await api.rescheduleRefix(r2.aid, day: _daysAhead(2), slot: 'afternoon'))['refix_state'], 'proposed');
+      await signInAs(_priya);
+      await api.confirmRefixTime(r2.jobId);
+      await signInAs(_ramesh);
+      await expectLater(api.rescheduleRefix(r2.aid, day: _daysAhead(3), slot: 'morning'), _apiError('err.refix_reschedule_used'));
+      await signInAs(_priya);
+      expect((await api.cancelJob(r2.jobId))['status'], 'cancelled');
+      await signInAs(_ramesh);
+      expect((await api.notifications()).any((n) => n['kind'] == 'refix_cancelled' && n['job_id'] == r2.jobId), isTrue);
+      expect((await api.assignments()).any((x) => x['id'] == r2.aid), isFalse);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('re-fix: not started by the slot end + 60 min -> "Report not arrived": strike and support', () async {
+      final h = await finished();
+      final r = await askRefix(h.jobId);
+      await signInAs(_ramesh);
+      await api.proposeRefixTime(r.aid, day: _daysAhead(1), slot: 'morning');
+      await signInAs(_priya);
+      await api.confirmRefixTime(r.jobId);
+      expect((await asg(r.jobId))['can_report_no_show'], false);
+      await expectLater(api.reportNoShow(r.jobId), _apiError('err.no_show_too_early'));
+      final end = DateTime.parse((await rfOf(r.jobId))['slot_end'] as String);
+      await api.demoSkipTime(r.jobId, end.difference(DateTime.now()) + const Duration(minutes: 61));
+      expect((await asg(r.jobId))['can_report_no_show'], true);
+      final out = await api.reportNoShow(r.jobId);
+      expect(out['refix_state'], 'escalated');
+      expect((await rfOf(r.jobId))['escalation'], 'no_show');
+    });
+
+    test('re-fix: a sample worker (never a device login) proposes tomorrow morning ~20 s after the request', () async {
+      await signInAs(_priya); // Imran (the seeded plumber job "jw") has never signed in on this phone
+      final r = await askRefix('jw');
+      expect((await rfOf(r.jobId))['phase'], 'waiting_worker');
+      await api.demoSkipTime(r.jobId, const Duration(seconds: 25));
+      final rf = await rfOf(r.jobId);
+      expect(rf['phase'], 'waiting_customer');
+      final start = DateTime.parse(rf['slot_start'] as String);
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      expect([start.day, start.hour], [tomorrow.day, 8]);
+      expect((await asg(r.jobId))['tracking'], isNull, reason: 'the demo never starts a re-fix journey by itself');
     });
 
     // ------------------------------------------------------------------ 5. same-day pay

@@ -87,6 +87,21 @@ Json? _assignmentOf(Json j) => (j['detail'] as Json?)?['assignment'] as Json?;
   }
   final a = _assignmentOf(j);
   final tr = a?['tracking'] as Json?;
+  if (j['refix'] == true && status == 'assigned') {
+    // scheduled re-fix: what happens next before the worker sets off
+    final first = name.split(' ').first;
+    switch (j['refix_phase']) {
+      case 'waiting_worker':
+        return (l.rfHomeWaitWorker(first), BC.info);
+      case 'waiting_customer':
+        return (l.rfHomeConfirm, BC.brandDark);
+      case 'scheduled':
+        final when = scheduleText(l, j['refix_slot_start'] as String?, j['refix_slot'] as String?);
+        if (when != null) return (l.rfHomeScheduled(when), BC.money);
+      case 'support':
+        return (l.rfHomeSupport, BC.pendingInk);
+    }
+  }
   if (j['needs_rating'] == true) return (l.rateNow, BC.brandDark);
   if ((status == 'open' || status == 'bidding') && ((j['bid_count'] as num?) ?? 0) > 0) return (l.viewQuotes, BC.money);
   if ((status == 'open' || status == 'bidding') && j['direct_state'] == 'pending') return (l.directWaiting('${j['direct_worker'] ?? ''}'), BC.info);

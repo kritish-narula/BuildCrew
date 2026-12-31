@@ -29,6 +29,7 @@ import 'package:buildcrew/features/customer/fee_wallet.dart';
 import 'package:buildcrew/features/worker/insurance_screen.dart';
 import 'package:buildcrew/widgets/money_widgets.dart';
 import 'package:buildcrew/widgets/pay3_widgets.dart';
+import 'package:buildcrew/widgets/refix_widgets.dart';
 import 'package:buildcrew/widgets/wk5_widgets.dart';
 import 'package:buildcrew/features/worker/payments_screen.dart';
 import 'package:buildcrew/features/customer/team_job.dart';
@@ -966,6 +967,100 @@ List<_Screen> _fx7Screens() => [
       _Screen('fx7_post_job_where', _priya, () => PostJobScreen(state: state, initialStep: 2)),
     ];
 
+// ------------------------------------------------------------------ scheduled re-fix (request -> worker proposes -> customer confirms)
+String? _rfJobId, _rfAid;
+
+String _rfDay(int n) {
+  final d = DateTime.now().add(Duration(days: n));
+  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
+/// A FRESH re-fix request on Priya's finished plumber job "jw" (Imran): any open one from an earlier run is cancelled
+/// first (a cancelled visit does not count against the limit). Leaves Priya signed in.
+Future<void> _rfFresh() async {
+  await state.switchAccount(_priya);
+  final open = (((await state.api.customerJob('jw'))['assignment'] as Map?)?['warranty'] as Map?)?['open_job_id'] as String?;
+  if (open != null) {
+    try {
+      await state.api.cancelJob(open);
+    } catch (_) {}
+  }
+  final r = await state.api.requestRefix('jw', reason: 'Tap joint is dripping again under the sink', photos: const ['photos/leak_1.jpg']);
+  _rfJobId = r['job_id'] as String;
+  _rfAid = r['assignment_id'] as String;
+}
+
+/// Imran proposes tomorrow morning (as himself), back to Priya.
+Future<void> _rfPropose() async {
+  if (_rfJobId == null) await _rfFresh();
+  await state.switchAccount(_imran);
+  try {
+    await state.api.proposeRefixTime(_rfAid!, day: _rfDay(1), slot: 'morning');
+  } catch (_) {} // already proposed (the demo's sample worker may have done it)
+  await state.switchAccount(_priya);
+}
+
+Future<void> _rfConfirm() async {
+  await _rfPropose();
+  try {
+    await state.api.confirmRefixTime(_rfJobId!);
+  } catch (_) {}
+}
+
+Json _rfA(String phase, {String state = 'requested', Map<String, dynamic>? extra}) {
+  final t = DateTime.now().add(const Duration(days: 1));
+  return {
+    'id': 'rf-$phase', 'customer_name': 'Priya Sharma', 'job': {'locality': 'Kothrud', 'status': 'assigned'},
+    'refix': {
+      'phase': phase, 'state': state, 'reason': 'Kitchen tap joint is dripping again under the sink',
+      'respond_by': DateTime.now().add(const Duration(hours: 20)).toIso8601String(), 'window_until': _rfDay(3),
+      'slot': phase == 'waiting_worker' ? null : 'morning',
+      'slot_start': phase == 'waiting_worker' ? null : DateTime(t.year, t.month, t.day, 8).toIso8601String(),
+      'response_hours': 24, 'can_cancel': true, 'pref': phase == 'waiting_worker' ? {'date': _rfDay(2), 'slot': 'evening'} : null,
+      'start_from': DateTime(t.year, t.month, t.day, 6).toIso8601String(),
+      ...?extra,
+    },
+  };
+}
+
+List<_Screen> _refixScreens() => [
+      // customer: "Request sent to Imran. He will suggest a time" - nobody is shown moving
+      _Screen('rf_customer_request_sent', _priya, () => CustomerJobScreen(state: state, jobId: _rfJobId ?? 'jw'), prepare: _rfFresh, scrollBottom: true),
+      // worker: the re-fix request card at the top of his home ("Choose a time" / "Can't do it")
+      _Screen('rf_worker_home_request', _imran, () => WorkerShell(state: state)),
+      // worker: "When can you come?" (days inside the window, past slots of today hidden)
+      _Screen('rf_worker_choose_time', _imran, () => AssignmentScreen(state: state, assignmentId: _rfAid ?? 'a4'),
+          act: (t) => _tap(t, find.byKey(const ValueKey('rfChooseBtn')))),
+      _Screen('rf_worker_cant_do', _imran, () => AssignmentScreen(state: state, assignmentId: _rfAid ?? 'a4'),
+          act: (t) => _tap(t, find.byKey(const ValueKey('rfCantBtn')))),
+      // customer: "Imran suggested a time" -> Confirm / Ask for another time
+      _Screen('rf_customer_confirm_time', _priya, () => CustomerJobScreen(state: state, jobId: _rfJobId ?? 'jw'), prepare: _rfPropose),
+      // both sides once confirmed: "Re-fix scheduled: Tomorrow, Morning 8-11 with Imran"
+      _Screen('rf_customer_scheduled', _priya, () => CustomerJobScreen(state: state, jobId: _rfJobId ?? 'jw'), prepare: _rfConfirm, scrollBottom: true),
+      _Screen('rf_worker_scheduled', _imran, () => AssignmentScreen(state: state, assignmentId: _rfAid ?? 'a4'), scrollBottom: true),
+      _Screen('rf_worker_home_scheduled', _imran, () => WorkerShell(state: state)),
+      // every card state side by side (support / waiting) for both apps
+      _Screen('rf_cards', _priya, () => Scaffold(
+            appBar: AppBar(title: const Text('BuildCrew')),
+            body: ListView(padding: const EdgeInsets.all(16), children: [
+              RefixCustomerCard(refix: _rfA('waiting_worker')['refix'] as Map, workerName: 'Imran Shaikh', onCancel: () {}),
+              const SizedBox(height: 12),
+              RefixCustomerCard(refix: _rfA('waiting_customer', state: 'proposed')['refix'] as Map, workerName: 'Imran Shaikh', onConfirm: () {}, onAnother: () {}, onCancel: () {}),
+              const SizedBox(height: 12),
+              RefixCustomerCard(refix: _rfA('scheduled', state: 'scheduled')['refix'] as Map, workerName: 'Imran Shaikh', onCancel: () {}),
+              const SizedBox(height: 12),
+              RefixCustomerCard(refix: _rfA('support', state: 'worker_declined', extra: {'escalation': 'declined', 'decline_reason': 'unwell'})['refix'] as Map,
+                  workerName: 'Imran Shaikh', onCancel: () {}),
+              const SizedBox(height: 12),
+              RefixWorkerCard(a: _rfA('waiting_worker'), lang: state.language ?? 'en', onChoose: () {}, onDecline: () {}),
+              const SizedBox(height: 12),
+              RefixWorkerCard(a: _rfA('waiting_customer', state: 'proposed'), lang: state.language ?? 'en', onOpen: () {}),
+              const SizedBox(height: 12),
+              RefixWorkerCard(a: _rfA('scheduled', state: 'scheduled', extra: {'can_start': true}), lang: state.language ?? 'en', onOpen: () {}),
+            ]),
+          ), scrollBottom: true),
+    ];
+
 // ------------------------------------------------------------------ design pass: worker home v3, job card states, empty feed, restyled screens
 Json _dsJob(String id, {String? ai, Duration age = const Duration(minutes: 12), bool quoted = false, bool urgent = false, int works = 1,
         List<String> trades = const ['plumber'], bool fair = true, Map? audio, bool saved = false, Map? direct}) =>
@@ -1208,6 +1303,21 @@ void main() {
   testWidgets('fx7 worker screens at 1.5x: en 320x640', (t) async {
     await _runScreens(t, _fx7Screens().where((s) => !s.name.contains('customer') && !s.name.contains('post_job')).toList(), 'en', 320, 640, 3, textScale: 1.5);
   }, timeout: const Timeout(Duration(minutes: 8)));
+
+  // ---- scheduled re-fix: request sent, worker request card + choose-time / can't-do sheets, confirm card, scheduled (both sides)
+  for (final lang in const ['en', 'hi']) {
+    for (final (w, h, dpr) in sizes) {
+      testWidgets('re-fix screens: $lang ${w.toInt()}x${h.toInt()}', (t) async {
+        await _runScreens(t, _refixScreens(), lang, w, h, dpr);
+      }, timeout: const Timeout(Duration(minutes: 6)));
+    }
+    testWidgets('re-fix screens at 1.3x: $lang 360x800', (t) async {
+      await _runScreens(t, _refixScreens(), lang, 360, 800, 2, textScale: 1.3);
+    }, timeout: const Timeout(Duration(minutes: 6)));
+  }
+  testWidgets('re-fix worker screens at 1.5x: en 320x640', (t) async {
+    await _runScreens(t, _refixScreens().where((s) => s.name.startsWith('rf_worker') || s.name == 'rf_cards').toList(), 'en', 320, 640, 3, textScale: 1.5);
+  }, timeout: const Timeout(Duration(minutes: 6)));
 
   // ---- design pass: worker home v3 (greeting bar, bonus + To do strip, compact chips, cards v3), card states, empty feed,
   //      job detail / My quotes / profile, customer home / bookings

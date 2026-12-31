@@ -359,7 +359,7 @@ class ReceiptScreen extends StatelessWidget {
   final AppState? state;
   final String? jobId, assignmentId;
 
-  /// "30-day re-fix guarantee" line (0 = none for this trade, e.g. helper work).
+  /// "7-day re-fix guarantee" line (0 = none for this trade, e.g. helper work).
   final int warrantyDays;
 
   @override

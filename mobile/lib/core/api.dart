@@ -160,6 +160,18 @@ abstract class Api {
   Future<Json> shareTrip(String jobId);
   /// "Problem came back" inside the warranty window: free re-fix visit by the same worker. Returns `{job_id, assignment_id}`.
   Future<Json> requestRefix(String jobId, {required String reason, List<String> photos = const [], String? assignmentId});
+  /// Scheduled re-fix (backend domain/refix.py). The customer confirms the time the worker proposed -> `{refix_state: scheduled}`.
+  Future<Json> confirmRefixTime(String refixJobId);
+  /// "Ask for another time", optionally with a preferred day (yyyy-MM-dd) and slot (morning | afternoon | evening).
+  /// Returns `{refix_state}`: `requested`, or `escalated` after the 3rd proposal (support arranges it).
+  Future<Json> askAnotherRefixTime(String refixJobId, {String? day, String? slot});
+  /// Worker: "Choose a time" for a re-fix request. [day] yyyy-MM-dd (today .. request + 3 days), [slot] morning | afternoon |
+  /// evening | exact ([time] "14:30" for exact). Returns `{refix_state: proposed, slot_start}`.
+  Future<Json> proposeRefixTime(String assignmentId, {required String day, required String slot, String? time});
+  /// Worker: move an agreed re-fix time once, before the slot starts (the customer confirms the new time).
+  Future<Json> rescheduleRefix(String assignmentId, {required String day, required String slot, String? time});
+  /// Worker: "Can't do it" ([reason] busy | unwell | too_far | other). Support arranges the re-fix with someone else.
+  Future<Json> declineRefix(String assignmentId, {required String reason, String? note});
 
   // contractor / team hiring
   /// Suggested daily wage per trade: `{items: [{trade, low, median, high, min_wage}]}` (low <= median <= high, low >= min wage).
@@ -465,6 +477,21 @@ class HttpApi implements Api {
   @override
   Future<Json> requestRefix(String jobId, {required String reason, List<String> photos = const [], String? assignmentId}) async =>
       _map(await _post('/customer/jobs/$jobId/refix', {'reason': reason, 'photos': photos, if (assignmentId != null) 'assignment_id': assignmentId}));
+
+  @override
+  Future<Json> confirmRefixTime(String refixJobId) async => _map(await _post('/customer/jobs/$refixJobId/refix/confirm'));
+  @override
+  Future<Json> askAnotherRefixTime(String refixJobId, {String? day, String? slot}) async =>
+      _map(await _post('/customer/jobs/$refixJobId/refix/another-time', {if (day != null) 'day': day, if (slot != null) 'slot': slot}));
+  @override
+  Future<Json> proposeRefixTime(String assignmentId, {required String day, required String slot, String? time}) async =>
+      _map(await _post('/worker/assignments/$assignmentId/refix/propose', {'day': day, 'slot': slot, if (time != null) 'time': time}));
+  @override
+  Future<Json> rescheduleRefix(String assignmentId, {required String day, required String slot, String? time}) async =>
+      _map(await _post('/worker/assignments/$assignmentId/refix/reschedule', {'day': day, 'slot': slot, if (time != null) 'time': time}));
+  @override
+  Future<Json> declineRefix(String assignmentId, {required String reason, String? note}) async =>
+      _map(await _post('/worker/assignments/$assignmentId/refix/decline', {'reason': reason, if (note != null && note.isNotEmpty) 'note': note}));
 
   @override
   Future<Json> wageSuggestion(List<String> trades, String? city) async =>

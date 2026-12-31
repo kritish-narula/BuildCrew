@@ -15,6 +15,7 @@ import '../../widgets/feat2_widgets.dart';
 import '../../widgets/job_progress.dart';
 import '../../widgets/money_widgets.dart';
 import '../../widgets/pay3_widgets.dart';
+import '../../widgets/refix_widgets.dart';
 import '../../core/money.dart';
 import 'customer_home.dart' show customerRoute;
 import 'customer_job_parts/warranty_card.dart';
@@ -345,8 +346,9 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
         ]),
       ],
       const SizedBox(height: 14),
-      if (refix) ...[
-        InfoBanner(icon: Icons.build_circle_rounded, color: BC.info, text: l.refixCustomerSub((a!['worker'] as Json)['name'] as String)),
+      // "fixing at no cost" only once he is coming / working (before that the re-fix card says what happens next)
+      if (refix && const ['on_the_way', 'working', 'done'].contains(((a!['refix'] as Map?) ?? const {})['phase'])) ...[
+        InfoBanner(icon: Icons.build_circle_rounded, color: BC.info, text: l.refixCustomerSub((a['worker'] as Json)['name'] as String)),
         const SizedBox(height: 14),
       ],
       if (a != null) ...[
@@ -509,6 +511,13 @@ class _NextStep extends StatelessWidget {
     final adv = isAdvancePay(pay);
     final balOpen = status == 'completed' && bal != null && const ['due', 'marked', 'not_paid'].contains(bal['state']);
     final directCard = bal == null ? null : DirectPayCard(balance: bal, busy: acting, onPaid: (m, u) => _markPaid(context, m, u, name));
+    // scheduled re-fix: until the worker sets off, ONE card says where it stands (waiting for his time / confirm it /
+    // scheduled / support is arranging it); after that the normal visit card (tracking, code, done) takes over
+    final rf = (a['refix'] as Map?)?.cast<String, dynamic>();
+    final rfPhase = rf?['phase'] as String?;
+    final rfPre = refix && rf != null && tr == null && a['started_at'] == null && status == 'assigned' &&
+        const ['waiting_worker', 'waiting_customer', 'scheduled', 'support'].contains(rfPhase);
+    final rfStart = DateTime.tryParse('${rf?['slot_start'] ?? ''}');
 
     // The progress header above already says WHAT is happening (title + what comes next); this card holds the
     // worker, the facts and the one action. Re-fix visits have no header, so they keep their own title.
@@ -553,6 +562,16 @@ class _NextStep extends StatelessWidget {
     late final Widget main;
     if (status == 'disputed') {
       main = hero(icon: Icons.gavel_rounded, color: BC.danger, title: l.statusDisputed, child: workerRow);
+    } else if (rfPre) {
+      final r = rf!;
+      main = RefixCustomerCard(
+        refix: r,
+        workerName: name,
+        busy: acting,
+        onConfirm: () => _rfConfirm(context, name, r),
+        onAnother: () => _rfAnother(context, name, r),
+        onCancel: () => _rfCancel(context, name),
+      );
     } else if (escrow == 'created') {
       main = hero(
         icon: Icons.account_balance_wallet_rounded,
@@ -735,6 +754,7 @@ class _NextStep extends StatelessWidget {
         ),
       ],
       // ---- before work starts: the customer can always walk away (money back in full) or pick someone else
+      // (a re-fix has its own "Cancel re-fix" on its card and is never put back on the market)
       if (status == 'assigned' && a['started_at'] == null) ...[
         if (a['can_report_no_show'] == true) ...[
           const SizedBox(height: 10),
@@ -753,6 +773,7 @@ class _NextStep extends StatelessWidget {
           const SizedBox(height: 10),
           InfoBanner(icon: Icons.block_rounded, color: BC.danger, text: l.workerSuspendedBanner),
         ],
+        if (!refix) ...[
         const SizedBox(height: 6),
         Row(children: [
           Expanded(
@@ -770,6 +791,7 @@ class _NextStep extends StatelessWidget {
             ),
           ),
         ]),
+        ],
       ],
       if (((a['timeline'] as List?) ?? const []).isNotEmpty) ...[
         const SizedBox(height: 10),
@@ -779,6 +801,10 @@ class _NextStep extends StatelessWidget {
       if (status == 'disputed') DemoTimeSkip(state: state, jobId: job['id'] as String, label: l.demoSkipSupport, by: const Duration(hours: 24), onDone: () => reload()),
       if (status == 'in_progress' && a['auto_confirm_at'] != null)
         DemoTimeSkip(state: state, jobId: job['id'] as String, label: l.demoSkip48, by: const Duration(hours: 48), onDone: () => reload()),
+      // demo only: a re-fix agreed for tomorrow can be fast-forwarded to "time to go" (the slot starts in ~1 h 30)
+      if (rfPre && rfPhase == 'scheduled' && rf?['can_start'] != true && rfStart != null &&
+          rfStart.difference(DateTime.now()) > const Duration(minutes: 95))
+        DemoTimeSkip(state: state, jobId: job['id'] as String, label: l.rfDemoSkip, by: rfStart.difference(DateTime.now()) - const Duration(minutes: 90), onDone: () => reload()),
       if (status == 'assigned' && a['started_at'] == null && a['can_report_no_show'] != true && a['no_show_after'] != null)
         DemoTimeSkip(state: state, jobId: job['id'] as String, label: l.demoSkipEta, by: const Duration(hours: 2), onDone: () => reload()),
     ]);
@@ -832,6 +858,38 @@ class _NextStep extends StatelessWidget {
       final out = await state.api.sendBack(job['id'] as String, reasons: r.reasons, note: r.note, photos: keys);
       await reload();
       _snack(context, out['outcome'] == 'disputed' ? l.sentBackDisputed : l.sentBackDone(name), color: out['outcome'] == 'disputed' ? BC.danger : BC.money);
+    });
+  }
+
+  // ---- scheduled re-fix: confirm the worker's time / ask for another / cancel before he sets off
+  Future<void> _rfConfirm(BuildContext context, String name, Map<String, dynamic> rf) async {
+    final l = L.of(context);
+    await _guard(context, () async {
+      await state.api.confirmRefixTime(job['id'] as String);
+      await reload();
+      _snack(context, l.rfConfirmedSnack(name.split(' ').first, refixWhen(l, rf)), color: BC.money);
+    });
+  }
+
+  Future<void> _rfAnother(BuildContext context, String name, Map<String, dynamic> rf) async {
+    final l = L.of(context);
+    final first = name.split(' ').first;
+    final r = await showRefixAnotherTimeSheet(context, refix: rf, workerName: first);
+    if (r == null || !context.mounted) return;
+    await _guard(context, () async {
+      final out = await state.api.askAnotherRefixTime(job['id'] as String, day: r.$1, slot: r.$2);
+      await reload();
+      _snack(context, out['refix_state'] == 'escalated' ? l.rfSupportRounds : l.rfAnotherSnack(first), color: BC.ink);
+    });
+  }
+
+  Future<void> _rfCancel(BuildContext context, String name) async {
+    final l = L.of(context);
+    if (!await _ask(context, l.rfCancelQ, l.rfCancelBody(name.split(' ').first), l.rfCancel, danger: true) || !context.mounted) return;
+    await _guard(context, () async {
+      await state.api.cancelJob(job['id'] as String);
+      await reload();
+      _snack(context, l.rfCancelledSnack, color: BC.ink);
     });
   }
 

@@ -276,12 +276,12 @@
     "hi": "समस्या बताएँ"
   },
   "warrantySheetSub": {
-    "en": "{name} will come back and fix it for free.",
-    "hi": "{name} दोबारा आकर इसे मुफ़्त में ठीक करेंगे।",
+    "en": "{name} will suggest a time and come back to fix it for free.",
+    "hi": "{name} समय बताकर दोबारा आएंगे और मुफ़्त में ठीक करेंगे।",
     "placeholders": {
       "name": "String"
     },
-    "hinglish": "{name} wapas aakar free mein theek karenge."
+    "hinglish": "{name} time batakar wapas aayenge aur free mein theek karenge."
   },
   "warrantyReasonHint": {
     "en": "What came back? For example: the tap is leaking again",
@@ -324,12 +324,12 @@
     "hinglish": "Guarantee {date} ko khatam ho gayi."
   },
   "warrantyRequested": {
-    "en": "Re-fix requested. {name} is on the way.",
-    "hi": "री-फ़िक्स माँगी गई। {name} रास्ते में हैं।",
+    "en": "Request sent to {name}. He will suggest a time for the re-fix.",
+    "hi": "{name} को अनुरोध भेजा गया। वे दोबारा ठीक करने का समय बताएंगे।",
     "placeholders": {
       "name": "String"
     },
-    "hinglish": "Re-fix maanga gaya. {name} raaste mein hain."
+    "hinglish": "{name} ko request bhej di. Woh re-fix ka time batayenge."
   },
   "refixBadge": {
     "en": "Warranty re-fix",

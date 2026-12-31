@@ -50,7 +50,7 @@ class LevelChip extends StatelessWidget {
   }
 }
 
-/// "30-day re-fix guarantee". Nothing for 0 days.
+/// "7-day re-fix guarantee". Nothing for 0 days.
 class WarrantyChip extends StatelessWidget {
   const WarrantyChip(this.days, {super.key});
   final int days;

@@ -154,6 +154,9 @@ class CompletionTimeline extends StatelessWidget {
   const CompletionTimeline({super.key, required this.events});
   final List<Json> events;
 
+  /// Re-fix scheduling notes are machine text (slot codes, preferences): only the problem and the worker's own note show.
+  static bool _noteShown(String? kind) => kind == null || !kind.startsWith('refix_') || kind == 'refix_requested' || kind == 'refix_declined';
+
   (String, IconData, Color) _look(L l, Json e) {
     final reason = ((e['reasons'] as List?) ?? const []).cast<String>().firstOrNull;
     return switch (e['kind']) {
@@ -174,6 +177,17 @@ class CompletionTimeline extends StatelessWidget {
           Icons.logout_rounded,
           BC.pendingInk
         ),
+      // scheduled re-fix steps
+      'refix_requested' => (l.tlRfRequested, Icons.build_circle_rounded, BC.info),
+      'refix_proposed' => (l.tlRfProposed, Icons.event_available_rounded, BC.info),
+      'refix_rescheduled' => (l.tlRfRescheduled, Icons.edit_calendar_rounded, BC.pendingInk),
+      'refix_scheduled' => (l.tlRfScheduled, Icons.event_rounded, BC.money),
+      'refix_another_time' => (l.tlRfAnother, Icons.schedule_rounded, BC.pendingInk),
+      'refix_lapsed' => (l.tlRfLapsed, Icons.timer_off_rounded, BC.pendingInk),
+      'refix_declined' => (l.tlRfDeclined, Icons.block_rounded, BC.danger),
+      'refix_escalated' => (l.tlRfEscalated, Icons.support_agent_rounded, BC.pendingInk),
+      'refix_no_show' => (l.tlRfNoShow, Icons.person_off_rounded, BC.danger),
+      'refix_reassigned' => (l.tlRfReassigned, Icons.swap_horiz_rounded, BC.info),
       _ => ('', Icons.circle, BC.inkFaint),
     };
   }
@@ -208,7 +222,7 @@ class CompletionTimeline extends StatelessWidget {
                       const SizedBox(height: 6),
                       ReasonChips(((e['reasons'] as List).cast<String>())),
                     ],
-                    if (e['kind'] != 'released' && e['kind'] != 'disputed' && ((e['note'] as String?) ?? '').isNotEmpty) ...[
+                    if (e['kind'] != 'released' && e['kind'] != 'disputed' && _noteShown(e['kind'] as String?) && ((e['note'] as String?) ?? '').isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(e['note'] as String, maxLines: 4, overflow: TextOverflow.ellipsis, style: BC.subtle),
                     ],
