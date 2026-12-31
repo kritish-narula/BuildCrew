@@ -148,8 +148,14 @@ class _ChoiceTile extends StatelessWidget {
 
 /// The row of chips under the jobs header: Near me · Urgent only · When · (trade) · Sort · (Clear).
 class FeedFilterBar extends StatelessWidget {
-  const FeedFilterBar({super.key, required this.filters, required this.onChanged, required this.trades, this.lang = 'hi', this.compact = false});
+  const FeedFilterBar(
+      {super.key, required this.filters, required this.onChanged, required this.trades, this.lang = 'hi', this.compact = false, this.needsLocation = false, this.onNeedLocation});
   final FeedFilters filters;
+
+  /// The feed does not know how far the jobs are (the worker's location is unknown): "Near me" first asks for the
+  /// location through [onNeedLocation] (true = known now) instead of silently filtering nothing.
+  final bool needsLocation;
+  final Future<bool> Function()? onNeedLocation;
 
   /// Worker home: 38 dp chips (48 dp tap areas) and a soft fade on the right edge, so a chip cut by the screen edge
   /// reads as "scroll for more", not as a broken label.
@@ -178,6 +184,10 @@ class FeedFilterBar extends StatelessWidget {
             icon: Icons.near_me_rounded,
             selected: km != null,
             onTap: () async {
+              if (needsLocation && km == null && onNeedLocation != null) {
+                if (!await onNeedLocation!()) return; // no location: the chip stays off
+                if (!context.mounted) return;
+              }
               final v = await showChoiceSheet<double>(context,
                   title: l.i2SheetDistance,
                   lang: lang,

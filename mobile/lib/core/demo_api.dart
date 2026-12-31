@@ -619,12 +619,57 @@ class DemoApi implements Api {
   String _cityOf(Json d, Json j) => (j['city'] as String?) ?? (d['city'] as String?) ?? '';
 
   // ---------------------------------------------------------------- marketplace simulation
+  /// Every account that has signed in on this phone (owner bug "price sent by itself": he posts as Priya, then signs in
+  /// as Imran and found "Price sent ₹400" on Imran's card - a quote the simulation had placed in Imran's name).
+  /// The scripted marketplace never acts for these accounts: they are people the owner plays himself.
+  Set<String> _deviceLogins(Json d) => {for (final x in ((d['device_logins'] as List?) ?? const [])) '$x'};
+
+  /// Remembers the signed-in account as a device login (on every sign-in, account switch and - for sessions restored
+  /// from before this rule - on the next read) and removes the scripted quotes that were placed in its name.
+  void _noteDeviceLogin(Json d) {
+    final me = _me;
+    if (me == null) return;
+    final list = (d['device_logins'] ??= <dynamic>[]) as List;
+    if (!list.contains(me)) list.add(me);
+    _purgeScriptedFor(d, _deviceLogins(d));
+  }
+
+  /// A scripted quote: placed by [_simulate], never by a person (single jobs carry `sim_auto`; team applications from
+  /// older installs have no flag but also no `client_ref`, which every real quote from the app has).
+  bool _isScripted(Json d, Json b) {
+    if (b['sim_auto'] == true) return true;
+    if (b['client_ref'] != null) return false;
+    final j = _t(d, 'jobs')[b['job_id']] as Map?;
+    return j != null && j['sim'] == true;
+  }
+
+  /// Pending scripted quotes in the name of a device-login account are taken back (an accepted one is a hire the owner
+  /// already acted on and stays). The customer then gets a scripted quote from another worker instead.
+  void _purgeScriptedFor(Json d, Set<String> logins) {
+    if (logins.isEmpty) return;
+    final bids = _t(d, 'bids');
+    final gone = [for (final b in _all(d, 'bids')) if (b['status'] == 'pending' && logins.contains(b['worker_id']) && _isScripted(d, b)) b];
+    if (gone.isEmpty) return;
+    for (final b in gone) {
+      bids.remove(b['id']);
+    }
+    (d['notifs'] as List?)?.removeWhere((n) => n is Map && n['kind'] == 'new_quote' && gone.any((b) => b['job_id'] == n['job_id'] && b['worker_id'] == n['with_user']));
+    for (final jid in {for (final b in gone) b['job_id']}) {
+      final j = _t(d, 'jobs')[jid] as Map?;
+      if (j != null && j['status'] == 'bidding' && !_all(d, 'bids').any((b) => b['job_id'] == jid)) j['status'] = 'open';
+    }
+  }
+
   /// Workers quote on a customer's new job ~15 s after posting; a customer accepts a worker's
   /// lowest pending quote ~30 s after it was placed. Lazy: evaluated whenever data is read.
+  /// Nothing scripted is ever done in the name of an account signed in on this phone ([_deviceLogins]).
   void _simulate(Json d) {
     _sweepAuto(d); // 48 h auto-confirm is evaluated on every read, like the backend does on list/detail
     _sweepUrgent(d); // urgent window over with nobody hired -> back to a normal job
     _settlePayouts(d); // same-day pay: processing -> paid after ~5 s
+    _noteDeviceLogin(d);
+    final logins = _deviceLogins(d);
+    if (_me != null) logins.add(_me!);
     final now = DateTime.now();
     for (final u in _all(d, 'users')) {
       // police verification: a request made from this phone is approved ~20 s later (the partner check, simulated)
@@ -636,21 +681,28 @@ class DemoApi implements Api {
     }
     for (final j in _all(d, 'jobs').toList()) {
       if (!(j['status'] == 'open' || j['status'] == 'bidding') || j['sim'] != true || j['kind'] == 'team') continue;
-      final age = now.difference(DateTime.parse(j['created_at'] as String)).inSeconds;
+      final created = _at(j['created_at']);
+      if (created == null) continue;
+      final age = now.difference(created).inSeconds;
       final urgentNow = _urgentLive(j);
       if (age < (urgentNow ? 4 : 15)) continue; // urgent jobs get their first quick quote after ~4 s
       final trades = {for (final it in j['items'] as List) (it as Map)['trade']};
       final directTo = _exclusiveTo(j);
       final jobBids = _all(d, 'bids').where((b) => b['job_id'] == j['id']).toList();
       if (jobBids.any((b) => b['sim_auto'] != true)) continue; // a real worker (another demo login) quoted: no scripted quotes
+      final bidders = {for (final b in jobBids) b['worker_id']};
+      bool scriptable(Json u) => !logins.contains(u['id']) && u['id'] != j['customer_id'] && u['suspended'] != true;
       final pool = directTo != null
-          ? [_row(d, 'users', directTo)] // "send to Ramesh first": only he is asked during the 2 hours
-          : _all(d, 'users').where((u) => u['role'] == 'worker' && (u['trades'] as List).any(trades.contains) && (!urgentNow || u['online'] == true)).take(urgentNow ? 2 : 3).toList();
+          ? [_row(d, 'users', directTo)].where(scriptable).toList() // "send to Ramesh first": only he is asked during the 2 hours
+          : _all(d, 'users')
+              .where((u) => u['role'] == 'worker' && scriptable(u) && (u['trades'] as List).any(trades.contains) && (!urgentNow || u['online'] == true))
+              .take(urgentNow ? 2 : 3)
+              .toList();
       // Quotes trickle in (first ~15 s after posting, then ~35 s, ~60 s) so "Finding your worker" fills up live.
       // Urgent: one quote after ~4 s, a second after ~10 s.
       final due = directTo != null ? pool.length : (urgentNow ? (age >= 10 ? 2 : 1) : (age >= 60 ? 3 : (age >= 35 ? 2 : 1)));
       final items = _pricingItems(j), city = _cityOf(d, j);
-      for (final w in pool.skip(jobBids.length).take(max(0, due - jobBids.length))) {
+      for (final w in pool.where((w) => !bidders.contains(w['id'])).take(max(0, due - jobBids.length))) {
         // Quotes land around the fair-price model, +/-15%.
         final median = DemoPricing.fairRange(items, city, w['trades'] as List)['median'] as num;
         final price = max(100, (median * (0.85 + _rnd.nextDouble() * 0.3) / 50).round() * 50);
@@ -659,28 +711,32 @@ class DemoApi implements Api {
           if (urgentNow) 'expires_at': DateTime.now().add(urgentQuoteTtl).toIso8601String()};
         _notify(d, j['customer_id'] as String?, 'new_quote', jobId: j['id'] as String?, withUser: w['id'] as String?);
       }
-      if (pool.isNotEmpty) j['status'] = 'bidding';
+      if (_all(d, 'bids').any((b) => b['job_id'] == j['id'])) j['status'] = 'bidding';
     }
     // team jobs posted from this phone: workers apply ~15 s later (headcount join at the offered wage, one counter-offer)
     for (final j in _all(d, 'jobs').where((j) => j['kind'] == 'team' && j['sim'] == true && j['status'] == 'open').toList()) {
-      if (now.difference(DateTime.parse(j['created_at'] as String)).inSeconds < 15) continue;
+      final created = _at(j['created_at']);
+      if (created == null || now.difference(created).inSeconds < 15) continue;
       if (_all(d, 'bids').any((b) => b['job_id'] == j['id'])) continue;
       final used = <String>{};
       for (final it in (j['items'] as List).cast<Map>()) {
-        final pool = _all(d, 'users').where((u) => u['role'] == 'worker' && (u['kyc'] as int) >= 1 && (u['trades'] as List).contains(it['trade']) && !used.contains(u['id'])).toList()
+        final pool = _all(d, 'users')
+            .where((u) => u['role'] == 'worker' && !logins.contains(u['id']) && u['suspended'] != true && (u['kyc'] as int) >= 1 &&
+                (u['trades'] as List).contains(it['trade']) && !used.contains(u['id']))
+            .toList()
           ..sort((a, b) => (b['rating'] as num).compareTo(a['rating'] as num));
         final head = (it['headcount'] as int?) ?? 1;
         for (final (k, w) in pool.take(head + 1).indexed) {
           used.add(w['id'] as String);
           final id = _id('b');
           _t(d, 'bids')[id] = {'id': id, 'job_id': j['id'], 'worker_id': w['id'], 'item_id': it['id'],
-            'price': (it['wage'] as num) + (k >= head ? 100 : 0), 'status': 'pending', 'created_at': _now()};
+            'price': (it['wage'] as num) + (k >= head ? 100 : 0), 'status': 'pending', 'created_at': _now(), 'sim_auto': true};
         }
       }
-      j['status'] = 'bidding';
+      if (used.isNotEmpty) j['status'] = 'bidding';
     }
     // demo only: workers hired for a team site posted from this phone check in ~20 s after the team is paid
-    for (final a in _all(d, 'assignments').where((a) => a['item_id'] != null && a['worker_id'] != _me).toList()) {
+    for (final a in _all(d, 'assignments').where((a) => a['item_id'] != null && !logins.contains(a['worker_id'])).toList()) {
       final p = _paymentFor(d, a['id'] as String);
       final job = _row(d, 'jobs', a['job_id'] as String);
       if (p == null || p['state'] != 'held' || p['paid_at'] == null || job['sim'] != true) continue;
@@ -690,11 +746,12 @@ class DemoApi implements Api {
       if (job['status'] == 'assigned') job['status'] = 'in_progress';
       a['started_at'] ??= _now();
     }
-    // customer side: accept a worker's quote placed from this phone
+    // customer side: accept a worker's quote placed from this phone (a sample customer only: never one the owner has
+    // signed in as on this phone - he accepts his own quotes)
     for (final b in _all(d, 'bids').where((b) => b['status'] == 'pending' && b['sim_accept'] == true).toList()) {
       if (now.difference(DateTime.parse(b['created_at'] as String)).inSeconds < 30) continue;
       final job = _row(d, 'jobs', b['job_id'] as String);
-      if (job['status'] != 'bidding') continue;
+      if (job['status'] != 'bidding' || logins.contains(job['customer_id'])) continue;
       _doAccept(d, job, b, paid: true);
     }
   }
@@ -1544,6 +1601,8 @@ class DemoApi implements Api {
       await _save();
     }
     _me = u['id'] as String;
+    _noteDeviceLogin(d); // the scripted marketplace never quotes / accepts / checks in as this account from now on
+    await _save();
     final user = SessionUser(id: _me!, phone: phone, role: u['role'] as String, language: lang, name: u['name'] as String?, kycLevel: u['kyc'] as int,
         customerType: u['ctype'] as String?, orgName: u['org'] as String?);
     return AuthResult('demo:$_me', user, '/${user.role}', referralApplied: refOk, referralError: refErr);
@@ -1575,7 +1634,7 @@ class DemoApi implements Api {
     final jobs = _all(d, 'jobs')
         .where((j) => j['status'] == 'open' || j['status'] == 'bidding' || (j['kind'] == 'team' && (j['status'] == 'assigned' || j['status'] == 'in_progress')))
         .toList()
-      ..sort((a, b) => (b['created_at'] as String).compareTo(a['created_at'] as String));
+      ..sort((a, b) => _postedOrder(a['created_at'], b['created_at']));
     final directRows = <Json>[];
     for (final j in jobs) {
       if (hidden.contains(j['id']) || (only != null && !only.contains(j['id']))) continue;
@@ -1591,15 +1650,10 @@ class DemoApi implements Api {
       final audio = [for (final it in j['items'] as List) if ((it as Map)['audio'] != null && it['muted'] != true) it['audio'] as Map];
       final mine = my[j['id']];
       final (estPay, payFloor) = _i2EstPay(d, me, j);
-      // homeowner jobs: the same fair range the job screen / quick sheet shows (level-scaled), for the card's "Fair ₹X–₹Y"
-      final fr = j['kind'] == 'team'
-          ? null
-          : DemoPricing.fairRange(_pricingItems(j), _cityOf(d, j), me['trades'] as List, (_levelOf(me)['fair_multiplier'] as num).toDouble());
       final custSum = _customerSummary(d, j['customer_id'] as String);
       final km = double.parse(_dist(me, j).toStringAsFixed(1));
       (ex == _me ? directRows : out).add({
         'saved': saved.contains(j['id']), 'est_pay_inr': estPay.toInt(),
-        'fair_low_inr': (fr?['low'] as num?)?.toInt(), 'fair_high_inr': (fr?['high'] as num?)?.toInt(),
         'match_score': matchScore(distanceKm: km, urgent: j['urgent'] == true, estPayInr: estPay, minWageInr: payFloor, cust: custSum),
         'urgent': j['urgent'] == true, 'urgent_until': j['urgent_until'], 'customer_summary': custSum,
         'direct': ex == _me ? {'customer_name': _user(d, j['customer_id'] as String)['name'], 'until': j['direct_until']} : null,
@@ -1622,10 +1676,18 @@ class DemoApi implements Api {
     return [...all.where((r) => r['urgent'] == true), ...all.where((r) => r['urgent'] != true)];
   }
 
+  /// Newest first by the real instant (stored times may be local without an offset or UTC with one); unparsable last.
+  int _postedOrder(Object? a, Object? b) {
+    final x = _at(a), y = _at(b);
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return y.compareTo(x);
+  }
+
   @override
   Future<Json> workerJob(String id) async {
     await _lag();
     final d = await _d;
+    _noteDeviceLogin(d); // a scripted quote in this worker's name never shows as "your price"
     final j = _row(d, 'jobs', id);
     final me = _user(d);
     _checkDirect(j);

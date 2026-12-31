@@ -68,10 +68,32 @@ class FeedFilters {
       if (raw != null) return fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
       final old = p.getString(legacyPrefsKey);
       if (old == null) return const FeedFilters();
-      return fromJson((jsonDecode(old) as Map).cast<String, dynamic>()).withSort(FeedSort.newest);
+      final f = fromJson((jsonDecode(old) as Map).cast<String, dynamic>()).withSort(FeedSort.newest);
+      await f.save(); // migrated once: the v2 key is the only one read from now on
+      return f;
     } catch (_) {
       return const FeedFilters();
     }
+  }
+
+  /// The trade chip only exists for a worker with two or more skills. A saved trade he does not have (another account on
+  /// this phone, or a skill he removed) would hide every job with no chip to undo it, so it is dropped.
+  FeedFilters forTrades(List<String> trades) =>
+      trade != null && (trades.length < 2 || !trades.contains(trade)) ? withTrade(null) : this;
+
+  /// True when the feed knows how far the jobs are (the server only sends `distance_km` once it knows where the worker
+  /// is). An empty list counts as known: there is nothing to measure.
+  static bool distanceKnown(List<Json> jobs) => jobs.isEmpty || jobs.any((j) => j['distance_km'] is num);
+
+  /// When the job was posted, as an instant (`posted_at` may be local without an offset - the demo - or UTC with `Z` /
+  /// `+00:00` - the server). Null when missing or unreadable.
+  static DateTime? postedAt(Json j) => DateTime.tryParse('${j['posted_at'] ?? ''}');
+
+  /// Newest first by the real instant; jobs without a readable time go last.
+  static int newestFirst(Json a, Json b) {
+    final x = postedAt(a), y = postedAt(b);
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return y.compareTo(x);
   }
 
   Future<void> save() async {
@@ -84,14 +106,17 @@ class FeedFilters {
   static DateTime? jobDay(Json j) {
     final s = DateTime.tryParse('${j['scheduled_for'] ?? ''}')?.toLocal();
     if (s != null) return DateTime(s.year, s.month, s.day);
-    final d = DateTime.tryParse('${j['start_date'] ?? ''}');
+    var d = DateTime.tryParse('${j['start_date'] ?? ''}');
+    if (d != null && d.isUtc) d = d.toLocal(); // a plain yyyy-MM-dd stays that day; a full UTC time is read in local time
     return d == null ? null : DateTime(d.year, d.month, d.day);
   }
 
   bool matches(Json j, DateTime now) {
     if (maxKm != null) {
-      final d = j['distance_km'] as num?;
-      if (d != null && d > maxKm!) return false; // unknown distance (no location yet): cannot judge, keep it
+      final d = j['distance_km'];
+      // strict: a job whose distance is unknown is not "near". (With the worker's location unknown the feed asks him to
+      // turn location on before this chip can be picked, see FeedFilterBar.needsLocation.)
+      if (d is! num || d > maxKm!) return false;
     }
     if (urgentOnly && j['urgent'] != true) return false;
     if (trade != null && !((j['trades'] as List?) ?? const []).any((t) => (t as Map)['code'] == trade)) return false;
@@ -111,12 +136,13 @@ class FeedFilters {
     return true;
   }
 
-  /// Filters, then sorts. Urgent jobs stay on top for "Best for you" and "Newest".
+  /// Filters, then sorts. "Newest" (the default) is pure recency - urgent jobs keep their red pill but are not pinned
+  /// (owner: "rank them in recent always"); jobs he already quoted keep their place (they say "Price sent ₹X").
+  /// Only "Best for you" lifts urgent jobs to the top. Opening a job never changes the order.
   List<Json> apply(List<Json> jobs, {DateTime? now}) {
     final t = now ?? DateTime.now();
     final out = jobs.where((j) => matches(j, t)).toList();
     num score(Json j) => (j['match_score'] as num?) ?? 0;
-    int newest(Json a, Json b) => '${b['posted_at']}'.compareTo('${a['posted_at']}');
     int urgentFirst(Json a, Json b) => (b['urgent'] == true ? 1 : 0) - (a['urgent'] == true ? 1 : 0);
     int byDist(Json a, Json b) {
       final x = (a['distance_km'] as num?)?.toDouble(), y = (b['distance_km'] as num?)?.toDouble();
@@ -132,16 +158,15 @@ class FeedFilters {
           final u = urgentFirst(a, b);
           if (u != 0) return u;
           final s = score(b).compareTo(score(a));
-          return s != 0 ? s : newest(a, b);
+          return s != 0 ? s : newestFirst(a, b);
         case FeedSort.nearest:
           final d = byDist(a, b);
-          return d != 0 ? d : newest(a, b);
+          return d != 0 ? d : newestFirst(a, b);
         case FeedSort.pay:
           final p = ((b['est_pay_inr'] as num?) ?? 0).compareTo((a['est_pay_inr'] as num?) ?? 0);
-          return p != 0 ? p : newest(a, b);
+          return p != 0 ? p : newestFirst(a, b);
         case FeedSort.newest:
-          final u = urgentFirst(a, b);
-          return u != 0 ? u : newest(a, b);
+          return newestFirst(a, b);
       }
     }
 

@@ -16,7 +16,6 @@ import '../../core/theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/design_widgets.dart';
-import '../../widgets/fair_price.dart' show inrRange;
 import '../../widgets/imp1_widgets.dart' show JobChangedNote;
 import '../../widgets/feat1_widgets.dart';
 import '../../widgets/imp2_widgets.dart';
@@ -265,6 +264,7 @@ class _JobsTabState extends State<JobsTab> {
   AppState get state => widget.state;
   FeedFilters _filters = const FeedFilters();
   List<String> _myTrades = const []; // the trade chip only shows for a worker with two or more skills
+  bool _profileLoaded = false;
   bool? _online; // "Online" / "Offline" under the greeting (null until the profile has loaded)
   Json? _bonus; // the month's visit bonus (big green banner), loaded with the feed
   String? _busyAid; // "Paisa mila" being sent for this hire
@@ -315,7 +315,7 @@ class _JobsTabState extends State<JobsTab> {
   void initState() {
     super.initState();
     FeedFilters.load().then((f) {
-      if (mounted) setState(() => _filters = f);
+      if (mounted) setState(() => _filters = _profileLoaded ? f.forTrades(_myTrades) : f);
     });
     SeenJobs.load().then((_) {
       if (mounted) setState(() {}); // the "NEW" badges now know what was already opened
@@ -324,8 +324,12 @@ class _JobsTabState extends State<JobsTab> {
       if (mounted) {
         setState(() {
           _myTrades = ((p['trades'] as List?) ?? const []).cast<String>();
+          _profileLoaded = true;
           _online = p['is_online'] is bool ? p['is_online'] as bool : null;
         });
+        // a saved trade chip this worker cannot see (another account on the phone, a removed skill) would hide every job
+        final ok = _filters.forTrades(_myTrades);
+        if (!identical(ok, _filters)) _setFilters(ok);
       }
     }).catchError((Object _) {});
   }
@@ -333,6 +337,20 @@ class _JobsTabState extends State<JobsTab> {
   void _setFilters(FeedFilters f) {
     setState(() => _filters = f);
     f.save();
+  }
+
+  /// "Near me" needs to know where he is: asks for the location (the same permission flow as the blue banner), sends it
+  /// and reloads the feed. True when the distances are known now.
+  Future<bool> _askLocation(Future<void> Function() reload) async {
+    final p = await LocationService.get(context, precise: false);
+    if (p == null) return false;
+    try {
+      await state.api.updateMyLocation(p.latitude, p.longitude);
+    } catch (_) {
+      return false;
+    }
+    await reload();
+    return true;
   }
 
   Future<void> _openJob(Json j, Future<void> Function() reload) async {
@@ -378,8 +396,10 @@ class _JobsTabState extends State<JobsTab> {
       builder: (ctx, data, reload) {
         final (feed, work, saved) = data;
         final sp = _Split(feed, work, saved);
-        // the chips' order (newest first by default), then the jobs he already quoted sink to the bottom
-        final jobs = quotedLast(_filters.apply(sp.jobs));
+        // the chips' order alone (newest first by default). Quoted jobs keep their place with "Price sent ₹X"; opening a
+        // job or a 4 s refresh never moves a card.
+        final jobs = _filters.apply(sp.jobs);
+        final distanceKnown = FeedFilters.distanceKnown(sp.jobs);
         final fresh = jobs.where((j) => isNewJob(j)).length;
         _reportPay(sp.payDue.length);
 
@@ -427,15 +447,7 @@ class _JobsTabState extends State<JobsTab> {
               color: BC.info,
               text: l.turnOnLocationForJobs,
               action: l.turnOn,
-              onTap: () async {
-                final p = await LocationService.get(context, precise: false);
-                if (p != null) {
-                  try {
-                    await state.api.updateMyLocation(p.latitude, p.longitude);
-                  } catch (_) {}
-                  await reload();
-                }
-              },
+              onTap: () => _askLocation(reload),
             ),
             const SizedBox(height: 12),
           ],
@@ -471,7 +483,15 @@ class _JobsTabState extends State<JobsTab> {
                 ),
             ]),
           ),
-          FeedFilterBar(filters: _filters, onChanged: _setFilters, trades: _myTrades, lang: lang, compact: true),
+          FeedFilterBar(
+            filters: _filters,
+            onChanged: _setFilters,
+            trades: _myTrades,
+            lang: lang,
+            compact: true,
+            needsLocation: !distanceKnown,
+            onNeedLocation: () => _askLocation(reload),
+          ),
           const SizedBox(height: 4),
           if (jobs.isEmpty && sp.jobs.isNotEmpty && _filters.active)
             // The chips hid everything: say so and offer the way out.
@@ -767,7 +787,7 @@ class JobCard extends StatelessWidget {
     final ago = posted == null ? '' : timeAgo(l, posted.toLocal());
     final where = '${job['locality'] ?? ''}${dist != null ? ' · ${l.kmAway(dist.toStringAsFixed(1))}' : ''}';
     final direct = (job['direct'] as Map?)?.cast<String, dynamic>();
-    final urgent = job['urgent'] == true; // pinned at the top of the feed by the server
+    final urgent = job['urgent'] == true; // red border + pill; in recency order like every job ("Best for you" lifts it)
     final team = job['kind'] == 'team';
     final ai = job['ai'] is Map ? (job['ai'] as Map).cast<String, dynamic>() : null;
     final aiText = ai == null ? '' : AiSummary.textFor(ai, lang).trim();
@@ -775,7 +795,6 @@ class JobCard extends StatelessWidget {
     final tradeNames = trades.toSet().map((t) => tradeLabel(l, t)).join(' · ');
     final title = aiText.isNotEmpty ? aiText : trades.toSet().map((t) => tradeLabel(l, t)).join(', ');
     final bonus = team ? 0 : ((job['visit_bonus_inr'] as num?) ?? maxBonusInr());
-    final fair = team ? null : feedFairRange(job);
     final speech = l.feedJobSpeech(title, where, ago);
     final audioUrl = (audio?['url'] as String?) ?? '';
     final audioSecs = ((audio?['duration_sec'] ?? audio?['total_seconds']) as num?)?.toInt() ?? 0;
@@ -854,15 +873,9 @@ class JobCard extends StatelessWidget {
             ],
           );
 
-    final money = (fair == null && bonus <= 0)
-        ? null
-        : Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (fair != null)
-              Text(l.dsFair(inrRange(fair.$1, fair.$2)), key: ValueKey('jobFair-$id'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.35, color: BC.money, fontFeatures: BC.tabular)),
-            // homeowner (single) job: the visit bonus, before he even quotes
-            if (bonus > 0) BonusPill(amount: bonus, compact: true),
-          ]);
+    // homeowner (single) job: the visit bonus, before he even quotes. No fair price on the card (fix6, owner): an
+    // estimated range clutters the card and anchors his price; the quick sheet and the job screen show it while pricing.
+    final Widget? money = bonus > 0 ? Align(alignment: AlignmentDirectional.centerStart, child: BonusPill(amount: bonus, compact: true)) : null;
 
     final buttons = <Widget>[voice, if (menu != null) menu];
 
@@ -911,7 +924,7 @@ class JobCard extends StatelessWidget {
                   ],
                   if (isNew) ...[const SizedBox(width: 6), NewBadge(key: ValueKey('newBadge-$id'))],
                 ]),
-                // urgent jobs (rare, pinned on top, red border): the red "Urgent · within 2 h" pill gets its own short line
+                // urgent jobs (rare, red border): the red "Urgent · within 2 h" pill gets its own short line
                 if (urgent) ...[const SizedBox(height: 4), const Align(alignment: AlignmentDirectional.centerStart, child: UrgentBadge())],
                 const SizedBox(height: 4),
                 // line 2: the AI summary
@@ -935,8 +948,7 @@ class JobCard extends StatelessWidget {
         ],
         // "Cash payment" (contractor pays wages himself) / "Pays digitally ✓" / "Insured job 🛡"
         if (MoneyTags.any(job)) ...[const SizedBox(height: 6), MoneyTags.of(job)],
-        // the money on one line ("Fair ₹1,100 – ₹1,750  🎁 + up to ₹20 bonus"; wraps with large text), then the wide
-        // orange button with the voice note and the ⋮ menu beside it
+        // the bonus pill ("🎁 + up to ₹20 bonus"), then the wide orange button with the voice note and the ⋮ menu beside it
         if (money != null) ...[const SizedBox(height: 8), Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: money)],
         const SizedBox(height: 6),
         Row(children: [

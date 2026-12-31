@@ -34,7 +34,7 @@ Hyperlocal daily-wage construction labour marketplace for India. Customers post 
 
 **Updates install inside the app.** When a new version is published, the app shows a **"New update ready"** banner and a notification. Tap **Update now** and the app downloads and checks the new version, then Android replaces it in place. Your login and data are kept, and there's nothing to uninstall.
 
-Until the backend is deployed, the APK runs in **demo mode** (blue "Demo" chip). Every flow works on built-in sample data that is saved on the phone. The demo also plays the other side of the marketplace: workers quote about 15 seconds after you post a job, and a customer accepts a worker's quote about 30 seconds after it's sent. Log in with any seeded number below; the OTP is `123456`.
+Until the backend is deployed, the APK runs in **demo mode** (blue "Demo" chip). Every flow works on built-in sample data that is saved on the phone. The demo also plays the other side of the marketplace: sample workers quote about 15 seconds after you post a job (4 s for an urgent one), and a sample customer accepts a worker's quote about 30 seconds after it's sent. The demo never does this in the name of an account you have signed in to on the phone: those quote, accept and check in only when you do it. Log in with any seeded number below; the OTP is `123456`.
 
 ## 2. Run everything locally
 

@@ -2,8 +2,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart' show Json;
 
-/// Worker feed helpers (owner request "feed"): which jobs are NEW, the order the cards are shown in, and which jobs the
-/// quick "Send price" sheet can quote without the full job screen.
+/// Worker feed helpers (owner request "feed"): which jobs are NEW and which jobs the quick "Send price" sheet can quote
+/// without the full job screen. The order is FeedFilters.apply alone (newest first by default; fix6: quoted jobs no
+/// longer sink, opened jobs never move). The card shows no fair price any more (fix6): the range lives in the quick
+/// sheet and the job screen, where the price is chosen.
 
 /// Jobs the worker has already opened (job detail) or quoted, kept on the phone so the bright "NEW" badge goes away.
 /// In memory after the first [load]; every [mark] is written through to SharedPreferences (best effort).
@@ -69,23 +71,8 @@ bool isNewJob(Json j, {DateTime? now}) {
   return !age.isNegative ? age < newJobWindow : true; // a clock a little behind the server still counts as new
 }
 
-/// The feed order after the chips have filtered and sorted: jobs he has not quoted yet first (in the chosen order), the
-/// ones he already sent a price for sink to the bottom (same relative order).
-List<Json> quotedLast(List<Json> jobs) => [...jobs.where((j) => j['already_bid'] != true), ...jobs.where((j) => j['already_bid'] == true)];
-
 /// Jobs the quick sheet cannot price well: team sites (daily wage per trade line), several work cards ("your price for
 /// all the work" needs every card read) and "hire again" requests (they have their own banner and Decline). These open
 /// the full job screen instead.
 bool needsFullDetail(Json feedJob) =>
     feedJob['kind'] == 'team' || ((feedJob['work_count'] as num?) ?? 1) > 1 || feedJob['direct'] != null;
-
-/// The fair price range a feed card shows ("Fair ₹1,100 – ₹1,750"): the same level-scaled range the job screen and the
-/// quick sheet show (feed `fair_low_inr` / `fair_high_inr`, or a `fair_range` map with `low` / `high`). Null when the
-/// feed did not send one (team jobs, older servers): the card then shows no fair price.
-(num, num)? feedFairRange(Json j) {
-  final fr = j['fair_range'];
-  final low = (j['fair_low_inr'] as num?) ?? (fr is Map ? fr['low'] as num? : null);
-  final high = (j['fair_high_inr'] as num?) ?? (fr is Map ? fr['high'] as num? : null);
-  if (low == null || high == null || low <= 0 || high < low) return null;
-  return (low, high);
-}

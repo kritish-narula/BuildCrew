@@ -623,7 +623,7 @@ List<_Screen> _feat1Screens() => [
       // ---- urgent toggle on the schedule step (off / on)
       _Screen('f1_post_urgent_off', _priya, () => PostJobScreen(state: state, initialStep: 2), act: (t) => _toggleUrgent(t, on: false)),
       _Screen('f1_post_urgent_on', _priya, () => PostJobScreen(state: state, initialStep: 2), act: (t) => _toggleUrgent(t, on: true)),
-      // ---- worker feed: urgent job pinned first with the red badge; customer chips; a risky customer
+      // ---- worker feed: a just-posted urgent job (newest, so first) with the red badge; customer chips; a risky customer
       _Screen('f1_worker_feed_urgent', _ramesh, () => WorkerShell(state: state), prepare: () async {
         _urgentId = await _postUrgent(quoted: false, then: _ramesh);
       }, scrollBottom: true),

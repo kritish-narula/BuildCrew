@@ -24,7 +24,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Owner request "feed": the compact one-line bonus on the worker home, compact job cards (newest first, a bright
-/// "NEW" badge until the job is opened, quoted jobs sink and say "Price sent ₹X") and the quick "Send price" sheet that
+/// "NEW" badge until the job is opened, quoted jobs keep their place and say "Price sent ₹X" - fix6; no fair price on
+/// the card - fix6) and the quick "Send price" sheet that
 /// sends through the job screen's own path and will not send below the minimum wage.
 /// Seed: Ramesh (mason w1) sees jn1 (5 min old, single, voice note), j1 (40 min, two work cards), jn2 (3 h), j6 (20 h),
 /// jn3 (26 h); Priya's "Paisa mila?" job jp sits at the top of his home.
@@ -127,9 +128,22 @@ void main() {
       expect(SeenJobs.contains('n${SeenJobs.cap + 19}'), isTrue);
     });
 
-    test('quoted jobs sink below the unquoted ones, each group keeps its order', () {
-      final out = quotedLast([_card('q1', quoted: true), _card('u1'), _card('q2', quoted: true), _card('u2')]);
-      expect(out.map((j) => j['id']), ['u1', 'u2', 'q1', 'q2']);
+    test('fix6: quoted jobs keep their place in the newest-first order (they no longer sink)', () {
+      final out = const FeedFilters().apply([
+        _card('q1', quoted: true, age: const Duration(minutes: 1)),
+        _card('u1', age: const Duration(minutes: 2)),
+        _card('q2', quoted: true, age: const Duration(minutes: 3)),
+        _card('u2', age: const Duration(minutes: 4)),
+      ]);
+      expect(out.map((j) => j['id']), ['q1', 'u1', 'q2', 'u2']);
+    });
+
+    test('fix6: opening a job (NEW badge gone) never changes the order', () async {
+      final cards = [_card('a', age: const Duration(minutes: 1)), _card('b', age: const Duration(minutes: 2)), _card('c', age: const Duration(minutes: 3))];
+      final before = const FeedFilters().apply(cards).map((j) => j['id']).toList();
+      await SeenJobs.mark('a');
+      expect(isNewJob(cards.first), isFalse);
+      expect(const FeedFilters().apply(cards).map((j) => j['id']).toList(), before);
     });
 
     test('team, several work cards and hire-again requests open the full job screen', () {
@@ -146,14 +160,6 @@ void main() {
       SharedPreferences.setMockInitialValues({FeedFilters.legacyPrefsKey: jsonEncode({'km': 3, 'urgent': false, 'when': 'any', 'trade': null, 'sort': 'best'})});
       final f = await FeedFilters.load();
       expect((f.maxKm, f.sort), (3.0, FeedSort.newest), reason: 'his chips are kept, the order becomes Newest');
-    });
-
-    test('feed fair range: low/high from the feed (or a fair_range map); nothing when missing or broken', () {
-      expect(feedFairRange({'fair_low_inr': 1100, 'fair_high_inr': 1750}), (1100, 1750));
-      expect(feedFairRange({'fair_range': {'low': 900, 'high': 1200}}), (900, 1200));
-      expect(feedFairRange(const {}), isNull);
-      expect(feedFairRange({'fair_low_inr': null, 'fair_high_inr': 1750}), isNull);
-      expect(feedFairRange({'fair_low_inr': 2000, 'fair_high_inr': 1000}), isNull);
     });
 
     test('suggested price: his earlier quote, else the fair median to ₹50, never below the minimum wage', () {
@@ -273,7 +279,7 @@ void main() {
       expect(opened, 1, reason: 'opening the menu does not open the job');
     });
 
-    testWidgets('card v3: fair range + bonus on the money line, trades on line 1, menu picks call save / hide', (t) async {
+    testWidgets('card v3: no fair price (fix6), the bonus pill, trades on line 1, menu picks call save / hide', (t) async {
       var saves = 0, hides = 0;
       await t.pumpWidget(_app(Scaffold(
           body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -284,9 +290,11 @@ void main() {
       ]))));
       await t.pump(const Duration(milliseconds: 300));
       final l = L.of(t.element(find.byType(JobCard).first));
-      expect(find.byKey(const ValueKey('jobFair-f1')), findsOneWidget);
-      expect(find.text(l.dsFair('₹1,100 – ₹1,750')), findsOneWidget);
-      expect(find.byKey(const ValueKey('jobFair-t1')), findsNothing, reason: 'team jobs are priced per day on the job screen');
+      expect(find.byKey(const ValueKey('jobFair-f1')), findsNothing, reason: 'fix6: the fair range is shown where the price is chosen');
+      expect(find.text(l.dsFair('₹1,100 – ₹1,750')), findsNothing);
+      expect(find.textContaining('1,100'), findsNothing);
+      expect(find.byKey(const ValueKey('jobFair-t1')), findsNothing);
+      expect(find.byType(BonusPill), findsOneWidget, reason: 'the homeowner job keeps its bonus pill; the team job has none');
       expect(find.text('${l.tradePlumber} · ${l.tradeMason}'), findsOneWidget);
       expect(find.textContaining(l.workCount(2)), findsOneWidget, reason: '"2 tasks" sits on the time line');
       await t.tap(find.byKey(const ValueKey('jobMore-f1')));
@@ -445,7 +453,7 @@ void main() {
       await done(t);
     });
 
-    testWidgets('quick Send price: blocks below the minimum wage, sends the normal quote, the card says "Price sent" and sinks', (t) async {
+    testWidgets('quick Send price: blocks below the minimum wage, sends the normal quote, the card says "Price sent" and keeps its place', (t) async {
       tallScreen(t);
       await fresh(t);
       final job = (await t.runAsync(() => state.api.workerJob('jn1')))!;
@@ -501,7 +509,7 @@ void main() {
       expect(find.text(l.feedPriceSent(inr(start))), findsOneWidget);
       expect(find.byKey(const ValueKey('quickQuote-jn1')), findsNothing);
       expect(find.byKey(const ValueKey('newBadge-jn1')), findsNothing);
-      expect(top(t, 'job-jn1'), greaterThan(top(t, 'job-jn3')), reason: 'a quoted job sinks below the ones still waiting for a price');
+      expect(top(t, 'job-jn1'), lessThan(top(t, 'job-j1')), reason: 'fix6: a quoted job keeps its newest-first place');
       await done(t);
     });
 
@@ -532,6 +540,87 @@ void main() {
       Navigator.of(t.element(find.byType(JobDetailScreen))).pop();
       await _settle(t, 2000);
       await done(t);
+    });
+  });
+
+  // ================================================================== fix6: the demo marketplace never quotes as you
+  group('fix6: scripted quotes never use an account signed in on this phone', () {
+    late DemoApi api;
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      api = DemoApi()..language = 'en';
+    });
+
+    Future<void> signIn(String phone, String role) => api.verifyOtp(phone, '123456', role: role, lang: 'en');
+
+    /// Priya posts an urgent mason job (scripted quotes after ~4 s / ~10 s) and the clock is moved on 12 s.
+    Future<String> urgentMasonJob() async {
+      await signIn('9100000001', 'customer');
+      final d = DateTime.now();
+      final day = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final id = (await api.createJob({
+        'location_lat': 18.5074, 'location_lng': 73.8077, 'address_text': 'Plot 12, Kothrud, Pune', 'city': 'Pune', 'locality': 'Kothrud', 'start_date': day,
+        'scheduled_for': d.toUtc().toIso8601String(), 'time_slot': null, 'urgent': true,
+        'work_items': [
+          {'trade': 'mason', 'description_language': 'en', 'text_description': 'Compound wall corner has collapsed, about 12 ft needs rebuilding today.',
+            'photo_keys': ['photos/leak_1.jpg', 'photos/leak_2.jpg'], 'transcript': null, 'audio_key': null},
+        ],
+      }))['id'] as String;
+      await api.demoSkipTime(id, const Duration(seconds: 12));
+      return id;
+    }
+
+    Future<List<String>> quoters(String id) async =>
+        [for (final b in ((await api.customerJob(id))['bids'] as List).cast<Map>()) (b['worker'] as Map)['id'] as String];
+
+    test('the owner signed in as Ramesh before: the customer still gets quotes, none in Ramesh\'s name', () async {
+      await signIn(_ramesh, 'worker'); // w1 = the first mason of the sample data (he used to get the first scripted quote)
+      final id = await urgentMasonJob();
+      final who = await quoters(id);
+      expect(who, isNotEmpty, reason: '"Finding your worker" keeps filling up');
+      expect(who, isNot(contains('w1')));
+      await signIn(_ramesh, 'worker');
+      final card = (await api.workerFeed()).firstWhere((j) => j['id'] == id);
+      expect(card['already_bid'], isFalse, reason: 'no "Price sent" he never sent');
+      expect((await api.workerJob(id))['my_bid'], isNull);
+    });
+
+    test('an older install: a scripted quote already in Ramesh\'s name is taken back when he signs in, another worker quotes', () async {
+      final id = await urgentMasonJob(); // only Priya has signed in: the old behaviour, w1 quotes
+      expect(await quoters(id), contains('w1'));
+      await signIn(_ramesh, 'worker');
+      expect((await api.workerFeed()).firstWhere((j) => j['id'] == id)['already_bid'], isFalse);
+      expect((await api.workerJob(id))['my_bid'], isNull);
+      expect((await api.myBids()).where((b) => (b['job'] as Map)['id'] == id), isEmpty);
+      await signIn('9100000001', 'customer');
+      final who = await quoters(id);
+      expect(who, isNot(contains('w1')));
+      expect(who, isNotEmpty);
+      expect((await api.notifications()).where((n) => n['kind'] == 'new_quote' && n['job_id'] == id && n['with_user'] == 'w1'), isEmpty);
+    });
+
+    test('his own quote is his: a real quote placed from the app is never removed', () async {
+      final id = await urgentMasonJob();
+      await signIn('9200000002', 'worker'); // Sunil (w2), also a mason
+      await api.placeBid(id, 3300, 'fix6-real');
+      await signIn('9100000001', 'customer');
+      await signIn('9200000002', 'worker');
+      final card = (await api.workerFeed()).firstWhere((j) => j['id'] == id);
+      expect((card['already_bid'], card['my_price_inr']), (true, 3300));
+    });
+
+    test('the feed is newest first with a job just posted on top, and carries no fair price any more', () async {
+      final id = await urgentMasonJob();
+      await signIn(_ramesh, 'worker');
+      final feed = await api.workerFeed();
+      final sorted = const FeedFilters().apply(feed.where((j) => j['direct'] == null).toList());
+      expect(sorted.first['id'], id);
+      for (final j in feed) {
+        expect(j.containsKey('fair_low_inr'), isFalse);
+      }
+      // a quick re-read (the 4 s poll) gives the same order
+      final again = const FeedFilters().apply((await api.workerFeed()).where((j) => j['direct'] == null).toList());
+      expect(again.map((j) => j['id']).toList(), sorted.map((j) => j['id']).toList());
     });
   });
 }

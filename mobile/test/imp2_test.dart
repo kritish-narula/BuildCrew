@@ -110,19 +110,27 @@ void main() {
     ];
     List<String> ids(FeedFilters f) => f.apply(jobs, now: now).map((j) => j['id'] as String).toList();
 
-    test('no chips: everything, newest first (urgent stays first)', () {
+    test('no chips: everything, newest first - pure recency, an urgent job is not pinned (fix6)', () {
       expect(const FeedFilters().sort, FeedSort.newest);
-      expect(ids(const FeedFilters()), ['hot', 'mid', 'near', 'far', 'nolocation']);
+      expect(ids(const FeedFilters()), ['mid', 'near', 'hot', 'far', 'nolocation']);
     });
 
     test('"Best for you": urgent first, then score', () {
       expect(ids(const FeedFilters(sort: FeedSort.best)), ['hot', 'mid', 'near', 'far', 'nolocation']);
     });
 
-    test('Near me: within 3 km / within 10 km / any; a job with no distance is kept', () {
-      expect(ids(const FeedFilters(maxKm: 3)), ['near', 'nolocation']);
-      expect(ids(const FeedFilters(maxKm: 10)), ['hot', 'mid', 'near', 'nolocation']);
+    test('Near me: within 3 km / within 10 km / any; a job with no known distance is not "near" (fix6: strict)', () {
+      expect(ids(const FeedFilters(maxKm: 3)), ['near']);
+      expect(ids(const FeedFilters(maxKm: 10)), ['mid', 'near', 'hot']);
       expect(ids(const FeedFilters()).length, 5);
+      expect(const FeedFilters(maxKm: 3).matches(_job('edge', km: 3), now), isTrue, reason: 'exactly 3 km is within 3 km');
+      expect(const FeedFilters(maxKm: 3).matches(_job('over', km: 3.1), now), isFalse);
+    });
+
+    test('distance known: any job with distance_km; an empty feed counts as known', () {
+      expect(FeedFilters.distanceKnown(jobs), isTrue);
+      expect(FeedFilters.distanceKnown([_job('a'), _job('b')]), isFalse, reason: 'location unknown: Near me asks for it first');
+      expect(FeedFilters.distanceKnown(const []), isTrue);
     });
 
     test('Urgent only', () {
@@ -152,10 +160,60 @@ void main() {
       expect(ids(const FeedFilters(maxKm: 3, urgentOnly: true)), isEmpty);
     });
 
-    test('sort: nearest, highest pay, newest (urgent stays first)', () {
+    test('sort: nearest, highest pay, newest (only "Best for you" lifts urgent)', () {
       expect(ids(const FeedFilters(sort: FeedSort.nearest)), ['near', 'mid', 'hot', 'far', 'nolocation']);
       expect(ids(const FeedFilters(sort: FeedSort.pay)), ['mid', 'far', 'hot', 'near', 'nolocation']);
-      expect(ids(const FeedFilters(sort: FeedSort.newest)), ['hot', 'mid', 'near', 'far', 'nolocation']);
+      expect(ids(const FeedFilters(sort: FeedSort.newest)), ['mid', 'near', 'hot', 'far', 'nolocation']);
+    });
+
+    test('newest compares real instants: local times without an offset, UTC with Z / +00:00, unreadable last', () {
+      final base = DateTime(2026, 12, 1, 12); // local noon
+      final mixed = [
+        _job('utc10min', posted: base.subtract(const Duration(minutes: 10)).toUtc().toIso8601String()), // ...Z
+        _job('local5min', posted: base.subtract(const Duration(minutes: 5)).toIso8601String()), // no offset
+        _job('offset1h', posted: '${base.subtract(const Duration(hours: 1)).toUtc().toIso8601String().replaceFirst('Z', '')}+00:00'),
+        _job('local2h', posted: base.subtract(const Duration(hours: 2)).toIso8601String()),
+        _job('broken', posted: 'yesterday'),
+        {..._job('missing'), 'posted_at': null},
+      ];
+      final order = const FeedFilters().apply(mixed, now: base).map((j) => j['id']).toList();
+      expect(order.take(4).toList(), ['local5min', 'utc10min', 'offset1h', 'local2h']);
+      expect(order.skip(4).toSet(), {'broken', 'missing'});
+      expect(FeedFilters.postedAt(mixed.first)!.isAtSameMomentAs(base.subtract(const Duration(minutes: 10))), isTrue);
+    });
+
+    test('quoted and urgent jobs stay in recency order; the order is the same on every rebuild', () {
+      final list = [
+        {..._job('quoted', posted: '2026-12-01T11:00:00'), 'already_bid': true, 'my_price_inr': 400},
+        _job('older', posted: '2026-12-01T10:00:00'),
+        _job('urgentOld', urgent: true, posted: '2026-12-01T09:00:00'),
+        _job('newest', posted: '2026-12-01T11:30:00'),
+      ];
+      final a = const FeedFilters().apply(list, now: now).map((j) => j['id']).toList();
+      expect(a, ['newest', 'quoted', 'older', 'urgentOld']);
+      expect(const FeedFilters().apply(list.reversed.toList(), now: now).map((j) => j['id']).toList(), a);
+      expect(const FeedFilters(sort: FeedSort.best).apply(list, now: now).first['id'], 'urgentOld', reason: '"Best for you" still lifts urgent');
+    });
+
+    test('When: scheduled time in UTC or local, start date only, slot jobs, past-due open work', () {
+      final schedUtc = DateTime(2026, 12, 2, 1).toUtc().toIso8601String(); // 1 am local tomorrow, written in UTC
+      final schedLocal = DateTime(2026, 12, 1, 18).toIso8601String(); // this evening, no offset
+      expect(const FeedFilters(when: FeedWhen.tomorrow).matches(_job('u', start: today, sched: schedUtc), now), isTrue);
+      expect(const FeedFilters(when: FeedWhen.today).matches(_job('l', start: tomorrow, sched: schedLocal), now), isTrue, reason: 'the time wins');
+      expect(const FeedFilters(when: FeedWhen.tomorrow).matches(_job('d', start: tomorrow), now), isTrue);
+      expect(const FeedFilters(when: FeedWhen.week).matches(_job('w6', start: _day(now.add(const Duration(days: 6)))), now), isTrue);
+      expect(const FeedFilters(when: FeedWhen.week).matches(_job('w7', start: _day(now.add(const Duration(days: 7)))), now), isFalse);
+      expect(const FeedFilters(when: FeedWhen.today).matches(_job('none'), now), isFalse, reason: 'no date: cannot be today');
+      expect(const FeedFilters().matches(_job('none'), now), isTrue);
+    });
+
+    test('a saved trade the worker cannot pick is dropped (another account / a removed skill)', () {
+      const f = FeedFilters(trade: 'plumber', urgentOnly: true);
+      expect(f.forTrades(['mason', 'plumber']), same(f));
+      expect(f.forTrades(['mason', 'helper']).trade, isNull);
+      expect(f.forTrades(['plumber']).trade, isNull, reason: 'one skill: no trade chip to undo it with');
+      expect(f.forTrades(['mason']).urgentOnly, isTrue, reason: 'the other chips are kept');
+      expect(const FeedFilters().forTrades(const []), isA<FeedFilters>());
     });
 
     test('active only counts chips that hide jobs; cleared() keeps the sort', () {
@@ -174,6 +232,18 @@ void main() {
       expect((back.maxKm, back.urgentOnly, back.when, back.trade, back.sort), (10.0, true, FeedWhen.tomorrow, 'plumber', FeedSort.nearest));
       SharedPreferences.setMockInitialValues({FeedFilters.prefsKey: 'not json'});
       expect((await FeedFilters.load()).active, isFalse); // garbage never crashes the feed
+      SharedPreferences.setMockInitialValues({FeedFilters.prefsKey: '{"km": "far", "sort": 3}'});
+      expect((await FeedFilters.load()).active, isFalse, reason: 'wrong types: defaults');
+    });
+
+    test('a v1 choice (before the app update) is migrated once to v2 with the Newest order', () async {
+      SharedPreferences.setMockInitialValues({FeedFilters.legacyPrefsKey: '{"km": 10, "urgent": true, "when": "today", "trade": null, "sort": "pay"}'});
+      final f = await FeedFilters.load();
+      expect((f.maxKm, f.urgentOnly, f.when, f.sort), (10.0, true, FeedWhen.today, FeedSort.newest));
+      final p = await SharedPreferences.getInstance();
+      expect(p.getString(FeedFilters.prefsKey), isNotNull, reason: 'written under the v2 key');
+      await const FeedFilters(sort: FeedSort.pay).save();
+      expect((await FeedFilters.load()).sort, FeedSort.pay, reason: 'the v2 choice wins over the old key from now on');
     });
   });
 
@@ -383,6 +453,38 @@ void main() {
     testWidgets('trade chip only for a worker with two or more skills', (t) async {
       await t.pumpWidget(_app(Scaffold(body: FeedFilterBar(filters: const FeedFilters(), trades: const ['mason'], onChanged: (_) {}))));
       expect(find.byKey(const ValueKey('chipTrade')), findsNothing);
+    });
+
+    testWidgets('fix6: "Near me" with the location unknown asks for it first; refused = chip stays off, given = the sheet', (t) async {
+      FeedFilters f = const FeedFilters();
+      var asks = 0;
+      var allow = false;
+      await t.pumpWidget(_app(Scaffold(
+        body: StatefulBuilder(
+          builder: (c, set) => FeedFilterBar(
+            filters: f,
+            trades: const ['mason'],
+            onChanged: (n) => set(() => f = n),
+            needsLocation: true,
+            onNeedLocation: () async {
+              asks++;
+              return allow;
+            },
+          ),
+        ),
+      )));
+      await t.tap(find.byKey(const ValueKey('chipNear')));
+      await t.pumpAndSettle();
+      expect(asks, 1);
+      expect(find.text('Within 3 km'), findsNothing, reason: 'no sheet without a location');
+      expect(f.maxKm, isNull);
+      allow = true;
+      await t.tap(find.byKey(const ValueKey('chipNear')));
+      await t.pumpAndSettle();
+      expect(asks, 2);
+      await t.tap(find.text('Within 3 km'));
+      await t.pumpAndSettle();
+      expect(f.maxKm, 3);
     });
 
     testWidgets('week bars: eight bars, the best week is the tallest', (t) async {
