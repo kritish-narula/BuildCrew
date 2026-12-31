@@ -120,6 +120,7 @@ class LocationPickerState extends State<LocationPicker> {
   /// map. Moves asked for before the map is ready are now kept and done once it is ([onMapReady] + next frame).
   bool _ready = false;
   LatLng? _pending;
+  bool _moved = false; // a programmatic move already happened: the first-frame nudge must not undo it
 
   /// Zoom used when the map jumps to a captured location (street level, the pin readable).
   static const focusZoom = 16.0;
@@ -143,6 +144,7 @@ class LocationPickerState extends State<LocationPicker> {
     }
     try {
       _map.move(p, focusZoom);
+      _moved = true;
     } catch (_) {
       _pending = p; // not laid out after all: done on the next ready frame
       WidgetsBinding.instance.addPostFrameCallback((_) => _flush());
@@ -161,7 +163,8 @@ class LocationPickerState extends State<LocationPicker> {
     try {
       if (p != null) {
         _map.move(p, focusZoom);
-      } else {
+        _moved = true;
+      } else if (!_moved) {
         // the first real camera event: makes the tile layer load for the laid-out size right away
         _map.move(widget.initial, widget.initialZoom);
       }

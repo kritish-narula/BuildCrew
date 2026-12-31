@@ -301,10 +301,14 @@ void main() {
     expect(find.text(l.fxAudioFailed), findsOneWidget, reason: 'a short message instead of silence');
     expect(find.byKey(const ValueKey('audioRetry')), findsOneWidget);
     expect(AudioFocus.instance.active, isFalse);
-    await t.tap(find.byKey(const ValueKey('fullNote')));
+    // the big player's round play button (the card's centre is its label / progress area)
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('fullNote')), matching: find.byKey(const ValueKey('audioPlay'))));
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('audioFailedLine')), findsOneWidget, reason: 'the full player says it inline too');
     expect(find.byKey(const ValueKey('audioRetry')), findsNWidgets(2));
+    expect(AudioFocus.instance.active, isFalse);
+    await t.pump(const Duration(seconds: 5)); // let the snackbar time out
+    await t.pumpAndSettle();
   });
 }

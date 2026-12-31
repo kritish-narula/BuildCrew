@@ -167,7 +167,11 @@ class RouteService {
     if (!allowNetwork && httpGet == null) return Future.value(null);
     final failed = _failedAt[key];
     if (failed != null && DateTime.now().difference(failed) < const Duration(seconds: 60)) return Future.value(null);
-    return _inflight[key] ??= _load(key, fLat, fLng, tLat, tLng).whenComplete(() => _inflight.remove(key));
+    // fx7: the callback must not RETURN the removed future - `whenComplete` waits for a returned future, and that future
+    // was this very one, so every uncached fetch used to hang forever (the CI timeout found it).
+    return _inflight[key] ??= _load(key, fLat, fLng, tLat, tLng).whenComplete(() {
+      _inflight.remove(key);
+    });
   }
 
   Future<RoadRoute?> _load(String key, double fLat, double fLng, double tLat, double tLng) async {

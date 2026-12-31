@@ -95,3 +95,13 @@ C Post-a-job map).
 - Bike time = OSRM driving time (car profile) – close in town traffic; the fallback uses 20 km/h.
 - The contractor's daily-wage field is still prefilled with the market median (contractor side, not a worker quote).
 - "Highest pay" sort still uses the server's internal estimate (no number is shown).
+
+## CI fixes (round 2)
+- `RouteService.fetch` deadlock: `whenComplete(() => _inflight.remove(key))` returned the in-flight future itself, so
+  `whenComplete` waited on itself and every uncached road-route fetch hung forever (tracking map + the new ride
+  estimate). The callback now removes the key without returning it.
+- `LocationPicker`: the first-frame "nudge" after `onMapReady` moved the camera back to `initial` when a GPS move had
+  already landed between ready and that frame. It now only nudges when nothing has moved the map yet.
+- Tests: audio retry test taps the big player's play button (the card centre is its label area) and lets the snackbar
+  time out; the fix6 order test uses jobs older than the 3-minute NEW window; the time-chip test uses a tall view so the
+  lazy list builds all four cards.

@@ -140,7 +140,8 @@ void main() {
     });
 
     test('fix6: opening a job (NEW badge gone) never changes the order', () async {
-      final cards = [_card('a', age: const Duration(minutes: 1)), _card('b', age: const Duration(minutes: 2)), _card('c', age: const Duration(minutes: 3))];
+      // fx7: past the 3-minute window opening removes NEW (inside it NEW stays - tested below); the order never moves
+      final cards = [_card('a', age: const Duration(minutes: 5)), _card('b', age: const Duration(minutes: 6)), _card('c', age: const Duration(minutes: 7))];
       final before = const FeedFilters().apply(cards).map((j) => j['id']).toList();
       await SeenJobs.mark('a');
       expect(isNewJob(cards.first), isFalse);
@@ -371,6 +372,10 @@ void main() {
     });
 
     testWidgets('fx7: the posted-time chip leads every card - words and colour by age', (t) async {
+      t.view.physicalSize = const Size(800, 3000); // all four cards built (the list is lazy)
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
       await t.pumpWidget(_app(Scaffold(
           body: ListView(padding: const EdgeInsets.all(16), children: [
         JobCard(job: _card('h1', age: const Duration(minutes: 5)), isNew: true, onTap: () {}, onQuote: () {}, lang: 'en'),
