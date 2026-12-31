@@ -4593,7 +4593,7 @@
   "@dsSaved": {},
   "dsSecMore": "More",
   "@dsSecMore": {},
-  "fxTypePrice": "Type your price",
+  "fxTypePrice": "Price",
   "@fxTypePrice": {},
   "fxMinPriceLine": "Minimum {amount} for this work",
   "@fxMinPriceLine": {

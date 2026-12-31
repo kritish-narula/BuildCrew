@@ -1,9 +1,9 @@
 {
   "_comment": "fx7: no fair price anywhere; price field hint; minimum-wage line; posted-time chip and feed sections; customer quote note; route line",
   "fxTypePrice": {
-    "en": "Type your price",
-    "hi": "अपना दाम लिखें",
-    "hinglish": "Apna rate likhein"
+    "en": "Price",
+    "hi": "दाम",
+    "hinglish": "Daam"
   },
   "fxMinPriceLine": {
     "en": "Minimum {amount} for this work",

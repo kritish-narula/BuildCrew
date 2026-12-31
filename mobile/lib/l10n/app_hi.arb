@@ -1431,7 +1431,7 @@
   "dsCheckAgain": "फिर से देखें",
   "dsSaved": "सेव किया",
   "dsSecMore": "और",
-  "fxTypePrice": "अपना दाम लिखें",
+  "fxTypePrice": "दाम",
   "fxMinPriceLine": "इस काम के लिए कम से कम {amount}",
   "fxPostedAgo": "{ago} डाला",
   "fxJustNow": "अभी-अभी",
