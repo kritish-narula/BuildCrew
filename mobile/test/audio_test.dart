@@ -273,4 +273,38 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(tts.spoken, isEmpty);
   });
+
+  // ---------------------------------------------------------------- fx7 audio audit
+  testWidgets('fx7: auto-read never talks over a voice note the user is playing', (t) async {
+    await t.pumpWidget(_app(const _Home()));
+    var paused = 0;
+    final note = Object();
+    AudioFocus.instance.claimPlayer(note, () => paused++);
+    ReadAloud.auto('job summary', 'en');
+    await t.pump(const Duration(seconds: 1));
+    expect(tts.spoken, isEmpty);
+    expect(paused, 0, reason: 'the note keeps playing');
+    expect(AudioFocus.instance.isActive(note), isTrue);
+    await AudioFocus.instance.stopAll();
+  });
+
+  testWidgets('fx7: a voice note that cannot load says "tap to retry" (snackbar + retry icon), and frees the audio focus', (t) async {
+    await t.pumpWidget(_app(Scaffold(
+        body: Column(children: [
+      AudioPlayerCard(key: const ValueKey('feedNote'), url: '', durationSec: 12, compact: true, resolveUrl: () async => null),
+      AudioPlayerCard(key: const ValueKey('fullNote'), url: '', durationSec: 12, label: 'Voice note', resolveUrl: () async => null),
+    ]))));
+    await t.tap(find.byKey(const ValueKey('feedNote')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    final l = L.of(t.element(find.byType(Scaffold)));
+    expect(find.text(l.fxAudioFailed), findsOneWidget, reason: 'a short message instead of silence');
+    expect(find.byKey(const ValueKey('audioRetry')), findsOneWidget);
+    expect(AudioFocus.instance.active, isFalse);
+    await t.tap(find.byKey(const ValueKey('fullNote')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('audioFailedLine')), findsOneWidget, reason: 'the full player says it inline too');
+    expect(find.byKey(const ValueKey('audioRetry')), findsNWidgets(2));
+  });
 }

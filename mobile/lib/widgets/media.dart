@@ -157,14 +157,30 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
   AudioPlayer get _p => _player ??= AudioPlayer();
   bool _loaded = false, _loading = false, _failed = false;
   StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<PlaybackEvent>? _errSub;
   bool _wasPlaying = false;
+
+  /// fx7 audio audit: the LAST play tap wins. A note still loading (signed URL, slow 3G) must not start once another
+  /// note was tapped, read-aloud started or the user left the screen meanwhile.
+  static int _tapSeq = 0;
+
+  void _fail() {
+    if (!mounted) return;
+    setState(() => _failed = true);
+    AudioHub.instance.release(this);
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(key: const ValueKey('audioFailed'), content: Text(L.of(context).fxAudioFailed)));
+  }
 
   Future<void> _toggle() async {
     if (_loading) return;
-    if (_p.playing) {
+    if (_player != null && _p.playing && _p.processingState != ProcessingState.completed) {
       await _p.pause();
       return;
     }
+    final mySeq = ++_tapSeq;
+    final epoch = AudioFocus.instance.epoch;
     try {
       if (!_loaded) {
         setState(() {
@@ -186,9 +202,17 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
           await _p.setFilePath(u);
         }
         _loaded = true;
+        // stopped while loading: another note tapped, something else started, or the screen / tab / app was left
+        if (!mounted || mySeq != _tapSeq || AudioFocus.instance.epoch != epoch) return;
       }
       if (!mounted) return;
+      setState(() => _failed = false);
       AudioHub.instance.claim(this, _p); // silences read-aloud and any other voice note
+      // a stream that breaks while playing (network gone): a short "tap to retry" instead of silence
+      _errSub ??= _p.playbackEventStream.listen((_) {}, onError: (Object _, StackTrace __) {
+        _loaded = false;
+        _fail();
+      });
       _stateSub ??= _p.playerStateStream.listen((st) {
         // Finished or paused from outside: free the focus so the speaker icons reset.
         final on = st.playing && st.processingState != ProcessingState.completed;
@@ -200,9 +224,13 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
         }
       });
       if (_p.processingState == ProcessingState.completed) await _p.seek(Duration.zero);
-      unawaited(_p.play());
+      unawaited(_p.play().catchError((Object _) {
+        _loaded = false;
+        _fail();
+      }));
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      _loaded = false;
+      _fail();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -212,6 +240,7 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
   void dispose() {
     final p = _player;
     _stateSub?.cancel();
+    _errSub?.cancel();
     if (p != null) {
       AudioHub.instance.release(this);
       p.dispose();
@@ -240,10 +269,31 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: _toggle,
-                  child: (_loading || buffering)
-                      ? const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 2.5, color: BC.brandDark))
-                      : Icon(_failed ? Icons.refresh_rounded : (playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                          color: playing ? Colors.white : BC.brandDark, size: 26),
+                  child: Stack(alignment: Alignment.center, children: [
+                    // fx7: how far the note has played, as a ring round the button
+                    if (playing && _player != null)
+                      Positioned.fill(
+                        child: StreamBuilder<Duration>(
+                          stream: _player!.positionStream,
+                          builder: (c, pos) {
+                            final total = _player?.duration?.inMilliseconds ?? widget.durationSec * 1000;
+                            final at = pos.data?.inMilliseconds ?? 0;
+                            return CircularProgressIndicator(
+                                key: const ValueKey('audioRing'),
+                                value: total > 0 ? (at / total).clamp(0.0, 1.0) : null,
+                                strokeWidth: 3,
+                                color: Colors.white,
+                                backgroundColor: Colors.white24);
+                          },
+                        ),
+                      ),
+                    if (_loading || buffering)
+                      const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 2.5, color: BC.brandDark))
+                    else
+                      Icon(_failed ? Icons.refresh_rounded : (playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                          key: ValueKey(_failed ? 'audioRetry' : (playing ? 'audioPause' : 'audioPlay')),
+                          color: playing ? Colors.white : (_failed ? BC.danger : BC.brandDark), size: 26),
+                  ]),
                 ),
               ),
             ),
@@ -287,7 +337,8 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
                   onTap: _toggle,
                   child: (_loading || buffering)
                       ? const Padding(padding: EdgeInsets.all(15), child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
-                      : Icon(_failed ? Icons.refresh_rounded : (playing ? Icons.pause_rounded : Icons.play_arrow_rounded), color: Colors.white, size: 32),
+                      : Icon(_failed ? Icons.refresh_rounded : (playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                      key: ValueKey(_failed ? 'audioRetry' : (playing ? 'audioPause' : 'audioPlay')), color: Colors.white, size: 32),
                   ),
                 ),
               ),
@@ -311,6 +362,10 @@ class _AudioPlayerCardState extends State<AudioPlayerCard> {
                           backgroundColor: dark ? Colors.white24 : Colors.white, color: dark ? BC.brand : BC.brandDark),
                     ),
                     const SizedBox(height: 6),
+                    if (_failed)
+                      Text(L.of(ctx).fxAudioFailed, key: const ValueKey('audioFailedLine'), maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: context.tt.labelMedium!.copyWith(color: dark ? Colors.white : BC.danger, fontWeight: FontWeight.w700))
+                    else
                     Row(children: [
                       Icon(Icons.volume_up_rounded, size: 16, color: sub),
                       const SizedBox(width: 4),
@@ -870,6 +925,7 @@ class ReadAloud {
       if (delay > Duration.zero) await Future<void>.delayed(delay);
       await ensureLoaded();
       if (h.cancelled || focus.epoch != epoch || !enabled.value || text.trim().isEmpty) return;
+      if (focus.active) return; // fx7: something is already playing (a voice note he tapped): never talk over it
       await focus.speak(speakable(text, lang), lang, owner: owner ?? h);
     }();
     return h;
