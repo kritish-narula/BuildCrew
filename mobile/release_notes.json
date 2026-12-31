@@ -1,8 +1,8 @@
 {
   "minSupportedBuild": 0,
   "notes": {
-    "en": "New look for workers: a cleaner Jobs page with \"Namaste\" header, bonus and to-do in one row, smaller filters, and compact job cards that show the fair price and bonus before you send your price. Tidier job details, My quotes and Profile, and cleaner customer Home and Bookings.",
-    "hi": "कारीगरों के लिए नया रूप: साफ़ काम पेज — \"नमस्ते\" के साथ, बोनस और करने के काम एक लाइन में, छोटे फ़िल्टर, और छोटे कार्ड जिन पर दाम भेजने से पहले सही दाम और बोनस दिखता है। काम का विवरण, मेरे दाम और प्रोफ़ाइल भी साफ़; ग्राहक होम और बुकिंग भी।",
-    "en_IN": "Workers ke liye naya look: saaf Jobs page — \"Namaste\" header, bonus aur to-do ek line mein, chhote filters, aur chhote job cards jin par daam bhejne se pehle fair price aur bonus dikhta hai. Job details, My quotes aur Profile bhi saaf; customer Home aur Bookings bhi."
+    "en": "Fixes: jobs are always shown newest first and stay in place after you open them. Demo mode no longer sends fake prices from your own worker account. Filters fixed (Near me asks for location, trade and date filters work correctly). Cleaner job cards — fair price now shows when you send your price.",
+    "hi": "सुधार: काम हमेशा सबसे नए पहले दिखते हैं और खोलने के बाद अपनी जगह रहते हैं। डेमो में अब आपके अपने कारीगर खाते से अपने-आप दाम नहीं जाता। फ़िल्टर ठीक किए (पास वाले काम के लिए लोकेशन पूछता है, काम और तारीख फ़िल्टर सही)। साफ़ कार्ड — सही दाम अब दाम भेजते समय दिखता है।",
+    "en_IN": "Fixes: kaam hamesha sabse naye pehle dikhte hain aur kholne ke baad apni jagah rehte hain. Demo mein ab aapke apne worker account se apne-aap daam nahi jaata. Filters theek kiye (Near me location poochta hai, trade aur date filters sahi). Saaf cards — fair price ab daam bhejte samay dikhta hai."
   }
 }
