@@ -1099,7 +1099,21 @@ void main() {
       await signInAs(_ramesh);
       final mine = (await api.assignments()).firstWhere((x) => x['id'] == h.aid);
       expect(mine['start_code_state'], 'needed');
-      expect(mine.toString(), isNot(contains(code)), reason: 'the code is never sent to the worker');
+      // the code must not be any value the worker receives (match whole values, not digits inside timestamps)
+      Iterable<String> values(Object? o) sync* {
+        if (o is Map) {
+          for (final v in o.values) {
+            yield* values(v);
+          }
+        } else if (o is List) {
+          for (final v in o) {
+            yield* values(v);
+          }
+        } else if (o != null) {
+          yield '$o';
+        }
+      }
+      expect(values(mine).where((v) => v == code), isEmpty, reason: 'the code is never sent to the worker');
       await expectLater(api.startWork(h.aid), _apiError('err.start_code_required'));
       final bad = _wrongCode(code);
       for (var i = 0; i < 4; i++) {
