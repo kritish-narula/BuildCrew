@@ -348,7 +348,7 @@ class _CustomerJobScreenState extends State<CustomerJobScreen> {
       const SizedBox(height: 14),
       // "fixing at no cost" only once he is coming / working (before that the re-fix card says what happens next)
       if (refix && const ['on_the_way', 'working', 'done'].contains(((a!['refix'] as Map?) ?? const {})['phase'])) ...[
-        InfoBanner(icon: Icons.build_circle_rounded, color: BC.info, text: l.refixCustomerSub((a['worker'] as Json)['name'] as String)),
+        InfoBanner(icon: Icons.build_circle_rounded, color: BC.info, text: l.refixCustomerSub((a!['worker'] as Json)['name'] as String)),
         const SizedBox(height: 14),
       ],
       if (a != null) ...[
@@ -774,23 +774,23 @@ class _NextStep extends StatelessWidget {
           InfoBanner(icon: Icons.block_rounded, color: BC.danger, text: l.workerSuspendedBanner),
         ],
         if (!refix) ...[
-        const SizedBox(height: 6),
-        Row(children: [
-          Expanded(
-            child: TextButton.icon(
-              onPressed: acting ? null : () => _changeWorker(context),
-              icon: const Icon(Icons.swap_horiz_rounded),
-              label: Text(l.changeWorker, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(
+              child: TextButton.icon(
+                onPressed: acting ? null : () => _changeWorker(context),
+                icon: const Icon(Icons.swap_horiz_rounded),
+                label: Text(l.changeWorker, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
             ),
-          ),
-          Expanded(
-            child: TextButton.icon(
-              onPressed: acting ? null : () => _cancelHire(context),
-              icon: const Icon(Icons.cancel_outlined, color: BC.danger),
-              label: Text(l.cancelJob, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.danger)),
+            Expanded(
+              child: TextButton.icon(
+                onPressed: acting ? null : () => _cancelHire(context),
+                icon: const Icon(Icons.cancel_outlined, color: BC.danger),
+                label: Text(l.cancelJob, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BC.danger)),
+              ),
             ),
-          ),
-        ]),
+          ]),
         ],
       ],
       if (((a['timeline'] as List?) ?? const []).isNotEmpty) ...[

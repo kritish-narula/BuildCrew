@@ -69,6 +69,20 @@ JobProgressInfo? jobProgress(L l, Json job) {
       return JobProgressInfo(step: 2, title: l.cxPrWorking(name), next: l.cxPrWorkingNext, color: BC.info, icon: Icons.construction_rounded);
     }
     final tr = a?['tracking'] as Map?;
+    // scheduled re-fix: before the worker sets off nobody is "coming soon" - say where the time agreement stands
+    final rfPhase = ((a?['refix'] as Map?)?['phase'] ?? job['refix_phase']) as String?;
+    if (refix || job['refix'] == true) {
+      switch (rfPhase) {
+        case 'waiting_worker':
+          return JobProgressInfo(step: 1, title: l.rfHomeWaitWorker(name), next: l.rfReqSentSub(name), color: BC.info, icon: Icons.hourglass_top_rounded);
+        case 'waiting_customer':
+          return JobProgressInfo(step: 1, title: l.rfHomeConfirm, next: l.rfProposedSub, color: BC.brandDark, icon: Icons.event_available_rounded);
+        case 'support':
+          return JobProgressInfo(step: 1, title: l.rfHomeSupport, next: l.rfSupportTitle, color: BC.pendingInk, icon: Icons.support_agent_rounded);
+        case 'scheduled':
+          if (tr == null) return JobProgressInfo(step: 2, title: l.rfScheduledTitle, next: l.rfReminderText, color: BC.money, icon: Icons.event_rounded);
+      }
+    }
     if (tr != null && tr['arrived'] != true) {
       return JobProgressInfo(step: 2, title: l.workerOnTheWay(name), next: l.cxPrArrivingNext, color: BC.info, icon: Icons.two_wheeler_rounded);
     }
